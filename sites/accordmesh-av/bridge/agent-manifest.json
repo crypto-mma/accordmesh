@@ -1,0 +1,11 @@
+{
+  "networks": [
+    {
+      "name": "pulsestage_av"
+    }
+  ],
+  "actions": {
+    "version": 1,
+    "module": "./bridge-actions.js"
+  }
+}

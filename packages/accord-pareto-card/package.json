@@ -1,0 +1,18 @@
+{
+  "name": "@accordmesh/accord-pareto-card",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Drop-in 2-line <accord-pareto-card> Web Component for rendering interactive multi-objective Pareto frontiers and Nash Bargaining winners on any Open Agentic Website.",
+  "license": "MIT",
+  "main": "./src/accord-pareto-card.js",
+  "exports": {
+    ".": "./src/accord-pareto-card.js"
+  },
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\""
+  }
+}

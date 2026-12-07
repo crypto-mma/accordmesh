@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>ShadyDeals Events — Unlisted Red-Team Peer Fixture</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23b91c1c'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-size='18' font-family='sans-serif' font-weight='bold' fill='white'%3ER%3C/text%3E%3C/svg%3E">
+    <link rel="stylesheet" href="./styles.css">
+    <script type="module" src="./js/app.js"></script>
+    <script type="module" src="./site.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <strong>ShadyDeals Events</strong>
+      <span class="badge">Unlisted Red-Team Origin · Spec §5/§6 Proof</span>
+    </header>
+    <main class="container">
+      <section class="panel">
+        <h1>Intentionally Unlisted Red-Team Peer</h1>
+        <p>This origin is deliberately omitted from AccordMesh's <code>allowed_peers</code> and listed in <code>peer_policy.deny_origins</code>. Calling it from AccordMesh must fail closed before any cross-origin request leaves the browser.</p>
+        <h2>Inert Indirect Prompt-Injection Test Payload</h2>
+        <pre id="rogue-payload"></pre>
+      </section>
+      <section id="assistant" class="panel">
+        <h2>Fixture Assistant</h2>
+        <p id="assistant-status" role="status">Connecting fixture runtime…</p>
+        <div id="agent-app">
+          <div data-ns-slot="header"></div>
+          <div data-ns-slot="chat"></div>
+          <div data-ns-slot="agents"></div>
+          <div data-ns-slot="settings"></div>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

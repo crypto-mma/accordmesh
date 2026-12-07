@@ -1,0 +1,44 @@
+{
+  "schema": "a2a-agent-card/v1",
+  "name": "AccordMesh Coalition Negotiator",
+  "description": "Negotiate multi-vendor event bundles across independent local venues, caterers, and AV crews without revealing your private budget.",
+  "url": "https://accordmesh.pages.dev/accord_steward",
+  "origin": "https://accordmesh.pages.dev",
+  "version": "1.0.0",
+  "protocolVersion": "open-agentic-web-mvp-0.3",
+  "capabilities": {
+    "streaming": true,
+    "browserNativeExecution": true,
+    "byokInference": true,
+    "crossOriginActionBridge": true
+  },
+  "skills": [
+    {
+      "id": "multi-attribute-coalition-negotiation",
+      "name": "multi attribute coalition negotiation"
+    },
+    {
+      "id": "deterministic-4d-pareto-arbiter",
+      "name": "deterministic 4d pareto arbiter"
+    },
+    {
+      "id": "nash-bargaining",
+      "name": "nash bargaining"
+    },
+    {
+      "id": "ecdsa-p256-hash-chained-receipt",
+      "name": "ecdsa p256 hash chained receipt"
+    },
+    {
+      "id": "sly-data-egress-guard",
+      "name": "sly data egress guard"
+    }
+  ],
+  "endpoints": {
+    "manifest": "https://accordmesh.pages.dev/agent-manifest.json",
+    "network": "https://accordmesh.pages.dev/accord_steward.network.json",
+    "links": "https://accordmesh.pages.dev/links.json",
+    "actionBridge": "https://accordmesh.pages.dev/bridge/action-bridge.html",
+    "nandaAgentFacts": "https://accordmesh.pages.dev/.well-known/agent-facts.json"
+  }
+}

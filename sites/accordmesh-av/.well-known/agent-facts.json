@@ -1,0 +1,40 @@
+{
+  "schema": "nanda-agent-facts/v1",
+  "agent_id": "nanda:accordmesh-av.pages.dev/pulsestage_av",
+  "brand": "PulseStage AV Assistant",
+  "origin": "https://accordmesh-av.pages.dev",
+  "network_name": "pulsestage_av",
+  "network_url": "https://accordmesh-av.pages.dev/pulsestage_av",
+  "mvp_profile": "0.3",
+  "capabilities": [
+    "av-captioning-catalog-and-acoustic-rules",
+    "sha256-sealed-bid-quotes",
+    "anti-probing-lock",
+    "vendor-window-conditional-hold"
+  ],
+  "privacy_boundary": {
+    "sly_data_egress": "deny-by-default",
+    "byok_key_isolation": true,
+    "consent_before_contact": true
+  },
+  "artifacts_sha256": {
+    "agent-manifest.json": "29ccd770d16f67ccf3a86af8ec3ff06e30f32e9548d86fb19ba21557d9daf55b",
+    "pulsestage_av.network.json": "5d6f79798ff5ac821a583ef70416e763c58ce62d4e3b1e35252f70a7247d6763"
+  },
+  "issued_at": "2026-12-07T08:45:01.238Z",
+  "proof": {
+    "type": "WebCryptoECDSAP256",
+    "claims_sha256": "b18d81a0622bfa09a6b6e0518c7ddce9054a1f2c2c69fd005bd00ddb62ac7fa0",
+    "public_key_jwk": {
+      "key_ops": [
+        "verify"
+      ],
+      "ext": true,
+      "kty": "EC",
+      "x": "ud4ctJHLx1RAh1zIfXyHOqd0ek2Bl3V-6uAVvRUi-Tc",
+      "y": "9JD1KccoyP3fVgVwU5UmxdIM4oijBqAGhOKNpgwPTfs",
+      "crv": "P-256"
+    },
+    "signature_base64": "kPWzzAS5gxaV2G5uV9I+fKeTaRoWjk5gnqoZZ4tmE+USNl1rVxBU+0PyX84tmNqbDBBJLjwD+hbNRwjuLJ/GCw=="
+  }
+}

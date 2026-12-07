@@ -1,0 +1,40 @@
+{
+  "schema": "a2a-agent-card/v1",
+  "name": "PulseStage AV Assistant",
+  "description": "Check PulseStage AV production rigs, live accessibility captions, high-reverb acoustic coupling rules, SHA-256 sealed offers, and conditional holds.",
+  "url": "https://accordmesh-av.pages.dev/pulsestage_av",
+  "origin": "https://accordmesh-av.pages.dev",
+  "version": "1.0.0",
+  "protocolVersion": "open-agentic-web-mvp-0.3",
+  "capabilities": {
+    "streaming": true,
+    "browserNativeExecution": true,
+    "byokInference": true,
+    "crossOriginActionBridge": true
+  },
+  "skills": [
+    {
+      "id": "av-captioning-catalog-and-acoustic-rules",
+      "name": "av captioning catalog and acoustic rules"
+    },
+    {
+      "id": "sha256-sealed-bid-quotes",
+      "name": "sha256 sealed bid quotes"
+    },
+    {
+      "id": "anti-probing-lock",
+      "name": "anti probing lock"
+    },
+    {
+      "id": "vendor-window-conditional-hold",
+      "name": "vendor window conditional hold"
+    }
+  ],
+  "endpoints": {
+    "manifest": "https://accordmesh-av.pages.dev/agent-manifest.json",
+    "network": "https://accordmesh-av.pages.dev/pulsestage_av.network.json",
+    "links": "https://accordmesh-av.pages.dev/links.json",
+    "actionBridge": "https://accordmesh-av.pages.dev/bridge/action-bridge.html",
+    "nandaAgentFacts": "https://accordmesh-av.pages.dev/.well-known/agent-facts.json"
+  }
+}

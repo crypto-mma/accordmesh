@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "hearthtable_catering",
+      "front_man": "catering_desk",
+      "aliases": [
+        "hearthtable_catering",
+        "catering_desk"
+      ],
+      "url": "hearthtable_catering"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

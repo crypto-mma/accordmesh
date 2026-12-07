@@ -1,0 +1,7 @@
+{
+  "protocol": "nsdeploy-agent-mcp/v1",
+  "network": "accord_steward",
+  "front_man": "coalition_concierge",
+  "available": false,
+  "reason": "Static browser-native Open Agentic Website; public Pareto evaluation and receipt verification are exposed via the action bridge and CORS public artifacts."
+}

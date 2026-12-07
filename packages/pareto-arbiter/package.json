@@ -1,0 +1,34 @@
+{
+  "name": "@accordmesh/pareto-arbiter",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Zero-dependency browser & Node ESM deterministic multi-vendor coupled-constraint Pareto frontier, Nash Bargaining, SHA-256 sealed-bid anti-probing, ECDSA P-256 hash-chained receipts, and 140-char sly_data egress guard.",
+  "license": "MIT",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./arbiter": "./src/arbiter.js",
+    "./sealed-bid": "./src/sealed-bid.js",
+    "./receipt": "./src/receipt.js",
+    "./egress-guard": "./src/egress-guard.js",
+    "./agent-facts": "./src/agent-facts.js"
+  },
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "keywords": [
+    "open-agentic-web",
+    "neuro-san",
+    "pareto-frontier",
+    "nash-bargaining",
+    "sealed-bid",
+    "nanda",
+    "agent-facts",
+    "webcrypto",
+    "ecdsa"
+  ],
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\""
+  }
+}

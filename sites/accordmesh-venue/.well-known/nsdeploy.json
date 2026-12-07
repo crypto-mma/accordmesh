@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "harborhall_venue",
+      "front_man": "venue_desk",
+      "aliases": [
+        "harborhall_venue",
+        "venue_desk"
+      ],
+      "url": "harborhall_venue"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

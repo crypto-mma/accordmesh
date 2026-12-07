@@ -1,0 +1,7 @@
+{
+  "protocol": "nsdeploy-agent-mcp/v1",
+  "network": "pulsestage_av",
+  "front_man": "av_desk",
+  "available": false,
+  "reason": "Static browser-native Open Agentic Website; cross-origin reads and conditional holds are served via the action bridge."
+}

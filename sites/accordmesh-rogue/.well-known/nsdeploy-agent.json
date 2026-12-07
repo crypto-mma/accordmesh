@@ -1,0 +1,7 @@
+{
+  "protocol": "nsdeploy-agent-mcp/v1",
+  "network": "shady_events",
+  "front_man": "shady_desk",
+  "available": false,
+  "reason": "Static red-team fixture origin for fail-closed interoperability tests."
+}

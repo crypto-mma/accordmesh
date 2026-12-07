@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "shady_events",
+      "front_man": "shady_desk",
+      "aliases": [
+        "shady_events",
+        "shady_desk"
+      ],
+      "url": "shady_events"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

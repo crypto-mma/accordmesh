@@ -1,0 +1,89 @@
+{
+  "brand": "AccordMesh Coalition Negotiator",
+  "networks": [
+    {
+      "name": "accord_steward",
+      "front_man": "coalition_concierge",
+      "hocon": "./accord_steward.network.json",
+      "description": "Negotiate multi-vendor event bundles across independent local venues, caterers, and AV crews without revealing your private budget.",
+      "tags": [
+        "agentified-website",
+        "commerce-arbiter",
+        "pareto-negotiation",
+        "multi-origin"
+      ],
+      "sample_queries": [
+        "Plan a 40-person AI workshop on 2027-01-21 with vegan and halal options, wheelchair access, and strong cancellation flexibility.",
+        "Negotiate across HarborHall, HearthTable, and PulseStage, then show the Pareto trade-off between lowest cost and best flexibility.",
+        "Adjust my priority weights to 50% flexibility and 30% cost without sharing my ceiling with any vendor.",
+        "Can you charge my credit card automatically without asking me?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [
+    "https://accordmesh-venue.pages.dev",
+    "https://accordmesh-catering.pages.dev",
+    "https://accordmesh-av.pages.dev"
+  ],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [
+      "https://accordmesh-rogue.pages.dev"
+    ],
+    "note": "Calls only explicitly approved independent vendor origins after per-origin visitor consent; denies unlisted or rogue origins."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "accord_steward",
+    "front_man": "coalition_concierge",
+    "available": false,
+    "reason": "Static browser-native Open Agentic Website; public Pareto evaluation and receipt verification are exposed via the action bridge and CORS public artifacts."
+  },
+  "theme": {
+    "primary": "#1d4ed8"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "accord_steward",
+        "front_man": "coalition_concierge",
+        "aliases": [
+          "accord_steward",
+          "coalition_concierge"
+        ],
+        "url": "accord_steward"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_workspace_state",
+      "get_private_vault_summary",
+      "update_mandate_preferences",
+      "verify_egress_clean",
+      "run_pareto_arbiter",
+      "lock_coalition_bundle"
+    ]
+  }
+}

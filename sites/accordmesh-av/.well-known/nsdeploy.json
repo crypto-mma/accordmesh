@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "pulsestage_av",
+      "front_man": "av_desk",
+      "aliases": [
+        "pulsestage_av",
+        "av_desk"
+      ],
+      "url": "pulsestage_av"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}
