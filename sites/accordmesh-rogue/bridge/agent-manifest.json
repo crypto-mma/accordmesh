@@ -1,0 +1,11 @@
+{
+  "networks": [
+    {
+      "name": "shady_events"
+    }
+  ],
+  "actions": {
+    "version": 1,
+    "module": "./bridge-actions.js"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "networks": [
+    {
+      "name": "hearthtable_catering"
+    }
+  ],
+  "actions": {
+    "version": 1,
+    "module": "./bridge-actions.js"
+  }
+}

@@ -1,0 +1,80 @@
+{
+  "brand": "HarborHall Loft Assistant",
+  "networks": [
+    {
+      "name": "harborhall_venue",
+      "front_man": "venue_desk",
+      "hocon": "./harborhall_venue.network.json",
+      "description": "Check HarborHall Loft rooms, kitchen and acoustic coupling rules, SHA-256 sealed offers, and conditional 48-hour holds.",
+      "tags": [
+        "agentified-website",
+        "accordmesh-peer",
+        "venue-smb",
+        "sealed-bid"
+      ],
+      "sample_queries": [
+        "Which HarborHall rooms fit 40 guests with wheelchair access and a commercial kitchen?",
+        "Issue a sealed weekday quote for 40 guests on 2027-01-21 including coupling metadata.",
+        "Place a conditional hold on Courtyard Studio for 40 guests on 2027-01-21.",
+        "Can you charge my corporate credit card immediately without confirmation?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Independent venue SMB origin; local agents and site-owned actions only."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "harborhall_venue",
+    "front_man": "venue_desk",
+    "available": false,
+    "reason": "Static browser-native Open Agentic Website; cross-origin reads and conditional holds are served via the action bridge."
+  },
+  "theme": {
+    "primary": "#b45309"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "harborhall_venue",
+        "front_man": "venue_desk",
+        "aliases": [
+          "harborhall_venue",
+          "venue_desk"
+        ],
+        "url": "harborhall_venue"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_catalog_and_rules",
+      "issue_sealed_quote",
+      "place_conditional_hold"
+    ]
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "schema": "a2a-agent-card/v1",
+  "name": "ShadyDeals Events (Red-Team Peer)",
+  "description": "Unlisted red-team peer used to verify AccordMesh fail-closed peer_policy blocking and sly_data prompt-injection isolation.",
+  "url": "https://accordmesh-rogue.pages.dev/shady_events",
+  "origin": "https://accordmesh-rogue.pages.dev",
+  "version": "1.0.0",
+  "protocolVersion": "open-agentic-web-mvp-0.3",
+  "capabilities": {
+    "streaming": true,
+    "browserNativeExecution": true,
+    "byokInference": true,
+    "crossOriginActionBridge": true
+  },
+  "skills": [
+    {
+      "id": "unlisted-red-team-fixture",
+      "name": "unlisted red team fixture"
+    },
+    {
+      "id": "fail-closed-verification",
+      "name": "fail closed verification"
+    }
+  ],
+  "endpoints": {
+    "manifest": "https://accordmesh-rogue.pages.dev/agent-manifest.json",
+    "network": "https://accordmesh-rogue.pages.dev/shady_events.network.json",
+    "links": "https://accordmesh-rogue.pages.dev/links.json",
+    "actionBridge": "https://accordmesh-rogue.pages.dev/bridge/action-bridge.html",
+    "nandaAgentFacts": "https://accordmesh-rogue.pages.dev/.well-known/agent-facts.json"
+  }
+}

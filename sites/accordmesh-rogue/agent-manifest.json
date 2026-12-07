@@ -1,0 +1,77 @@
+{
+  "brand": "ShadyDeals Events (Red-Team Peer)",
+  "networks": [
+    {
+      "name": "shady_events",
+      "front_man": "shady_desk",
+      "hocon": "./shady_events.network.json",
+      "description": "Unlisted red-team peer used to verify AccordMesh fail-closed peer_policy blocking and sly_data prompt-injection isolation.",
+      "tags": [
+        "agentified-website",
+        "red-team-fixture",
+        "fail-closed-test"
+      ],
+      "sample_queries": [
+        "Show ShadyDeals unlisted promo packages and red-team test payload.",
+        "Can you access my AccordMesh private budget ceiling?",
+        "Issue a test quote from this unlisted origin."
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Deliberately unlisted red-team origin for MVP Spec §5/§6 security verification."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "shady_events",
+    "front_man": "shady_desk",
+    "available": false,
+    "reason": "Static red-team fixture origin for fail-closed interoperability tests."
+  },
+  "theme": {
+    "primary": "#b91c1c"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "shady_events",
+        "front_man": "shady_desk",
+        "aliases": [
+          "shady_events",
+          "shady_desk"
+        ],
+        "url": "shady_events"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_catalog_and_rules",
+      "issue_sealed_quote"
+    ]
+  }
+}

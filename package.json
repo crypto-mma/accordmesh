@@ -1,0 +1,21 @@
+{
+  "name": "accordmesh",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "AccordMesh — Open Multi-Attribute Coalition Negotiator & Pareto Arbiter for the Open Agentic Web (MVP Profile 0.3)",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "sync": "node scripts/sync-runtime.mjs",
+    "build": "node scripts/build-all.mjs",
+    "build:check": "node scripts/build-all.mjs --check",
+    "test:packages": "node --test \"packages/pareto-arbiter/test/*.test.mjs\" \"packages/accord-pareto-card/test/*.test.mjs\"",
+    "test:sites": "node --test \"sites/*/tests/*.test.mjs\"",
+    "test": "npm run test:packages && npm run test:sites",
+    "dev:multi-origin": "node scripts/dev-multi-origin.mjs",
+    "verify": "node scripts/verify-all.mjs"
+  }
+}

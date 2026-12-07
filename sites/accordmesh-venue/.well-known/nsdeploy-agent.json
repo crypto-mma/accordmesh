@@ -1,0 +1,7 @@
+{
+  "protocol": "nsdeploy-agent-mcp/v1",
+  "network": "harborhall_venue",
+  "front_man": "venue_desk",
+  "available": false,
+  "reason": "Static browser-native Open Agentic Website; cross-origin reads and conditional holds are served via the action bridge."
+}

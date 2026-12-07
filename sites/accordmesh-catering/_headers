@@ -1,0 +1,34 @@
+/agent-manifest.json
+  Access-Control-Allow-Origin: *
+  Cache-Control: no-cache
+
+/*.network.json
+  Access-Control-Allow-Origin: *
+  Cache-Control: no-cache
+
+/links.json
+  Access-Control-Allow-Origin: *
+  Cache-Control: no-cache
+
+/agent-mcp.json
+  Access-Control-Allow-Origin: *
+  Cache-Control: no-cache
+
+/.well-known/*
+  Access-Control-Allow-Origin: *
+  Cache-Control: no-cache
+
+/bridge/agent-manifest.json
+  Access-Control-Allow-Origin: *
+  Cache-Control: no-cache
+
+/bridge/action-bridge.html
+  Content-Security-Policy: frame-ancestors https://accordmesh.pages.dev http://localhost:* http://127.0.0.1:*
+  Cache-Control: no-cache
+
+/runtime/sandbox-worker.js
+  Content-Security-Policy: default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin

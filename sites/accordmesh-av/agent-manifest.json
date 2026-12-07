@@ -1,0 +1,80 @@
+{
+  "brand": "PulseStage AV Assistant",
+  "networks": [
+    {
+      "name": "pulsestage_av",
+      "front_man": "av_desk",
+      "hocon": "./pulsestage_av.network.json",
+      "description": "Check PulseStage AV production rigs, live accessibility captions, high-reverb acoustic coupling rules, SHA-256 sealed offers, and conditional holds.",
+      "tags": [
+        "agentified-website",
+        "accordmesh-peer",
+        "av-smb",
+        "sealed-bid"
+      ],
+      "sample_queries": [
+        "Which AV packages include live accessibility captions and recording?",
+        "Issue a sealed AV quote for 40 guests on 2027-01-21 including high-reverb coupling rules.",
+        "Place a conditional hold on Clarity Pro + Live Captions for 2027-01-21.",
+        "Can you cater vegetarian lunches for our workshop too?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Independent AV production SMB origin; local agents and site-owned actions only."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "pulsestage_av",
+    "front_man": "av_desk",
+    "available": false,
+    "reason": "Static browser-native Open Agentic Website; cross-origin reads and conditional holds are served via the action bridge."
+  },
+  "theme": {
+    "primary": "#4338ca"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "pulsestage_av",
+        "front_man": "av_desk",
+        "aliases": [
+          "pulsestage_av",
+          "av_desk"
+        ],
+        "url": "pulsestage_av"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_catalog_and_rules",
+      "issue_sealed_quote",
+      "place_conditional_hold"
+    ]
+  }
+}

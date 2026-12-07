@@ -1,0 +1,421 @@
+// Deterministic 4-objective Pareto Frontier + Nash Bargaining + Multi-Vendor Coupled Constraints Engine.
+// Zero LLM arithmetic: all pricing, constraints, dominance filtering, and bargaining run in pure JS.
+
+import { applyConcessionTerms } from "./sealed-bid.js";
+
+export const DEFAULT_COUPLING_RULES = Object.freeze({
+  noKitchenHotboxSurcharge: 180,
+  noKitchenSetupPenaltyMinutes: 30,
+  highReverbAcousticKitSurcharge: 240,
+  highReverbSetupPenaltyMinutes: 20,
+  outdoorWeatherCoverSurcharge: 150,
+});
+
+export const DEFAULT_WEIGHTS = Object.freeze({
+  cost: 0.35,
+  flexibility: 0.25,
+  fit: 0.25,
+  eco: 0.15,
+});
+
+export function normalizeWeights(weights = {}) {
+  const raw = {
+    cost: Math.max(0, Number(weights.cost ?? DEFAULT_WEIGHTS.cost)),
+    flexibility: Math.max(0, Number(weights.flexibility ?? DEFAULT_WEIGHTS.flexibility)),
+    fit: Math.max(0, Number(weights.fit ?? DEFAULT_WEIGHTS.fit)),
+    eco: Math.max(0, Number(weights.eco ?? DEFAULT_WEIGHTS.eco)),
+  };
+  const sum = raw.cost + raw.flexibility + raw.fit + raw.eco;
+  if (sum <= 0) {
+    return { ...DEFAULT_WEIGHTS };
+  }
+  return {
+    cost: round4(raw.cost / sum),
+    flexibility: round4(raw.flexibility / sum),
+    fit: round4(raw.fit / sum),
+    eco: round4(raw.eco / sum),
+  };
+}
+
+function round4(value) {
+  return Math.round(value * 10000) / 10000;
+}
+
+function clamp01(value) {
+  return Math.max(0, Math.min(1, value));
+}
+
+function isWeekdayIsoDate(dateStr) {
+  if (typeof dateStr !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+    return true;
+  }
+  const day = new Date(`${dateStr}T12:00:00Z`).getUTCDay();
+  return day >= 1 && day <= 5;
+}
+
+function computeDietaryScore(cateringAttrs, venueAttrs, avAttrs, mandate) {
+  const requiredDiets = Array.isArray(mandate.dietaryRequirements) ? mandate.dietaryRequirements : [];
+  const supportedDiets = new Set(Array.isArray(cateringAttrs.dietaryOptions) ? cateringAttrs.dietaryOptions : []);
+  let dietRatio = 1;
+  if (requiredDiets.length > 0) {
+    const matched = requiredDiets.filter((d) => supportedDiets.has(d)).length;
+    dietRatio = matched / requiredDiets.length;
+  }
+
+  let accessScore = 1;
+  if (mandate.requireWheelchair) {
+    accessScore = venueAttrs.wheelchairAccessible ? 1 : 0.15;
+  } else if (venueAttrs.wheelchairAccessible) {
+    accessScore = 1;
+  } else {
+    accessScore = 0.7;
+  }
+
+  let avFitScore = 1;
+  const wantsCaptions = mandate.requireLiveCaptions === true;
+  const wantsRecording = mandate.requireRecording === true;
+  if (wantsCaptions || wantsRecording) {
+    let needed = 0;
+    let met = 0;
+    if (wantsCaptions) {
+      needed += 1;
+      if (avAttrs.liveCaptions) met += 1;
+    }
+    if (wantsRecording) {
+      needed += 1;
+      if (avAttrs.recordingIncluded) met += 1;
+    }
+    avFitScore = needed > 0 ? met / needed : 1;
+  } else {
+    avFitScore = (avAttrs.liveCaptions ? 0.5 : 0.35) + (avAttrs.recordingIncluded ? 0.5 : 0.35);
+  }
+
+  const baseFit = Number(cateringAttrs.dietaryQualityScore ?? 0.85);
+  return round4(clamp01(dietRatio * 0.45 + accessScore * 0.25 + avFitScore * 0.2 + clamp01(baseFit) * 0.1));
+}
+
+export function evaluateCoupledBundle({
+  venue,
+  catering,
+  av,
+  mandate = {},
+  rules = DEFAULT_COUPLING_RULES,
+}) {
+  const headcount = Math.max(1, Number(mandate.headcount || 40));
+  const maxBudget = Number.isFinite(Number(mandate.maxBudget)) ? Number(mandate.maxBudget) : Infinity;
+  const terms = {
+    isWeekday: mandate.isWeekday !== undefined ? Boolean(mandate.isWeekday) : isWeekdayIsoDate(mandate.date),
+    earlyCommit: mandate.earlyCommit !== false,
+    coalitionBundle: true,
+    ecoOptIn: mandate.ecoOptIn !== false,
+  };
+
+  const venuePricing = applyConcessionTerms(venue, terms);
+  const cateringPerPerson = Number(catering.attributes?.pricePerPerson || 0);
+  const cateringAdjustedQuote = cateringPerPerson > 0 && catering.attributes?.headcountScaled !== true
+    ? { ...catering, listPrice: Math.round(catering.listPrice + cateringPerPerson * Math.max(0, headcount - (catering.attributes?.baseHeadcount || headcount))) }
+    : catering;
+  const cateringPricing = applyConcessionTerms(cateringAdjustedQuote, terms);
+  const avPricing = applyConcessionTerms(av, terms);
+
+  const couplingAdjustments = [];
+  let couplingSurcharge = 0;
+  let cateringLoadIn = Number(catering.coupling?.loadInMinutes ?? 45);
+  let avLoadIn = Number(av.coupling?.loadInMinutes ?? 45);
+
+  if (venue.coupling?.hasCommercialKitchen === false) {
+    const fee = Number(catering.coupling?.noKitchenHotboxSurcharge ?? rules.noKitchenHotboxSurcharge);
+    const extraMinutes = Number(catering.coupling?.noKitchenSetupPenaltyMinutes ?? rules.noKitchenSetupPenaltyMinutes);
+    couplingSurcharge += fee;
+    cateringLoadIn += extraMinutes;
+    couplingAdjustments.push({
+      code: "NO_KITCHEN_HOTBOX",
+      between: [venue.vendorId, catering.vendorId],
+      amountUsd: fee,
+      extraLoadInMinutes: extraMinutes,
+      reason: `${venue.itemName} lacks a commercial kitchen → ${catering.vendorName} requires insulated hotbox rig (+$${fee}, +${extraMinutes}m load-in).`,
+    });
+  }
+
+  if (venue.coupling?.acousticTreatmentNeeded === true) {
+    const fee = Number(av.coupling?.highReverbAcousticKitSurcharge ?? rules.highReverbAcousticKitSurcharge);
+    const extraMinutes = Number(av.coupling?.highReverbSetupPenaltyMinutes ?? rules.highReverbSetupPenaltyMinutes);
+    couplingSurcharge += fee;
+    avLoadIn += extraMinutes;
+    couplingAdjustments.push({
+      code: "HIGH_REVERB_ACOUSTIC_PACK",
+      between: [venue.vendorId, av.vendorId],
+      amountUsd: fee,
+      extraLoadInMinutes: extraMinutes,
+      reason: `${venue.itemName} has high acoustic reverberation → ${av.vendorName} adds directional mic & acoustic dampening pack (+$${fee}, +${extraMinutes}m load-in).`,
+    });
+  }
+
+  if (venue.coupling?.isOutdoor === true && av.coupling?.outdoorWeatherCoverSurcharge) {
+    const fee = Number(av.coupling.outdoorWeatherCoverSurcharge ?? rules.outdoorWeatherCoverSurcharge);
+    couplingSurcharge += fee;
+    couplingAdjustments.push({
+      code: "OUTDOOR_WEATHER_COVER",
+      between: [venue.vendorId, av.vendorId],
+      amountUsd: fee,
+      extraLoadInMinutes: 15,
+      reason: `${venue.itemName} has outdoor stage exposure → ${av.vendorName} adds weather-sealed cover (+$${fee}).`,
+    });
+  }
+
+  const infeasibleReasons = [];
+  const venueCapacity = Number(venue.attributes?.maxCapacity ?? 100);
+  if (venueCapacity < headcount) {
+    infeasibleReasons.push(`Venue capacity (${venueCapacity}) is below requested headcount (${headcount}).`);
+  }
+
+  const venueLoadInWindow = Number(venue.coupling?.maxLoadInWindowMinutes ?? 120);
+  const peakLoadIn = Math.max(cateringLoadIn, avLoadIn);
+  if (peakLoadIn > venueLoadInWindow) {
+    infeasibleReasons.push(`Required vendor load-in (${peakLoadIn}m) exceeds venue load-in window (${venueLoadInWindow}m).`);
+  }
+
+  if (mandate.strictAccessibility && venue.attributes?.wheelchairAccessible === false) {
+    infeasibleReasons.push(`Venue ${venue.itemName} does not meet mandatory wheelchair accessibility.`);
+  }
+
+  const listTotal = Math.round(venuePricing.listPrice + cateringPricing.listPrice + avPricing.listPrice);
+  const negotiatedBaseTotal = Math.round(venuePricing.negotiatedPrice + cateringPricing.negotiatedPrice + avPricing.negotiatedPrice);
+  const negotiatedDiscount = Math.max(0, listTotal - negotiatedBaseTotal);
+  const totalCost = Math.round(negotiatedBaseTotal + couplingSurcharge);
+  const withinBudget = totalCost <= maxBudget;
+  if (!withinBudget) {
+    infeasibleReasons.push("Exceeds private browser-local budget ceiling (amount kept sealed in sly_data).");
+  }
+
+  const minFreeCancelDays = Math.min(
+    Number(venue.attributes?.freeCancelDays ?? 0),
+    Number(catering.attributes?.freeCancelDays ?? 0),
+    Number(av.attributes?.freeCancelDays ?? 0),
+  );
+  const holdHours = Math.min(
+    Number(venue.attributes?.conditionalHoldHours ?? 24),
+    Number(catering.attributes?.conditionalHoldHours ?? 24),
+    Number(av.attributes?.conditionalHoldHours ?? 24),
+  );
+
+  const budgetRef = Number.isFinite(maxBudget) ? maxBudget : Math.max(totalCost, listTotal) * 1.15;
+  const costScore = round4(clamp01((budgetRef - totalCost) / Math.max(1, budgetRef * 0.45) + 0.15));
+  const flexibilityScore = round4(clamp01((minFreeCancelDays / 14) * 0.8 + (Math.min(holdHours, 72) / 72) * 0.2));
+  const fitScore = computeDietaryScore(catering.attributes || {}, venue.attributes || {}, av.attributes || {}, mandate);
+  const ecoScore = round4(clamp01(
+    (Number(venue.attributes?.ecoScore ?? 70) * 0.35 +
+      Number(catering.attributes?.ecoScore ?? 70) * 0.45 +
+      Number(av.attributes?.ecoScore ?? 70) * 0.2) / 100
+  ));
+
+  const bundleId = `${venue.itemId}__${catering.itemId}__${av.itemId}`;
+  const label = `${venue.itemName} + ${catering.itemName} + ${av.itemName}`;
+
+  return {
+    bundleId,
+    label,
+    feasible: infeasibleReasons.length === 0,
+    withinBudget,
+    infeasibleReasons,
+    listTotal,
+    negotiatedBaseTotal,
+    negotiatedDiscount,
+    couplingSurcharge,
+    totalCost,
+    savingsVsList: Math.max(0, listTotal - totalCost),
+    peakLoadInMinutes: peakLoadIn,
+    minFreeCancelDays,
+    conditionalHoldHours: holdHours,
+    couplingAdjustments,
+    objectives: {
+      cost: costScore,
+      flexibility: flexibilityScore,
+      fit: fitScore,
+      eco: ecoScore,
+    },
+    vendorSurpluses: {
+      venue: venuePricing.vendorSurplusRatio,
+      catering: cateringPricing.vendorSurplusRatio,
+      av: avPricing.vendorSurplusRatio,
+    },
+    components: {
+      venue: {
+        vendorId: venue.vendorId,
+        vendorName: venue.vendorName,
+        vendorOrigin: venue.vendorOrigin,
+        itemId: venue.itemId,
+        itemName: venue.itemName,
+        listPrice: venuePricing.listPrice,
+        negotiatedPrice: venuePricing.negotiatedPrice,
+        discountUsd: venuePricing.discountUsd,
+        reserveFloorHash: venue.reserveFloorHash,
+        freeCancelDays: venue.attributes?.freeCancelDays ?? 0,
+      },
+      catering: {
+        vendorId: catering.vendorId,
+        vendorName: catering.vendorName,
+        vendorOrigin: catering.vendorOrigin,
+        itemId: catering.itemId,
+        itemName: catering.itemName,
+        listPrice: cateringPricing.listPrice,
+        negotiatedPrice: cateringPricing.negotiatedPrice,
+        discountUsd: cateringPricing.discountUsd,
+        reserveFloorHash: catering.reserveFloorHash,
+        freeCancelDays: catering.attributes?.freeCancelDays ?? 0,
+      },
+      av: {
+        vendorId: av.vendorId,
+        vendorName: av.vendorName,
+        vendorOrigin: av.vendorOrigin,
+        itemId: av.itemId,
+        itemName: av.itemName,
+        listPrice: avPricing.listPrice,
+        negotiatedPrice: avPricing.negotiatedPrice,
+        discountUsd: avPricing.discountUsd,
+        reserveFloorHash: av.reserveFloorHash,
+        freeCancelDays: av.attributes?.freeCancelDays ?? 0,
+      },
+    },
+  };
+}
+
+export function dominates(candidateA, candidateB) {
+  const keys = ["cost", "flexibility", "fit", "eco"];
+  let strictlyBetter = false;
+  for (const key of keys) {
+    const a = Number(candidateA.objectives[key]);
+    const b = Number(candidateB.objectives[key]);
+    if (a < b) {
+      return false;
+    }
+    if (a > b) {
+      strictlyBetter = true;
+    }
+  }
+  return strictlyBetter;
+}
+
+export function computeParetoFrontier(bundles) {
+  const feasibleBundles = [];
+  const infeasible = [];
+  for (const bundle of bundles) {
+    if (bundle.feasible && bundle.withinBudget) {
+      feasibleBundles.push(bundle);
+    } else {
+      infeasible.push({ ...bundle, paretoStatus: "infeasible" });
+    }
+  }
+
+  const frontier = [];
+  const dominated = [];
+  for (let i = 0; i < feasibleBundles.length; i += 1) {
+    const current = feasibleBundles[i];
+    let dominatedBy = null;
+    for (let j = 0; j < feasibleBundles.length; j += 1) {
+      if (i !== j && dominates(feasibleBundles[j], current)) {
+        dominatedBy = feasibleBundles[j].bundleId;
+        break;
+      }
+    }
+    if (dominatedBy) {
+      dominated.push({ ...current, paretoStatus: "dominated", dominatedBy });
+    } else {
+      frontier.push({ ...current, paretoStatus: "frontier", tags: [] });
+    }
+  }
+
+  if (frontier.length > 0) {
+    const pickMax = (fn) => frontier.reduce((best, item) => (fn(item) > fn(best) ? item : best), frontier[0]);
+    const pickMin = (fn) => frontier.reduce((best, item) => (fn(item) < fn(best) ? item : best), frontier[0]);
+    pickMin((b) => b.totalCost).tags.push("Lowest Cost");
+    pickMax((b) => b.objectives.flexibility).tags.push("Max Flexibility");
+    pickMax((b) => b.objectives.fit).tags.push("Best Fit");
+    pickMax((b) => b.objectives.eco).tags.push("Highest Eco");
+  }
+
+  return { frontier, dominated, infeasible };
+}
+
+export function solveNashBargaining(frontier, weights = DEFAULT_WEIGHTS, { disagreementBuyer = 0.05 } = {}) {
+  const w = normalizeWeights(weights);
+  if (!Array.isArray(frontier) || frontier.length === 0) {
+    return { winner: null, ranked: [], weightsUsed: w };
+  }
+
+  const ranked = frontier.map((bundle) => {
+    const buyerUtility = round4(
+      w.cost * bundle.objectives.cost +
+      w.flexibility * bundle.objectives.flexibility +
+      w.fit * bundle.objectives.fit +
+      w.eco * bundle.objectives.eco
+    );
+    const buyerGain = Math.max(0.01, buyerUtility - disagreementBuyer);
+    const v1 = Math.max(0.05, Number(bundle.vendorSurpluses?.venue ?? 0.5));
+    const v2 = Math.max(0.05, Number(bundle.vendorSurpluses?.catering ?? 0.5));
+    const v3 = Math.max(0.05, Number(bundle.vendorSurpluses?.av ?? 0.5));
+    // Weighted Nash Bargaining product: buyer weight 0.55, 3 independent vendors 0.15 each.
+    const nashProduct = round4(
+      Math.pow(buyerGain, 0.55) *
+      Math.pow(v1, 0.15) *
+      Math.pow(v2, 0.15) *
+      Math.pow(v3, 0.15)
+    );
+    return {
+      ...bundle,
+      buyerUtility,
+      nashProduct,
+    };
+  });
+
+  ranked.sort((a, b) => {
+    if (b.nashProduct !== a.nashProduct) return b.nashProduct - a.nashProduct;
+    if (b.buyerUtility !== a.buyerUtility) return b.buyerUtility - a.buyerUtility;
+    return a.totalCost - b.totalCost;
+  });
+
+  const winner = ranked[0];
+  if (!winner.tags.includes("Nash Bargaining Winner")) {
+    winner.tags = ["Nash Bargaining Winner", ...winner.tags];
+  }
+
+  return {
+    winner,
+    ranked,
+    weightsUsed: w,
+  };
+}
+
+export function runParetoArbiter({ venues = [], caterers = [], avProviders = [], mandate = {}, rules = DEFAULT_COUPLING_RULES }) {
+  const allBundles = [];
+  for (const venue of venues) {
+    for (const catering of caterers) {
+      for (const av of avProviders) {
+        allBundles.push(evaluateCoupledBundle({ venue, catering, av, mandate, rules }));
+      }
+    }
+  }
+
+  const { frontier, dominated, infeasible } = computeParetoFrontier(allBundles);
+  const nash = solveNashBargaining(frontier, mandate.weights);
+
+  return {
+    summary: {
+      totalEvaluated: allBundles.length,
+      feasibleCount: frontier.length + dominated.length,
+      frontierCount: frontier.length,
+      dominatedCount: dominated.length,
+      infeasibleCount: infeasible.length,
+      couplingPenaltiesTriggered: allBundles.filter((b) => b.couplingSurcharge > 0).length,
+      recommendedBundleId: nash.winner ? nash.winner.bundleId : null,
+      recommendedTotalCost: nash.winner ? nash.winner.totalCost : null,
+    },
+    weights: nash.weightsUsed,
+    recommended: nash.winner,
+    frontier: nash.ranked,
+    dominated,
+    infeasible,
+    allBundles,
+    computedAt: new Date().toISOString(),
+  };
+}

@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "accord_steward",
+      "front_man": "coalition_concierge",
+      "aliases": [
+        "accord_steward",
+        "coalition_concierge"
+      ],
+      "url": "accord_steward"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

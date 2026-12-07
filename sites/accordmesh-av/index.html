@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>PulseStage AV — Independent Live Production &amp; Accessibility AV</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234338ca'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-size='18' font-family='sans-serif' font-weight='bold' fill='white'%3EP%3C/text%3E%3C/svg%3E">
+    <link rel="stylesheet" href="./styles.css">
+    <script type="module" src="./js/app.js"></script>
+    <script type="module" src="./site.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <span class="brand">PulseStage AV</span>
+      <span class="badge">Open Agentic Web Peer · MVP 0.3 · NANDA Signed</span>
+    </header>
+    <main class="container">
+      <section class="hero">
+        <h1>Live Event AV &amp; Accessibility Captions, Negotiated Directly</h1>
+        <p>Independent production crew with real-time accessibility captions, transparent high-reverb acoustic pack rules, and SHA-256 sealed offers.</p>
+      </section>
+
+      <section aria-labelledby="rigs-heading">
+        <h2 id="rigs-heading">Production Packages &amp; Acoustic Coupling Rules</h2>
+        <div id="rig-grid" class="grid"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="hold-heading">
+        <h2 id="hold-heading">Place a Free Conditional Crew Hold</h2>
+        <form id="direct-hold-form">
+          <div class="field">
+            <label for="hold-rig">AV Package</label>
+            <select id="hold-rig"></select>
+          </div>
+          <div class="field">
+            <label for="hold-date">Event Date</label>
+            <input id="hold-date" type="date" value="2027-01-21">
+          </div>
+          <div class="field">
+            <label for="hold-guests">Guests</label>
+            <input id="hold-guests" type="number" min="5" max="250" value="40">
+          </div>
+          <div class="field">
+            <label for="hold-name">Organizer Name</label>
+            <input id="hold-name" type="text" placeholder="Alex Rivera">
+          </div>
+          <div class="field">
+            <label for="hold-email">Work Email</label>
+            <input id="hold-email" type="email" placeholder="alex@company.example">
+          </div>
+          <button type="submit" class="btn-primary">Confirm Free Hold</button>
+          <p id="hold-status" role="status"></p>
+        </form>
+      </section>
+
+      <section id="assistant" class="panel" aria-labelledby="assistant-heading">
+        <h2 id="assistant-heading">Ask PulseStage AV Assistant</h2>
+        <p>Check live-captioning specs, verify acoustic coupling fees, or reserve crew dates using your own BYOK model.</p>
+        <p class="assistant-note">Your messages and package data go only to the LLM provider you select below. Conditional holds require your explicit confirmation.</p>
+        <p id="assistant-status" role="status">Connecting PulseStage AV assistant…</p>
+        <div id="agent-app">
+          <div data-ns-slot="header"></div>
+          <div class="assistant-panels">
+            <div data-ns-slot="chat"></div>
+            <div data-ns-slot="agents"></div>
+          </div>
+          <div data-ns-slot="settings"></div>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

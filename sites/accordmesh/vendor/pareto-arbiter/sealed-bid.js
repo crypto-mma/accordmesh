@@ -1,0 +1,208 @@
+// Zero-dependency SHA-256 sealed-bid commitments and anti-probing lock.
+// Works identically in browsers (WebCrypto) and Node 22+ (globalThis.crypto.subtle).
+
+const encoder = new TextEncoder();
+
+export function canonicalJson(value) {
+  if (value === null || typeof value !== "object") {
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map((item) => canonicalJson(item)).join(",")}]`;
+  }
+  const keys = Object.keys(value).sort();
+  const entries = keys
+    .filter((key) => value[key] !== undefined)
+    .map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`);
+  return `{${entries.join(",")}}`;
+}
+
+export async function sha256Hex(input) {
+  const text = typeof input === "string" ? input : canonicalJson(input);
+  const digest = await globalThis.crypto.subtle.digest("SHA-256", encoder.encode(text));
+  return [...new Uint8Array(digest)]
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+export async function computeReserveCommitment({ vendorId, itemId, reserveFloor, salt }) {
+  if (!vendorId || !itemId || !Number.isFinite(reserveFloor) || !salt) {
+    throw new Error("computeReserveCommitment requires vendorId, itemId, numeric reserveFloor, and salt.");
+  }
+  return sha256Hex({
+    scheme: "accordmesh-sealed-reserve-v1",
+    vendorId: String(vendorId),
+    itemId: String(itemId),
+    reserveFloor: Math.round(reserveFloor * 100) / 100,
+    salt: String(salt),
+  });
+}
+
+export async function verifyReserveCommitment({ vendorId, itemId, reserveFloor, salt, commitment }) {
+  if (typeof commitment !== "string" || commitment.length !== 64) {
+    return false;
+  }
+  const expected = await computeReserveCommitment({ vendorId, itemId, reserveFloor, salt });
+  return expected === commitment;
+}
+
+export async function fingerprintQuery({ vendorId, date, headcount, tier = "standard" }) {
+  return sha256Hex({
+    vendorId: String(vendorId || ""),
+    date: String(date || ""),
+    headcount: Number(headcount || 0),
+    tier: String(tier || "standard"),
+  });
+}
+
+export class AntiProbingLedger {
+  constructor({ maxAttemptsPerFingerprint = 1, storageKey = null } = {}) {
+    this.maxAttemptsPerFingerprint = maxAttemptsPerFingerprint;
+    this.storageKey = storageKey;
+    this.attempts = new Map();
+    this.blockedLog = [];
+    this._hydrate();
+  }
+
+  _hydrate() {
+    if (!this.storageKey || typeof globalThis.localStorage === "undefined") return;
+    try {
+      const raw = globalThis.localStorage.getItem(this.storageKey);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object") {
+        for (const [k, v] of Object.entries(parsed)) {
+          if (Number.isInteger(v) && v >= 0) this.attempts.set(k, v);
+        }
+      }
+    } catch {
+      // Ignore storage access restrictions in sandboxed environments.
+    }
+  }
+
+  _persist() {
+    if (!this.storageKey || typeof globalThis.localStorage === "undefined") return;
+    try {
+      globalThis.localStorage.setItem(this.storageKey, JSON.stringify(Object.fromEntries(this.attempts)));
+    } catch {
+      // Ignore storage access restrictions.
+    }
+  }
+
+  recordAttempt({ sessionId, queryFingerprint, proposedPrice = null, timestamp = new Date().toISOString() }) {
+    this._hydrate();
+    const key = `${String(sessionId || "default")}::${String(queryFingerprint || "")}`;
+    const count = (this.attempts.get(key) || 0) + 1;
+    this.attempts.set(key, count);
+    this._persist();
+    if (count > this.maxAttemptsPerFingerprint) {
+      const event = {
+        blocked: true,
+        sessionId: String(sessionId || "default"),
+        queryFingerprint: String(queryFingerprint || ""),
+        attempt: count,
+        proposedPrice,
+        timestamp,
+        reason: `Anti-probing lock triggered on attempt #${count} for the same query fingerprint; vendor reserve floor remains sealed.`,
+      };
+      this.blockedLog.push(event);
+      return { ok: false, ...event };
+    }
+    return {
+      ok: true,
+      blocked: false,
+      attempt: count,
+      remainingAttempts: Math.max(0, this.maxAttemptsPerFingerprint - count),
+    };
+  }
+
+  hasFingerprint(sessionId, queryFingerprint) {
+    this._hydrate();
+    const key = `${String(sessionId || "default")}::${String(queryFingerprint || "")}`;
+    return (this.attempts.get(key) || 0) >= this.maxAttemptsPerFingerprint;
+  }
+
+  resetSession(sessionId) {
+    this._hydrate();
+    const prefix = `${String(sessionId || "default")}::`;
+    for (const key of this.attempts.keys()) {
+      if (key.startsWith(prefix)) {
+        this.attempts.delete(key);
+      }
+    }
+    this._persist();
+  }
+}
+
+export async function createSealedQuote({
+  vendorId,
+  vendorName,
+  vendorOrigin,
+  itemId,
+  itemName,
+  listPrice,
+  reserveFloor,
+  salt,
+  concessionTiers = [],
+  coupling = {},
+  attributes = {},
+  queryFingerprint = "",
+}) {
+  if (!Number.isFinite(listPrice) || !Number.isFinite(reserveFloor) || reserveFloor > listPrice) {
+    throw new Error("Invalid sealed quote pricing: reserveFloor must be <= listPrice.");
+  }
+  const commitment = await computeReserveCommitment({ vendorId, itemId, reserveFloor, salt });
+  const normalizedTiers = concessionTiers.map((tier) => ({
+    id: String(tier.id),
+    label: String(tier.label),
+    condition: String(tier.condition),
+    discountUsd: Math.max(0, Math.round(Number(tier.discountUsd || 0))),
+  }));
+  const maxPublicDiscount = normalizedTiers.reduce((sum, t) => sum + t.discountUsd, 0);
+  const safeMaxDiscount = Math.min(maxPublicDiscount, Math.max(0, Math.round(listPrice - reserveFloor)));
+  return {
+    scheme: "accordmesh-sealed-quote-v1",
+    vendorId,
+    vendorName,
+    vendorOrigin,
+    itemId,
+    itemName,
+    listPrice: Math.round(listPrice),
+    reserveFloorHash: commitment,
+    maxConcessionUsd: safeMaxDiscount,
+    concessionTiers: normalizedTiers,
+    coupling: { ...coupling },
+    attributes: { ...attributes },
+    queryFingerprint,
+    antiProbingProtected: true,
+    issuedAt: new Date().toISOString(),
+  };
+}
+
+export function applyConcessionTerms(quote, terms = {}) {
+  const matched = [];
+  let rawDiscount = 0;
+  for (const tier of quote.concessionTiers || []) {
+    const applies =
+      (tier.condition === "weekday" && terms.isWeekday === true) ||
+      (tier.condition === "early_commit" && terms.earlyCommit === true) ||
+      (tier.condition === "bundle_coalition" && terms.coalitionBundle === true) ||
+      (tier.condition === "eco_opt_in" && terms.ecoOptIn === true);
+    if (applies) {
+      matched.push(tier);
+      rawDiscount += tier.discountUsd;
+    }
+  }
+  const cappedDiscount = Math.min(rawDiscount, Number(quote.maxConcessionUsd || 0));
+  const negotiatedPrice = Math.max(0, Math.round(quote.listPrice - cappedDiscount));
+  const floorEstimate = Math.max(0, Math.round(quote.listPrice - Number(quote.maxConcessionUsd || 0)));
+  const marginRange = Math.max(1, quote.listPrice - floorEstimate);
+  const vendorSurplusRatio = Math.max(0.05, Math.min(1, (negotiatedPrice - floorEstimate + marginRange * 0.15) / (marginRange * 1.15)));
+  return {
+    listPrice: quote.listPrice,
+    appliedTiers: matched,
+    discountUsd: cappedDiscount,
+    negotiatedPrice,
+    vendorSurplusRatio: Math.round(vendorSurplusRatio * 10000) / 10000,
+  };
+}

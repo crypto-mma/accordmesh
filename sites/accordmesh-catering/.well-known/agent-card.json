@@ -1,0 +1,40 @@
+{
+  "schema": "a2a-agent-card/v1",
+  "name": "HearthTable Kitchen Assistant",
+  "description": "Check HearthTable Kitchen farm-to-table menus, dietary coverage, no-kitchen hotbox rules, SHA-256 sealed offers, and conditional holds.",
+  "url": "https://accordmesh-catering.pages.dev/hearthtable_catering",
+  "origin": "https://accordmesh-catering.pages.dev",
+  "version": "1.0.0",
+  "protocolVersion": "open-agentic-web-mvp-0.3",
+  "capabilities": {
+    "streaming": true,
+    "browserNativeExecution": true,
+    "byokInference": true,
+    "crossOriginActionBridge": true
+  },
+  "skills": [
+    {
+      "id": "dietary-catering-catalog-and-hotbox-rules",
+      "name": "dietary catering catalog and hotbox rules"
+    },
+    {
+      "id": "sha256-sealed-bid-quotes",
+      "name": "sha256 sealed bid quotes"
+    },
+    {
+      "id": "anti-probing-lock",
+      "name": "anti probing lock"
+    },
+    {
+      "id": "vendor-window-conditional-hold",
+      "name": "vendor window conditional hold"
+    }
+  ],
+  "endpoints": {
+    "manifest": "https://accordmesh-catering.pages.dev/agent-manifest.json",
+    "network": "https://accordmesh-catering.pages.dev/hearthtable_catering.network.json",
+    "links": "https://accordmesh-catering.pages.dev/links.json",
+    "actionBridge": "https://accordmesh-catering.pages.dev/bridge/action-bridge.html",
+    "nandaAgentFacts": "https://accordmesh-catering.pages.dev/.well-known/agent-facts.json"
+  }
+}
