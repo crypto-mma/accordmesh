@@ -2,7 +2,7 @@
   Access-Control-Allow-Origin: *
   Cache-Control: no-cache
 
-/*.network.json
+/hearthtable_catering.network.json
   Access-Control-Allow-Origin: *
   Cache-Control: no-cache
 
@@ -23,7 +23,6 @@
   Cache-Control: no-cache
 
 /bridge/action-bridge.html
-  Content-Security-Policy: frame-ancestors https://accordmesh.pages.dev http://localhost:* http://127.0.0.1:*
   Cache-Control: no-cache
 
 /runtime/sandbox-worker.js

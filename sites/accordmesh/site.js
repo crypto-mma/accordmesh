@@ -27,15 +27,45 @@ export class AssistantMount {
       booted.engine.onActionConfirm = AssistantMount.review;
       AssistantMount.defaultConsent = booted.engine.onConsent;
       booted.engine.onConsent = AssistantMount.consent;
+      AssistantMount.attachActionReceiptObserver(booted.engine.actions, App.page);
 
-      const needsKey = !booted.engine.mockLLM
-        && (!booted.engine.byokKey || booted.engine.byokKey === "demo");
+      const syncRuntimeStatus = () => {
+        const hasKey = !booted.engine.mockLLM
+          && Boolean(booted.engine.byokKey)
+          && booted.engine.byokKey !== "demo";
+        const topScope = booted.engine.top
+          ? { base: booted.engine.top.base, network: booted.engine.top.network.name }
+          : null;
+        const localCount = topScope ? booted.engine.actions.catalog(topScope).length : 0;
+        App.page.setRuntimeStatus({
+          byokConfigured: hasKey,
+          localActionsCount: localCount,
+        });
+        return hasKey;
+      };
+
+      const hasKey = syncRuntimeStatus();
+      // Keep §6.2 honest if the visitor connects Otari or saves/deletes a BYOK key later in the session.
+      const prevOnChange = booted.engine.actions.onChange;
+      booted.engine.actions.onChange = (...args) => {
+        syncRuntimeStatus();
+        return prevOnChange?.(...args);
+      };
+      const settingsSlot = document.querySelector('[data-ns-slot="settings"]');
+      if (settingsSlot && typeof MutationObserver !== "undefined") {
+        new MutationObserver(() => syncRuntimeStatus()).observe(settingsSlot, {
+          childList: true,
+          subtree: true,
+          characterData: true,
+        });
+      }
+
       if (status) {
-        status.textContent = needsKey
+        status.textContent = !hasKey
           ? "BYOK AI chat ready: click Connect with Otari or add a key below — or use Guided Protocol Mode on the left with zero API key."
           : "AccordMesh 3-Agent Neuro SAN runtime connected with your active BYOK model.";
       }
-      if (!needsKey) {
+      if (hasKey) {
         AssistantMount.greet();
       }
       return booted.engine;
@@ -46,6 +76,33 @@ export class AssistantMount {
       console.error("AccordMesh runtime boot failed", error);
       return null;
     }
+  }
+
+  static attachActionReceiptObserver(actions, page) {
+    if (!actions || typeof actions.execute !== "function" || actions.__accordMeshWrapped) {
+      return;
+    }
+    const originalExecute = actions.execute.bind(actions);
+    actions.execute = async function wrappedExecute(plan, confirm, invocationId) {
+      const receipts = await originalExecute(plan, confirm, invocationId);
+      if (Array.isArray(receipts)) {
+        for (const receipt of receipts) {
+          if (
+            receipt?.status === "succeeded" &&
+            typeof receipt.action === "string" &&
+            receipt.action.endsWith("#issue_sealed_quote") &&
+            receipt.result?.ok === true &&
+            Array.isArray(receipt.result.quotes) &&
+            receipt.result.quotes.length > 0
+          ) {
+            const vendorHint = receipt.result.vendor?.category || receipt.result.vendor?.vendorId || receipt.action;
+            page.ingestPeerQuotesFromRuntime(vendorHint, receipt.result.quotes);
+          }
+        }
+      }
+      return receipts;
+    };
+    actions.__accordMeshWrapped = true;
   }
 
   static greet() {

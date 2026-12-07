@@ -10,12 +10,12 @@ Runs against the live 5-origin local cluster started by scripts/verify-all.mjs:
 """
 
 import json
-import os
 import sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 LOG_DIR = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(".logs/verify")
+SCREENSHOT_DIR = Path("docs/screenshots")
 CALLER_URL = "http://localhost:4100/"
 PEER_KEYS = ["venue", "catering", "av", "rogue"]
 
@@ -35,41 +35,57 @@ def assert_true(cond, message):
 def main():
     console_errors = []
     page_errors = []
+    SCREENSHOT_DIR.mkdir(parents=True, exist_ok=True)
 
     with sync_playwright() as p:
         try:
             browser = p.chromium.launch(headless=True)
         except Exception:
             browser = p.chromium.launch(headless=True, channel="chrome")
+
         context = browser.new_context(viewport={"width": 1440, "height": 900})
         page = context.new_page()
         page.on("console", lambda msg: console_errors.append(msg.text) if msg.type == "error" else None)
         page.on("pageerror", lambda err: page_errors.append(str(err)))
 
-        # 1. Open Caller origin & seed a simulated BYOK key in caller localStorage (to prove zero leak to peers).
+        # 1a. Initial load WITHOUT a BYOK key -> §6.2 must honestly show PENDING while §6.3 shows PASS!
         page.goto(CALLER_URL, wait_until="networkidle")
+        page.wait_for_selector("#agent-app")
+        page.wait_for_selector("#spec-checklist li")
+        initial_specs = page.locator("#spec-checklist li").all_inner_texts()
+        assert_true(initial_specs[1].startswith("PENDING"), f"§6.2 should be PENDING without a BYOK key, got: {initial_specs[1]}")
+        assert_true(initial_specs[2].startswith("PASS"), f"§6.3 should be PASS after local actions register, got: {initial_specs[2]}")
+        print("[E2E] PASS: §6.2 honestly reports PENDING without a BYOK key; §6.3 reports PASS from real ActionRegistry.")
+
+        # 1b. Save a real-format BYOK profile (localStorage + localhost loopback cookie) via official runtime/byok.js and reload.
         page.evaluate(
-            """() => {
-                localStorage.setItem('nsweb-byok-profiles-v1', JSON.stringify({
-                    version: 1,
-                    selectedId: 'e2e-test',
-                    updatedAt: new Date().toISOString(),
-                    profiles: [{
-                        id: 'e2e-test',
-                        name: 'Otari E2E Guard',
-                        router: 'https://api.otari.ai/api/v1',
-                        model: 'alibaba/qwen3.8-flash',
-                        apiKey: 'otk_v1_test_secret_never_leak'
-                    }]
-                }));
+            """async () => {
+                const { upsertByokProfile, saveTabByokSetup } = await import('./runtime/byok.js');
+                upsertByokProfile({
+                    id: 'e2e-test',
+                    name: 'Otari E2E Guard',
+                    router: 'https://api.otari.ai/api/v1',
+                    model: 'alibaba/qwen3.8-flash',
+                    key: 'otk_v1_test_secret_never_leak'
+                });
+                saveTabByokSetup({
+                    router: 'https://api.otari.ai/api/v1',
+                    model: 'alibaba/qwen3.8-flash',
+                    key: 'otk_v1_test_secret_never_leak'
+                });
             }"""
         )
-        page.wait_for_selector("#agent-app")
+        page.reload(wait_until="networkidle")
         page.wait_for_selector("#egress-guard-badge")
+        reloaded_specs = page.locator("#spec-checklist li").all_inner_texts()
+        assert_true(reloaded_specs[1].startswith("PASS"), f"§6.2 should be PASS once BYOK key is configured, got: {reloaded_specs[1]}")
 
-        # Assert Egress Guard is clean on load
+        # Assert Egress Guard is clean and default brief is complete (not clipped!)
         egress_text = page.locator("#egress-guard-badge").inner_text()
+        brief_text = page.locator("#egress-brief-preview").inner_text().strip()
         assert_true("CLEAN" in egress_text and "0 bytes" in egress_text, f"Unexpected egress badge: {egress_text}")
+        assert_true(len(brief_text) <= 130 and not brief_text.endswith("...") and not brief_text.endswith("…"), f"Public brief clipped or too long ({len(brief_text)}): {brief_text}")
+        print(f"[E2E] PASS: Public brief clean & unclipped ({len(brief_text)}/140 chars): {brief_text}")
 
         # 2. Assert ZERO requests hit any peer origin before Consent Cards are approved!
         for key in PEER_KEYS:
@@ -96,14 +112,13 @@ def main():
             card_text = card.inner_text()
             assert_true(origin in card_text, f"Consent Card #{idx} missing origin {origin}")
             assert_true("0B sly_data" in card_text and "0B API key" in card_text, f"Consent Card #{idx} missing privacy summary")
-            # Ensure THIS peer still has 0 requests before we press Allow!
             peer_key = PEER_KEYS[idx - 1]
             pre_logs = read_jsonl(LOG_DIR / f"{peer_key}.jsonl")
             assert_true(len(pre_logs) == 0, f"Peer {peer_key} contacted BEFORE Allow button was clicked!")
             card.locator('button[data-consent-decision="allow"]').click()
             print(f"[E2E] PASS: Consent Card #{idx} verified & approved for {origin} (0 prior requests).")
 
-        # 5. Wait for all 3 peer badges to show NANDA ECDSA OK & Pareto frontier to render inside Shadow DOM
+        # 5. Wait for all 3 peer badges to show NANDA ECDSA OK & Pareto frontier to render with ALL 3 VENUES
         page.wait_for_function(
             """() => {
                 const items = [...document.querySelectorAll('#peer-status-list .peer-row')];
@@ -111,33 +126,76 @@ def main():
             }""",
             timeout=20000,
         )
-        frontier_count = page.evaluate(
+        frontier_info = page.evaluate(
             """() => {
                 const card = document.querySelector('#pareto-card');
-                return card && card.shadowRoot ? card.shadowRoot.querySelectorAll('.bundle-btn').length : 0;
+                const names = [...card.shadowRoot.querySelectorAll('.b-name')].map(el => el.textContent);
+                const selected = card.shadowRoot.querySelector('.bundle-btn.selected')?.dataset.bundleId || '';
+                const winner = card.result?.recommended?.bundleId || '';
+                return { count: names.length, names, selected, winner };
             }"""
         )
-        assert_true(frontier_count >= 2, f"Expected >=2 Pareto frontier bundle cards in Shadow DOM, got {frontier_count}")
+        assert_true(frontier_info["count"] >= 3, f"Expected >=3 Pareto frontier cards, got {frontier_info['count']}")
+        joined_names = " | ".join(frontier_info["names"])
+        for venue_name in ["Atrium Main Hall", "Timber Loft", "Courtyard Studio"]:
+            assert_true(venue_name in joined_names, f"Expected all 3 venues on Pareto frontier; missing {venue_name}")
+        assert_true(
+            frontier_info["winner"].startswith("atrium-main__"),
+            f"Expected default Nash Winner on Atrium Main Hall, got {frontier_info['winner']}",
+        )
+        assert_true(frontier_info["selected"] == frontier_info["winner"], "Default selected bundle should track Nash Winner")
         coupling_text = page.locator("#coupling-insights").inner_text()
         assert_true("+$180" in coupling_text and "+$240" in coupling_text, f"Missing coupling insights: {coupling_text}")
-        print(f"[E2E] PASS: All 3 vendor bridges returned SHA-256 sealed offers, NANDA ECDSA P-256 verified, and {frontier_count} Pareto bundles rendered.")
+        print(f"[E2E] PASS: All 3 venues on Pareto frontier ({frontier_info['count']} bundles), default Nash Winner = {frontier_info['winner']}.")
 
-        # 6. Drag Flexibility weight slider and confirm instant deterministic recomputation
-        page.locator("#w-flex").fill("95")
+        # Capture Desktop Screenshot #1 (Default Pareto Frontier, Nash Winner = Atrium Main Hall $3,250)
+        page.locator("#pareto-card").scroll_into_view_if_needed()
+        page.screenshot(path=str(SCREENSHOT_DIR / "desktop-default-pareto.png"), full_page=True)
+
+        # 6. Drag Flexibility slider to 60 -> verify balanced normalized weights (26%/44%/19%/11%, NEVER 1%/99%!) AND live Nash Winner flip to Courtyard Studio ($3,550)!
+        page.locator("#w-flex").fill("60")
         page.locator("#w-flex").dispatch_event("input")
-        flex_label = page.locator("#w-flex-val").inner_text()
-        assert_true(int(flex_label.replace("%", "")) >= 45, f"Flexibility slider did not update normalized weight: {flex_label}")
-        print(f"[E2E] PASS: Instant deterministic Pareto recomputation on Flexibility slider change ({flex_label}).")
+        w_cost = int(page.locator("#w-cost-val").inner_text().replace("%", ""))
+        w_flex = int(page.locator("#w-flex-val").inner_text().replace("%", ""))
+        w_fit = int(page.locator("#w-fit-val").inner_text().replace("%", ""))
+        w_eco = int(page.locator("#w-eco-val").inner_text().replace("%", ""))
+        assert_true(22 <= w_cost <= 30 and 40 <= w_flex <= 48 and 15 <= w_fit <= 22 and 8 <= w_eco <= 14,
+                    f"Weights not balanced after setting flex=60: cost={w_cost}%, flex={w_flex}%, fit={w_fit}%, eco={w_eco}%")
 
-        # 7. Test Rogue Vendor (Fail-Closed) + Indirect Prompt-Injection Guard
+        after_flip = page.evaluate(
+            """() => {
+                const card = document.querySelector('#pareto-card');
+                const selected = card.shadowRoot.querySelector('.bundle-btn.selected')?.dataset.bundleId || '';
+                return { winner: card.result?.recommended?.bundleId || '', selected };
+            }"""
+        )
+        assert_true(
+            after_flip["winner"] == "courtyard-studio__harvest-bistro__clarity-pro",
+            f"Flexibility=60 should flip Nash Winner to Courtyard Studio, got {after_flip['winner']}",
+        )
+        assert_true(
+            after_flip["selected"] == "courtyard-studio__harvest-bistro__clarity-pro",
+            f"Selected bundle should auto-follow flipped Nash Winner, got {after_flip['selected']}",
+        )
+        selected_details = page.locator("#selected-bundle-details").inner_text()
+        assert_true("Courtyard Studio" in selected_details and "$3,550" in selected_details,
+                    f"Selected bundle details did not update to Courtyard Studio $3,550: {selected_details}")
+        print(f"[E2E] PASS: Flexibility=60 gave balanced weights ({w_cost}%/{w_flex}%/{w_fit}%/{w_eco}%) and flipped Nash Winner live -> Courtyard Studio ($3,550)!")
+
+        # Capture Desktop Screenshot #2 (Post-Slider-Flip, Nash Winner = Courtyard Studio $3,550)
+        page.screenshot(path=str(SCREENSHOT_DIR / "desktop-slider-flipped.png"), full_page=True)
+
+        # 7. Test Rogue Vendor (Fail-Closed) + Indirect Prompt-Injection Guard (with deduplicated violation codes!)
         page.click("#btn-test-rogue")
         page.wait_for_function(
             """() => document.querySelector('#xray-log')?.textContent.includes('BLOCKED BEFORE FETCH')""",
             timeout=10000,
         )
+        fail_closed_line = page.locator("#xray-log li").first.inner_text()
+        assert_true(fail_closed_line.count("PRIVATE_VIP_NOTE_LEAK") == 1, f"Expected deduplicated PRIVATE_VIP_NOTE_LEAK in X-Ray: {fail_closed_line}")
         rogue_logs = read_jsonl(LOG_DIR / "rogue.jsonl")
         assert_true(len(rogue_logs) == 0, f"Rogue origin received {len(rogue_logs)} requests — must be 0!")
-        print("[E2E] PASS: Unlisted rogue origin blocked Fail-Closed BEFORE any fetch (0 requests to 127.0.0.1:4104).")
+        print("[E2E] PASS: Unlisted rogue origin blocked Fail-Closed BEFORE any fetch (0 requests) with deduplicated violation codes.")
 
         # 8. Test Vendor Anti-Probing Lock across HarborHall's live cross-origin bridge
         page.click("#btn-test-probe")
@@ -163,11 +221,10 @@ def main():
         )
         verify_status = page.locator("#receipt-verify-status").inner_text()
         assert_true("Original Receipt: VALID" in verify_status and "REJECTED" in verify_status, f"Unexpected tamper test output: {verify_status}")
-        print(f"[E2E] PASS: ECDSA P-256 hash-chained receipt verified & 1-byte tamper rejected ({verify_status}).")
+        print(f"[E2E] PASS: ECDSA P-256 hash-chained receipt verified & 1-byte tamper rejected.")
 
         # 10. Open HarborHall's own-origin write-window popup, enter PII directly on vendor origin, confirm zero-PII holdRef return!
         page.click("#btn-hold-venue")
-        # Official runtime/ui.js asks for an explicit click before opening a partner window (popup gesture guard).
         open_btn = page.locator("#ns-msgs button", has_text="Open").last
         open_btn.wait_for(state="visible", timeout=10000)
         with context.expect_page(timeout=15000) as popup_info:

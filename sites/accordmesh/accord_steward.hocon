@@ -90,6 +90,7 @@ How to work:
 - Delegate private vault reads, preference or weight updates, and 140-char egress privacy checks to mandate_steward.
 - Delegate cross-origin vendor negotiation, Pareto optimization, and bundle locking to negotiation_broker.
 - Present concise trade-offs (Cost, Flexibility, Dietary/Access Fit, Eco) and never reveal private ceiling numbers externally.
+- When called externally from another site, use website_evaluate_pareto_quotes or website_verify_coalition_receipt via AccordMesh's public read-only bridge.
 {cruse_rules}
 """,
             "tools": [

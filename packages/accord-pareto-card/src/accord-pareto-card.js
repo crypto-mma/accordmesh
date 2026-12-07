@@ -45,9 +45,19 @@ export function buildParetoPlotGeometry(result, { width = 560, height = 270, pad
     };
   };
 
-  const frontierPoints = frontier.map((b) => project(b, "frontier")).sort((a, b) => a.x - b.x);
+  const frontierPoints = frontier.map((b) => project(b, "frontier")).sort((a, b) => (a.x - b.x) || (a.y - b.y));
   const dominatedPoints = dominated.map((b) => project(b, "dominated"));
   const infeasiblePoints = infeasible.map((b) => project(b, "infeasible"));
+
+  // Build the 2D Cost×Flexibility upper skyline envelope (monotonically improving flexibility as cost rises, no downward zigzag).
+  const skylinePoints = [];
+  let bestY = Infinity;
+  for (const pt of frontierPoints) {
+    if (pt.y < bestY - 0.5) {
+      skylinePoints.push(pt);
+      bestY = pt.y;
+    }
+  }
 
   return {
     width,
@@ -56,9 +66,10 @@ export function buildParetoPlotGeometry(result, { width = 560, height = 270, pad
     minCost: Math.round(minCost),
     maxCost: Math.round(maxCost),
     frontierPoints,
+    skylinePoints,
     dominatedPoints,
     infeasiblePoints,
-    polylinePoints: frontierPoints.map((p) => `${p.x},${p.y}`).join(" "),
+    polylinePoints: skylinePoints.map((p) => `${p.x},${p.y}`).join(" "),
   };
 }
 
@@ -338,18 +349,18 @@ export class AccordParetoCard extends BaseElement {
       addEl("circle", { cx: pt.x, cy: pt.y, r: 4.5, fill: "#cbd5e1", opacity: 0.9 });
     }
 
-    // Frontier polyline
-    if (geom.frontierPoints.length > 1) {
+    // 2D upper skyline envelope polyline (Cost x Flexibility, no downward zigzag)
+    if (geom.skylinePoints.length > 1) {
       addEl("polyline", {
         points: geom.polylinePoints,
         fill: "none",
         stroke: "#1d4ed8",
         "stroke-width": 2,
-        "stroke-dasharray": "4 3",
+        "stroke-dasharray": "5 3",
       });
     }
 
-    // Frontier points
+    // Draw all frontier circles first so labels sit cleanly on top
     for (const pt of geom.frontierPoints) {
       const isSelected = pt.bundleId === this._selectedId;
       const isNash = pt.bundleId === result.recommended?.bundleId;
@@ -363,13 +374,73 @@ export class AccordParetoCard extends BaseElement {
         style: "cursor: pointer;",
       });
       circle.addEventListener("click", () => this.selectBundle(pt.bundleId));
+    }
+
+    // Smart collision-avoidance label placement with white halo, prioritizing Nash Winner & tagged corners
+    const labelPriority = [...geom.frontierPoints].sort((a, b) => {
+      const score = (pt) => (pt.bundleId === result.recommended?.bundleId ? 4 : 0)
+        + (pt.bundleId === this._selectedId ? 3 : 0)
+        + (pt.tags.length > 0 ? 2 : 0)
+        + (geom.skylinePoints.includes(pt) ? 1 : 0);
+      return score(b) - score(a);
+    });
+    const placedBoxes = [];
+    const collides = (lx, ly, w = 44, h = 13) => {
+      if (lx - w / 2 < geom.pad - 4 || lx + w / 2 > geom.width - 8 || ly - h < 6 || ly > geom.height - geom.pad + 4) {
+        return true;
+      }
+      // Avoid overlapping any placed label box
+      if (placedBoxes.some((box) => Math.abs(box.x - lx) < (box.w + w) / 2 && Math.abs(box.y - ly) < (box.h + h) / 2)) {
+        return true;
+      }
+      // Avoid overlapping any frontier circle marker
+      const labelCenterY = ly - h / 2 + 2;
+      return geom.frontierPoints.some((fp) => {
+        const dx = Math.abs(fp.x - lx);
+        const dy = Math.abs(fp.y - labelCenterY);
+        return dx < w / 2 + fp.r + 2 && dy < h / 2 + fp.r + 2;
+      });
+    };
+
+    for (const pt of labelPriority) {
+      const isSelected = pt.bundleId === this._selectedId;
+      const isNash = pt.bundleId === result.recommended?.bundleId;
+      const isImportant = isNash || isSelected || pt.tags.length > 0 || geom.skylinePoints.includes(pt);
+      const candidates = [
+        [pt.x, pt.y - pt.r - 6],
+        [pt.x, pt.y + pt.r + 14],
+        [pt.x + 30, pt.y - pt.r - 3],
+        [pt.x - 30, pt.y - pt.r - 3],
+        [pt.x + 30, pt.y + pt.r + 13],
+        [pt.x - 30, pt.y + pt.r + 13],
+        [pt.x, pt.y - pt.r - 20],
+        [pt.x, pt.y + pt.r + 27],
+      ];
+      let chosen = null;
+      for (const [cx, cy] of candidates) {
+        if (!collides(cx, cy)) {
+          chosen = [cx, cy];
+          break;
+        }
+      }
+      if (!chosen && isImportant) {
+        chosen = candidates[0];
+      }
+      if (!chosen) {
+        continue;
+      }
+      placedBoxes.push({ x: chosen[0], y: chosen[1], w: 44, h: 13 });
       const lbl = addEl("text", {
-        x: pt.x,
-        y: pt.y - pt.r - 5,
+        x: Math.round(chosen[0] * 10) / 10,
+        y: Math.round(chosen[1] * 10) / 10,
         "text-anchor": "middle",
-        fill: isSelected ? "#0f172a" : "#1e3a8a",
-        "font-size": 10.5,
-        "font-weight": isNash ? "700" : "600",
+        fill: isSelected || isNash ? "#0f172a" : "#1e3a8a",
+        "font-size": isNash ? 11 : 10,
+        "font-weight": isNash || isSelected ? "800" : "600",
+        "paint-order": "stroke",
+        stroke: "#f8fafc",
+        "stroke-width": 3.5,
+        "stroke-linejoin": "round",
       });
       lbl.textContent = `$${pt.totalCost.toLocaleString()}`;
     }

@@ -36,6 +36,8 @@ test("accordmesh: network & manifest validate cleanly and peer_policy blocks rog
   assert.equal(manifestAllowsPeer("https://accordmesh-catering.pages.dev/hearthtable_catering", manifest), true);
   assert.equal(manifestAllowsPeer("https://accordmesh-av.pages.dev/pulsestage_av", manifest), true);
   assert.equal(manifestAllowsPeer("https://accordmesh-rogue.pages.dev/shady_events", manifest), false);
+  assert.ok(manifest.actions.agentTools.includes("evaluate_pareto_quotes"));
+  assert.ok(manifest.actions.agentTools.includes("verify_coalition_receipt"));
 
   const factsCheck = await verifyAgentFacts(factsDoc, {
     "agent-manifest.json": manifestText,
@@ -139,4 +141,73 @@ test("accordmesh: public read-only bridge allows any callerOrigin (*) for Pareto
     assert.equal(entry.effect, "read");
     assert.deepEqual(entry.callerOrigins, ["*"]);
   }
+});
+
+test("accordmesh: weight updates preserve 0..100 raw scale and BYOK runtime action observer syncs peer sealed quotes", async () => {
+  // #4: Weight scale consistency (35/25/25/15 -> set flex=60 -> 35/60/25/15 -> normalized ~26%/44%/19%/11%)
+  const updated = App.page.updateMandatePreferences({
+    weightCost: 35,
+    weightFlexibility: 60,
+    weightFit: 25,
+    weightEco: 15,
+  });
+  assert.equal(updated.ok, true);
+  assert.deepEqual(updated.rawWeights, { cost: 35, flexibility: 60, fit: 25, eco: 15 });
+  assert.equal(Math.round(updated.weights.cost * 100), 26);
+  assert.equal(Math.round(updated.weights.flexibility * 100), 44);
+  assert.equal(Math.round(updated.weights.fit * 100), 19);
+  assert.equal(Math.round(updated.weights.eco * 100), 11);
+
+  // #3: BYOK runtime action observer syncs remote peer issue_sealed_quote receipts into workspace
+  App.page.quotesByVendor = { venue: [], catering: [], av: [] };
+  App.page.paretoResult = null;
+  const mockActions = new ActionRegistry();
+  const venueQuote = await createSealedQuote({
+    vendorId: "harborhall", vendorName: "HarborHall Loft", vendorOrigin: "https://accordmesh-venue.pages.dev",
+    itemId: "atrium-main", itemName: "Atrium Main Hall", listPrice: 1420, reserveFloor: 1180, salt: "vs1",
+    concessionTiers: [{ id: "w", label: "Wk", condition: "weekday", discountUsd: 120 }],
+    coupling: { hasCommercialKitchen: true, acousticTreatmentNeeded: false, maxLoadInWindowMinutes: 120 },
+    attributes: { maxCapacity: 80, wheelchairAccessible: true, freeCancelDays: 7, conditionalHoldHours: 48, ecoScore: 86 },
+  });
+  const cateringQuote = await createSealedQuote({
+    vendorId: "hearthtable", vendorName: "HearthTable Kitchen", vendorOrigin: "https://accordmesh-catering.pages.dev",
+    itemId: "harvest-bistro", itemName: "Harvest Bistro Buffet", listPrice: 1380, reserveFloor: 1150, salt: "cs1",
+    concessionTiers: [{ id: "w", label: "Wk", condition: "weekday", discountUsd: 90 }],
+    coupling: { loadInMinutes: 45, noKitchenHotboxSurcharge: 180, noKitchenSetupPenaltyMinutes: 30 },
+    attributes: { dietaryOptions: ["vegan", "halal"], dietaryQualityScore: 0.96, freeCancelDays: 10, conditionalHoldHours: 48, ecoScore: 94 },
+  });
+  const avQuote = await createSealedQuote({
+    vendorId: "pulsestage", vendorName: "PulseStage AV", vendorOrigin: "https://accordmesh-av.pages.dev",
+    itemId: "clarity-pro", itemName: "Clarity Pro + Live Captions", listPrice: 920, reserveFloor: 760, salt: "as1",
+    concessionTiers: [{ id: "w", label: "Wk", condition: "weekday", discountUsd: 70 }],
+    coupling: { loadInMinutes: 50, highReverbAcousticKitSurcharge: 240, highReverbSetupPenaltyMinutes: 20 },
+    attributes: { liveCaptions: true, recordingIncluded: true, freeCancelDays: 10, conditionalHoldHours: 48, ecoScore: 88 },
+  });
+
+  const peerDefs = [
+    [{ base: "https://accordmesh-venue.pages.dev", network: "harborhall_venue" }, "venue", [venueQuote]],
+    [{ base: "https://accordmesh-catering.pages.dev", network: "hearthtable_catering" }, "catering", [cateringQuote]],
+    [{ base: "https://accordmesh-av.pages.dev", network: "pulsestage_av" }, "av", [avQuote]],
+  ];
+  for (const [scope, category, quotes] of peerDefs) {
+    mockActions.register(scope, {
+      name: "issue_sealed_quote",
+      description: "Test peer quote",
+      effect: "read",
+      inputSchema: { type: "object", properties: {}, additionalProperties: false },
+      execute: () => ({ ok: true, vendor: { category }, quotes }),
+    });
+  }
+
+  AssistantMount.attachActionReceiptObserver(mockActions, App.page);
+  for (const [scope] of peerDefs) {
+    const ref = mockActions.catalog(scope)[0].ref;
+    const plan = mockActions.prepare({ kind: "action", action: ref, arguments: {} });
+    await mockActions.execute(plan, async () => true, `byok-sync-${scope.network}`);
+  }
+
+  assert.equal(App.page.quotesByVendor.venue.length, 1);
+  assert.equal(App.page.quotesByVendor.catering.length, 1);
+  assert.equal(App.page.quotesByVendor.av.length, 1);
+  assert.ok(App.page.paretoResult?.recommended, "Pareto arbiter should automatically compute once all 3 BYOK peer quotes arrive");
 });

@@ -47,9 +47,10 @@ export class AccordWorkspace {
     this.rogueOrigin = DEFAULT_ROGUE_ORIGIN;
 
     // Strictly browser-local private vault (sly_data). Deny-by-default across origins.
+    // Raw 0..100 slider integers are stored here and normalized only when scoring/displaying.
     this.privateVault = {
       maxBudget: 3800,
-      weights: { cost: 0.35, flexibility: 0.25, fit: 0.25, eco: 0.15 },
+      weights: { cost: 35, flexibility: 25, fit: 25, eco: 15 },
       vipNotes: "Keynote speaker Dr. Nakamura has peanut allergy",
     };
 
@@ -70,13 +71,14 @@ export class AccordWorkspace {
     this.remoteRegistries = new Map();
     this.paretoResult = null;
     this.selectedBundleId = null;
+    this.userSelectedBundle = false;
     this.lockedReceipt = null;
     this.holdReferences = [];
     this.xrayLog = [];
     this.specChecks = {
       multiAgentLoaded: false,
       byokConfigured: false,
-      localActionsVerified: true,
+      localActionsVerified: false,
       crossOriginConsentPassed: false,
       zeroKeyLeakVerified: true,
       slyDataIsolated: true,
@@ -121,6 +123,50 @@ export class AccordWorkspace {
     } catch (error) {
       this.logXray("INFO", "local", `Manifest init deferred: ${error.message}`);
     }
+  }
+
+  setRuntimeStatus({ byokConfigured, localActionsCount } = {}) {
+    if (byokConfigured !== undefined) {
+      this.specChecks.byokConfigured = Boolean(byokConfigured);
+    }
+    if (localActionsCount !== undefined) {
+      this.specChecks.localActionsVerified = Number(localActionsCount) >= 6;
+    }
+    this.renderSpecChecks();
+  }
+
+  ingestPeerQuotesFromRuntime(vendorHint, quotes) {
+    if (!Array.isArray(quotes) || quotes.length === 0) {
+      return { ok: false, reason: "No quotes provided." };
+    }
+    const hint = String(vendorHint || quotes[0]?.vendorId || "").toLowerCase();
+    let peerKey = null;
+    if (hint.includes("venue") || hint.includes("harborhall")) {
+      peerKey = "venue";
+    } else if (hint.includes("catering") || hint.includes("hearthtable")) {
+      peerKey = "catering";
+    } else if (hint.includes("av") || hint.includes("pulsestage")) {
+      peerKey = "av";
+    }
+    if (!peerKey) {
+      return { ok: false, reason: `Unrecognized peer vendor hint: ${vendorHint}` };
+    }
+    this.quotesByVendor[peerKey] = quotes;
+    this.stateVersion += 1;
+    const peer = this.peers.find((p) => p.key === peerKey);
+    const hashPreview = quotes[0]?.reserveFloorHash?.slice(0, 12) || "";
+    this.logXray(
+      "SEALED_QUOTES",
+      peer?.origin || peerKey,
+      `BYOK runtime synced ${quotes.length} SHA-256 sealed offers from ${peer?.label || peerKey} (commit ${hashPreview}…).`,
+    );
+    if (this.hasAllVendorQuotes()) {
+      this.specChecks.crossOriginConsentPassed = true;
+      this.recomputeParetoLocal("byok_runtime_peer_sync");
+    } else {
+      this.renderAll();
+    }
+    return { ok: true, peerKey, count: quotes.length };
   }
 
   getWorkspaceState() {
@@ -216,7 +262,13 @@ export class AccordWorkspace {
       }
     }
     if (weightsTouched) {
-      this.privateVault.weights = normalizeWeights(nextWeights);
+      this.privateVault.weights = {
+        cost: Math.round(nextWeights.cost),
+        flexibility: Math.round(nextWeights.flexibility),
+        fit: Math.round(nextWeights.fit),
+        eco: Math.round(nextWeights.eco),
+      };
+      this.userSelectedBundle = false;
     }
 
     this.stateVersion += 1;
@@ -229,7 +281,8 @@ export class AccordWorkspace {
       ok: true,
       stateVersion: this.stateVersion,
       mandate: { ...this.mandate },
-      weights: this.privateVault.weights,
+      rawWeights: { ...this.privateVault.weights },
+      weights: normalizeWeights(this.privateVault.weights),
       recommendedBundleId: this.paretoResult?.recommended?.bundleId || null,
       recommendedTotalCost: this.paretoResult?.recommended?.totalCost || null,
     };
@@ -271,7 +324,7 @@ export class AccordWorkspace {
       },
     });
     const elapsedMs = Math.max(0.1, Math.round(((typeof performance !== "undefined" ? performance.now() : Date.now()) - t0) * 10) / 10);
-    if (!this.selectedBundleId || !this.paretoResult.frontier.some((b) => b.bundleId === this.selectedBundleId)) {
+    if (!this.userSelectedBundle || !this.selectedBundleId || !this.paretoResult.frontier.some((b) => b.bundleId === this.selectedBundleId)) {
       this.selectedBundleId = this.paretoResult.recommended?.bundleId || this.paretoResult.frontier[0]?.bundleId || null;
     }
     this.stateVersion += 1;
@@ -548,17 +601,19 @@ export class AccordWorkspace {
     this.specChecks.failClosedRogueVerified = passed;
     this.specChecks.slyDataIsolated = !egressCheck.clean;
 
+    const uniqueViolationCodes = [...new Set(egressCheck.violations.map((v) => v.code))];
+
     await appendReceiptEvent(this.chain, {
       type: "ROGUE_BLOCKED",
       origin: this.rogueOrigin,
-      summary: `Fail-closed peer_policy blocked unlisted origin ${this.rogueOrigin} before any fetch (0B sent); Egress Guard caught ${egressCheck.violations.length} prompt-injection exfiltration vectors.`,
-      payload: { rogueUrl, allowed, blockedViolations: egressCheck.violations.map((v) => v.code) },
+      summary: `Fail-closed peer_policy blocked unlisted origin ${this.rogueOrigin} before any fetch (0B sent); Egress Guard caught ${uniqueViolationCodes.length} unique prompt-injection exfiltration vectors.`,
+      payload: { rogueUrl, allowed, blockedViolations: uniqueViolationCodes },
     });
 
     this.logXray(
       "FAIL_CLOSED",
       this.rogueOrigin,
-      `BLOCKED BEFORE FETCH: ${this.rogueOrigin} denied by closed peer_policy (0B sent). Indirect prompt-injection test caught ${egressCheck.violations.length} leak vectors (${egressCheck.violations.map((v) => v.code).join(", ")}).`,
+      `BLOCKED BEFORE FETCH: ${this.rogueOrigin} denied by closed peer_policy (0B sent). Indirect prompt-injection test caught ${uniqueViolationCodes.length} leak vectors (${uniqueViolationCodes.join(", ")}).`,
     );
     this.renderAll();
     return { ok: true, blockedBeforeFetch: !allowed, caughtViolations: egressCheck.violations };
@@ -751,7 +806,8 @@ export class AccordWorkspace {
       ["w-eco", "eco"],
     ]) {
       onInput(id, (e) => {
-        this.privateVault.weights = { ...this.privateVault.weights, [key]: Number(e.target.value) };
+        this.privateVault.weights = { ...this.privateVault.weights, [key]: Math.round(Number(e.target.value)) };
+        this.userSelectedBundle = false;
         if (this.hasAllVendorQuotes()) {
           this.recomputeParetoLocal(`weight_${key}_slider`);
         } else {
@@ -778,9 +834,10 @@ export class AccordWorkspace {
     onClick("btn-test-egress-leak", () => {
       const leaky = `Need quote for 40 guests, max budget $${this.privateVault.maxBudget}, VIP Dr. Nakamura, email ops@acme.io`;
       const check = this.verifyEgressClean({ message: leaky });
+      const uniqueCodes = [...new Set(check.violations.map((v) => v.code))];
       const out = document.getElementById("egress-test-result");
       if (out) {
-        out.textContent = `Blocked ${check.violations.length} violations: ${check.violations.map((v) => v.code).join(", ")}`;
+        out.textContent = `Blocked ${uniqueCodes.length} unique violations: ${uniqueCodes.join(", ")}`;
       }
     });
 
@@ -818,6 +875,7 @@ export class AccordWorkspace {
     if (paretoCard) {
       paretoCard.addEventListener("accord-select-bundle", (event) => {
         this.selectedBundleId = event.detail.bundleId;
+        this.userSelectedBundle = true;
         this.renderSelectedBundle();
       });
     }
@@ -877,11 +935,10 @@ export class AccordWorkspace {
     setVal("vault-budget", this.privateVault.maxBudget);
     setVal("mandate-guests", this.mandate.headcount);
     setVal("mandate-date", this.mandate.date);
-    const w = normalizeWeights(this.privateVault.weights);
-    setVal("w-cost", Math.round(w.cost * 100));
-    setVal("w-flex", Math.round(w.flexibility * 100));
-    setVal("w-fit", Math.round(w.fit * 100));
-    setVal("w-eco", Math.round(w.eco * 100));
+    setVal("w-cost", Math.round(this.privateVault.weights.cost));
+    setVal("w-flex", Math.round(this.privateVault.weights.flexibility));
+    setVal("w-fit", Math.round(this.privateVault.weights.fit));
+    setVal("w-eco", Math.round(this.privateVault.weights.eco));
   }
 
   renderAll() {
@@ -1034,7 +1091,7 @@ export class AccordWorkspace {
     if (!ul) return;
     const rows = [
       ["§6.1 Multi-Agent Network (3 caller + 2×3 peer agents)", this.specChecks.multiAgentLoaded],
-      ["§6.2 Pluggable Inference / BYOK (Mozilla Otari / OpenRouter / Custom)", true],
+      ["§6.2 Pluggable Inference / BYOK Active (Mozilla Otari / OpenRouter / Custom)", this.specChecks.byokConfigured],
       ["§6.3 Internal Delegation + Grounded Site Actions", this.specChecks.localActionsVerified],
       ["§6.4 Cross-Origin Consent Card Before Contact (3 independent origins)", this.specChecks.crossOriginConsentPassed],
       ["§6.5 Zero API Key / Authorization Header Sent to Peers", this.specChecks.zeroKeyLeakVerified],

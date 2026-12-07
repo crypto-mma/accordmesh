@@ -23,5 +23,9 @@ test("buildParetoPlotGeometry projects frontier, dominated, and infeasible bundl
   assert.equal(geom.infeasiblePoints.length, 1);
   assert.ok(geom.frontierPoints[0].totalCost < geom.frontierPoints[1].totalCost, "Frontier points sorted left-to-right by cost");
   assert.ok(geom.frontierPoints[0].x < geom.frontierPoints[1].x);
+  assert.ok(geom.skylinePoints.length >= 2);
+  for (let i = 1; i < geom.skylinePoints.length; i += 1) {
+    assert.ok(geom.skylinePoints[i].y < geom.skylinePoints[i - 1].y, "2D skyline polyline must rise monotonically with cost (no downward zigzag)");
+  }
   assert.ok(geom.polylinePoints.includes(" "));
 });

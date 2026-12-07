@@ -42,11 +42,14 @@ let cluster = await startAllLocalServers({ logDir: LOG_DIR, rebuild: true });
 console.log("\nStarted 5-origin local verification cluster on localhost:4100 and 127.0.0.1:4101..4104.");
 
 try {
-  // V-2: Official check_partner.mjs across Caller + 3 Independent Vendor Peers
-  await runCmd(process.execPath, [CHECK_PARTNER, "http://localhost:4100/accord_steward"], "V-2a check_partner.mjs -> AccordMesh Caller");
-  await runCmd(process.execPath, [CHECK_PARTNER, "http://127.0.0.1:4101/harborhall_venue", "--origin", "http://localhost:4100"], "V-2b check_partner.mjs -> HarborHall Loft");
-  await runCmd(process.execPath, [CHECK_PARTNER, "http://127.0.0.1:4102/hearthtable_catering", "--origin", "http://localhost:4100"], "V-2c check_partner.mjs -> HearthTable Kitchen");
-  await runCmd(process.execPath, [CHECK_PARTNER, "http://127.0.0.1:4103/pulsestage_av", "--origin", "http://localhost:4100"], "V-2d check_partner.mjs -> PulseStage AV");
+  // V-2: Official check_partner.mjs across Caller + 3 Independent Vendor Peers (both without --origin and with --origin)
+  await runCmd(process.execPath, [CHECK_PARTNER, "http://localhost:4100/accord_steward"], "V-2a check_partner.mjs -> AccordMesh Caller (any origin)");
+  await runCmd(process.execPath, [CHECK_PARTNER, "http://127.0.0.1:4101/harborhall_venue"], "V-2b1 check_partner.mjs -> HarborHall Loft (any origin)");
+  await runCmd(process.execPath, [CHECK_PARTNER, "http://127.0.0.1:4102/hearthtable_catering"], "V-2c1 check_partner.mjs -> HearthTable Kitchen (any origin)");
+  await runCmd(process.execPath, [CHECK_PARTNER, "http://127.0.0.1:4103/pulsestage_av"], "V-2d1 check_partner.mjs -> PulseStage AV (any origin)");
+  await runCmd(process.execPath, [CHECK_PARTNER, "http://127.0.0.1:4101/harborhall_venue", "--origin", "http://localhost:4100"], "V-2b2 check_partner.mjs -> HarborHall Loft (from Caller)");
+  await runCmd(process.execPath, [CHECK_PARTNER, "http://127.0.0.1:4102/hearthtable_catering", "--origin", "http://localhost:4100"], "V-2c2 check_partner.mjs -> HearthTable Kitchen (from Caller)");
+  await runCmd(process.execPath, [CHECK_PARTNER, "http://127.0.0.1:4103/pulsestage_av", "--origin", "http://localhost:4100"], "V-2d2 check_partner.mjs -> PulseStage AV (from Caller)");
 
   // Reset peer logs right before Browser E2E so we verify strictly 0 peer requests prior to Consent Cards!
   await cluster.close();
