@@ -17,16 +17,16 @@ export const VENDOR_META = Object.freeze({
 });
 
 const ROOM_SECRETS = new Map([
-  ["atrium-main", { reserveFloor: 1300, salt: "hh-atrium-2027-sealed-a91" }],
-  ["timber-loft", { reserveFloor: 920, salt: "hh-timber-2027-sealed-b42" }],
-  ["courtyard-studio", { reserveFloor: 1200, salt: "hh-courtyard-2027-sealed-c77" }],
+  ["atrium-main", { reserveFloor: 1180, salt: "hh-atrium-2027-sealed-a91" }],
+  ["timber-loft", { reserveFloor: 740, salt: "hh-timber-2027-sealed-b42" }],
+  ["courtyard-studio", { reserveFloor: 1420, salt: "hh-courtyard-2027-sealed-c77" }],
 ]);
 
 export const ROOM_CATALOG = Object.freeze([
   {
     itemId: "atrium-main",
     itemName: "Atrium Main Hall",
-    listPrice: 1550,
+    listPrice: 1420,
     summary: "Bright glass-roofed hall with full commercial catering kitchen and acoustically treated oak baffles.",
     concessionTiers: [
       { id: "hh-wk-1", label: "Weekday Workshop", condition: "weekday", discountUsd: 120 },
@@ -49,7 +49,7 @@ export const ROOM_CATALOG = Object.freeze([
   {
     itemId: "timber-loft",
     itemName: "Timber Loft",
-    listPrice: 1120,
+    listPrice: 920,
     summary: "Budget-friendly historic brick & exposed-beam loft. No commercial kitchen and high natural reverb.",
     concessionTiers: [
       { id: "hh-wk-2", label: "Weekday Workshop", condition: "weekday", discountUsd: 100 },
@@ -72,7 +72,7 @@ export const ROOM_CATALOG = Object.freeze([
   {
     itemId: "courtyard-studio",
     itemName: "Courtyard Studio",
-    listPrice: 1460,
+    listPrice: 1680,
     summary: "Step-free sunlit studio with prep kitchen, solar-backed power, and 14-day flexible cancellation.",
     concessionTiers: [
       { id: "hh-wk-3", label: "Weekday Workshop", condition: "weekday", discountUsd: 110 },

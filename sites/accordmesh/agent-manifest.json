@@ -83,7 +83,9 @@
       "update_mandate_preferences",
       "verify_egress_clean",
       "run_pareto_arbiter",
-      "lock_coalition_bundle"
+      "lock_coalition_bundle",
+      "evaluate_pareto_quotes",
+      "verify_coalition_receipt"
     ]
   }
 }

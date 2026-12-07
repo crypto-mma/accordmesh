@@ -129,9 +129,13 @@ body {
 
 .vault-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
   gap: 12px;
   margin-bottom: 14px;
+}
+.field.wide {
+  grid-column: 1 / -1;
 }
 .field {
   display: flex;
@@ -313,6 +317,7 @@ body {
   .workspace-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 520px) {
+  .vault-grid { grid-template-columns: 1fr; }
   .weights-grid { grid-template-columns: 1fr; }
   .topbar { padding: 12px 14px; }
   .shell { padding: 14px 12px 48px; }

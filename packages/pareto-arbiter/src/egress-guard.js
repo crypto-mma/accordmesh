@@ -125,8 +125,8 @@ export function buildSafePublicBrief(mandate = {}) {
   const diets = Array.isArray(mandate.dietaryRequirements) && mandate.dietaryRequirements.length
     ? mandate.dietaryRequirements.join("/")
     : "standard";
-  const access = mandate.requireWheelchair ? "wheelchair-accessible" : "standard-access";
-  const avNeed = mandate.requireLiveCaptions ? "live-captions+recording" : "standard-AV";
-  const brief = `Quote for ${headcount} guests on ${date}. Needs: ${diets}, ${access}, ${avNeed}. Send catalog, coupling rules, sealed offer.`;
-  return brief.length <= MAX_CONSENT_PREVIEW_CHARS ? brief : `${brief.slice(0, MAX_CONSENT_PREVIEW_CHARS - 3)}...`;
+  const access = mandate.requireWheelchair ? "wheelchair" : "standard-access";
+  const avNeed = mandate.requireLiveCaptions ? "captions+recording" : "standard-AV";
+  const brief = `${headcount} guests on ${date} (${diets}, ${access}, ${avNeed}). Send catalog, coupling rules & sealed quote.`;
+  return brief.length <= MAX_CONSENT_PREVIEW_CHARS ? brief : `${brief.slice(0, MAX_CONSENT_PREVIEW_CHARS - 1).trimEnd()}…`;
 }

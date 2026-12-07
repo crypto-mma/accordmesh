@@ -29,8 +29,11 @@ for entry in "${PROJECTS[@]}"; do
     --commit-dirty=true
 done
 
-echo "==> Step 2: Verify live cross-origin interoperability with official check_partner.mjs"
+echo "==> Step 2: Verify live cross-origin interoperability with official check_partner.mjs (any caller + AccordMesh origin)"
 node tools/agentic-web/scripts/check_partner.mjs https://accordmesh.pages.dev/accord_steward
+node tools/agentic-web/scripts/check_partner.mjs https://accordmesh-venue.pages.dev/harborhall_venue
+node tools/agentic-web/scripts/check_partner.mjs https://accordmesh-catering.pages.dev/hearthtable_catering
+node tools/agentic-web/scripts/check_partner.mjs https://accordmesh-av.pages.dev/pulsestage_av
 node tools/agentic-web/scripts/check_partner.mjs https://accordmesh-venue.pages.dev/harborhall_venue --origin https://accordmesh.pages.dev
 node tools/agentic-web/scripts/check_partner.mjs https://accordmesh-catering.pages.dev/hearthtable_catering --origin https://accordmesh.pages.dev
 node tools/agentic-web/scripts/check_partner.mjs https://accordmesh-av.pages.dev/pulsestage_av --origin https://accordmesh.pages.dev
