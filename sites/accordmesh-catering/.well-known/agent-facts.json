@@ -1,10 +1,10 @@
 {
   "schema": "nanda-agent-facts/v1",
-  "agent_id": "nanda:accordmesh-catering.pages.dev/hearthtable_catering",
+  "agent_id": "nanda:accordmesh-catering.vercel.app/hearthtable_catering",
   "brand": "HearthTable Kitchen Assistant",
-  "origin": "https://accordmesh-catering.pages.dev",
+  "origin": "https://accordmesh-catering.vercel.app",
   "network_name": "hearthtable_catering",
-  "network_url": "https://accordmesh-catering.pages.dev/hearthtable_catering",
+  "network_url": "https://accordmesh-catering.vercel.app/hearthtable_catering",
   "mvp_profile": "0.3",
   "capabilities": [
     "dietary-catering-catalog-and-hotbox-rules",
@@ -21,20 +21,20 @@
     "agent-manifest.json": "11052d8d58582e9f1fb496e0742aea4158b552994dafe9121a7406f3b8e562fd",
     "hearthtable_catering.network.json": "577979121c9bfcafa2961ccd4829638b070c50baf0e93779a15ddc068a0db8fe"
   },
-  "issued_at": "2026-12-07T09:01:44.832Z",
+  "issued_at": "2026-12-08T23:38:51.666Z",
   "proof": {
     "type": "WebCryptoECDSAP256",
-    "claims_sha256": "bf389180f2ad6c1cdbd16fa3c997cf39fc06186aa78be4d12377e8a20fb2636f",
+    "claims_sha256": "33e2fbdb21abf1517d066ae246123d368557ab3f845cbc328948dbc0bccc2914",
     "public_key_jwk": {
       "key_ops": [
         "verify"
       ],
       "ext": true,
       "kty": "EC",
-      "x": "8ioVIuof9TuENDOiR_CwPDgnHvDZjhYc3mZ_5c9XVZo",
-      "y": "ABLtSlWd1ptHXs9sanSiOlLT29-f6t7uswiY4i0hpUA",
+      "x": "KEctr99rDD1YVQ3YVgI0KrquAGWIe9jNPbElQfIkCto",
+      "y": "dDvymBhv21cmbM075vBUQ1b9yX9q100irjtfrrmii64",
       "crv": "P-256"
     },
-    "signature_base64": "bryI6bAj7Gu+8dUNtVIXljyZC1VPXpPp0rb8TtkREIT3xrMu9u6uzdYb6ZYW9IoibSs2CA3TFG/kXJEi7Tj1YQ=="
+    "signature_base64": "+wwuJaECpLBnj17aUoe8xuaZTvT/sBKcKkQG9QsPwxp5Hou5PWxEakECfsZ37VfelqCFIoG/BbYzHnNLL/Dxug=="
   }
 }

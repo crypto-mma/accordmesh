@@ -3,7 +3,7 @@ import { AvStore, VENDOR_META } from "../js/store.js";
 
 export class WriteWindow {
   static CALLERS = [
-    "https://accordmesh.pages.dev",
+    "https://accordmesh-hub.vercel.app",
   ];
 
   static FIELDS = [

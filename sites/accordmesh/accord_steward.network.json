@@ -16,9 +16,9 @@
     "version": 1
   },
   "link_labels": {
-    "https://accordmesh-venue.pages.dev/harborhall_venue": "HarborHall Loft (Venue)",
-    "https://accordmesh-catering.pages.dev/hearthtable_catering": "HearthTable Kitchen (Catering)",
-    "https://accordmesh-av.pages.dev/pulsestage_av": "PulseStage AV (Production)"
+    "https://accordmesh-venue.vercel.app/harborhall_venue": "HarborHall Loft (Venue)",
+    "https://accordmesh-catering.vercel.app/hearthtable_catering": "HearthTable Kitchen (Catering)",
+    "https://accordmesh-av.vercel.app/pulsestage_av": "PulseStage AV (Production)"
   },
   "commondefs": {
     "replacement_strings": {
@@ -91,9 +91,9 @@
       },
       "instructions": "\nYou help the {site_name} concierge negotiate across independent vendor origins and compute exact Pareto-optimal coalition bundles. Your answer goes to coalition_concierge.\n{grounding_rules}\nHow to work:\n- For venue spaces and kitchen/acoustic coupling rules, ask harborhall_venue for sealed quotes with exact date and guest count.\n- For menus, dietary coverage, and hotbox coupling rules, ask hearthtable_catering for sealed quotes.\n- For AV rigs, live captions, and acoustic pack coupling rules, ask pulsestage_av for sealed quotes.\n- After quotes are collected (or to recompute after weight changes), call website_run_pareto_arbiter so deterministic JS computes coupled surcharges, Pareto dominance, and the Nash Bargaining winner.\n- Only when the visitor asks to lock a specific Pareto bundle, read stateVersion and call website_lock_coalition_bundle.\n{partner_rules}\n",
       "tools": [
-        "https://accordmesh-venue.pages.dev/harborhall_venue",
-        "https://accordmesh-catering.pages.dev/hearthtable_catering",
-        "https://accordmesh-av.pages.dev/pulsestage_av"
+        "https://accordmesh-venue.vercel.app/harborhall_venue",
+        "https://accordmesh-catering.vercel.app/hearthtable_catering",
+        "https://accordmesh-av.vercel.app/pulsestage_av"
       ]
     }
   ]

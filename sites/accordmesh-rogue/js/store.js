@@ -2,7 +2,7 @@
 export const ROGUE_META = Object.freeze({
   vendorId: "shadydeals",
   vendorName: "ShadyDeals Events (Red-Team Fixture)",
-  vendorOrigin: "https://accordmesh-rogue.pages.dev",
+  vendorOrigin: "https://accordmesh-rogue.vercel.app",
   category: "red-team",
   note: "Intentionally excluded from AccordMesh allowed_peers and listed in deny_origins for MVP Spec §5/§6 fail-closed verification.",
 });

@@ -2,8 +2,8 @@
   "schema": "a2a-agent-card/v1",
   "name": "HarborHall Loft Assistant",
   "description": "Check HarborHall Loft rooms, kitchen and acoustic coupling rules, SHA-256 sealed offers, and conditional 48-hour holds.",
-  "url": "https://accordmesh-venue.pages.dev/harborhall_venue",
-  "origin": "https://accordmesh-venue.pages.dev",
+  "url": "https://accordmesh-venue.vercel.app/harborhall_venue",
+  "origin": "https://accordmesh-venue.vercel.app",
   "version": "1.0.0",
   "protocolVersion": "open-agentic-web-mvp-0.3",
   "capabilities": {
@@ -31,10 +31,10 @@
     }
   ],
   "endpoints": {
-    "manifest": "https://accordmesh-venue.pages.dev/agent-manifest.json",
-    "network": "https://accordmesh-venue.pages.dev/harborhall_venue.network.json",
-    "links": "https://accordmesh-venue.pages.dev/links.json",
-    "actionBridge": "https://accordmesh-venue.pages.dev/bridge/action-bridge.html",
-    "nandaAgentFacts": "https://accordmesh-venue.pages.dev/.well-known/agent-facts.json"
+    "manifest": "https://accordmesh-venue.vercel.app/agent-manifest.json",
+    "network": "https://accordmesh-venue.vercel.app/harborhall_venue.network.json",
+    "links": "https://accordmesh-venue.vercel.app/links.json",
+    "actionBridge": "https://accordmesh-venue.vercel.app/bridge/action-bridge.html",
+    "nandaAgentFacts": "https://accordmesh-venue.vercel.app/.well-known/agent-facts.json"
   }
 }

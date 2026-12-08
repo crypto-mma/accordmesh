@@ -7,17 +7,65 @@ Runs against the live 5-origin local cluster started by scripts/verify-all.mjs:
   - Catering: http://127.0.0.1:4102
   - AV:       http://127.0.0.1:4103
   - Rogue:    http://127.0.0.1:4104
+
+Live mode (ACCORDMESH_E2E_LIVE=1) runs the same flow against the deployed HTTPS origins
+(default https://accordmesh-{hub,venue,catering,av,rogue}.vercel.app, overridable via
+ACCORDMESH_{CALLER,VENUE,CATERING,AV,ROGUE}_ORIGIN). Peer traffic is then audited from the
+browser side (every request the Chromium context issues) instead of the local servers' logs.
 """
 
 import json
+import os
 import sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 LOG_DIR = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(".logs/verify")
 SCREENSHOT_DIR = Path("docs/screenshots")
-CALLER_URL = "http://localhost:4100/"
 PEER_KEYS = ["venue", "catering", "av", "rogue"]
+LIVE = os.environ.get("ACCORDMESH_E2E_LIVE") == "1"
+if LIVE:
+    ORIGINS = {
+        "caller": os.environ.get("ACCORDMESH_CALLER_ORIGIN", "https://accordmesh-hub.vercel.app"),
+        "venue": os.environ.get("ACCORDMESH_VENUE_ORIGIN", "https://accordmesh-venue.vercel.app"),
+        "catering": os.environ.get("ACCORDMESH_CATERING_ORIGIN", "https://accordmesh-catering.vercel.app"),
+        "av": os.environ.get("ACCORDMESH_AV_ORIGIN", "https://accordmesh-av.vercel.app"),
+        "rogue": os.environ.get("ACCORDMESH_ROGUE_ORIGIN", "https://accordmesh-rogue.vercel.app"),
+    }
+    SCREENSHOT_PREFIX = "live-"
+else:
+    ORIGINS = {
+        "caller": "http://localhost:4100",
+        "venue": "http://127.0.0.1:4101",
+        "catering": "http://127.0.0.1:4102",
+        "av": "http://127.0.0.1:4103",
+        "rogue": "http://127.0.0.1:4104",
+    }
+    SCREENSHOT_PREFIX = ""
+CALLER_URL = ORIGINS["caller"] + "/"
+
+# Live mode: every request the browser context sends, recorded for the peer-traffic audit.
+BROWSER_REQUESTS = []
+
+
+def peer_logs(key):
+    """Requests received by a peer origin: local server logs, or browser-side capture in live mode."""
+    if not LIVE:
+        return read_jsonl(LOG_DIR / f"{key}.jsonl")
+    origin = ORIGINS[key]
+    logs = []
+    for req in BROWSER_REQUESTS:
+        if req.url.startswith(origin + "/") or req.url == origin:
+            try:
+                headers = req.all_headers()
+            except Exception:
+                headers = req.headers
+            logs.append({
+                "url": req.url,
+                "hasAuthorizationHeader": "authorization" in headers,
+                "hasCookieHeader": "cookie" in headers,
+            })
+    return logs
 
 
 def read_jsonl(path: Path):
@@ -44,6 +92,8 @@ def main():
             browser = p.chromium.launch(headless=True, channel="chrome")
 
         context = browser.new_context(viewport={"width": 1440, "height": 900})
+        if LIVE:
+            context.on("request", lambda req: BROWSER_REQUESTS.append(req))
         page = context.new_page()
         page.on("console", lambda msg: console_errors.append(msg.text) if msg.type == "error" else None)
         page.on("pageerror", lambda err: page_errors.append(str(err)))
@@ -89,7 +139,7 @@ def main():
 
         # 2. Assert ZERO requests hit any peer origin before Consent Cards are approved!
         for key in PEER_KEYS:
-            logs = read_jsonl(LOG_DIR / f"{key}.jsonl")
+            logs = peer_logs(key)
             assert_true(len(logs) == 0, f"Peer {key} received {len(logs)} requests BEFORE consent!")
         print("[E2E] PASS: 0 bytes / 0 requests sent to any peer origin prior to Consent Card approval.")
 
@@ -102,9 +152,9 @@ def main():
         # 4. Run Live 3-Origin Negotiation -> approve 3 real Consent Cards sequentially
         page.click("#btn-run-guided")
         expected_origins = [
-            "http://127.0.0.1:4101",
-            "http://127.0.0.1:4102",
-            "http://127.0.0.1:4103",
+            ORIGINS["venue"],
+            ORIGINS["catering"],
+            ORIGINS["av"],
         ]
         for idx, origin in enumerate(expected_origins, start=1):
             card = page.locator(f'.consent-card[data-peer-origin="{origin}"]')
@@ -113,7 +163,7 @@ def main():
             assert_true(origin in card_text, f"Consent Card #{idx} missing origin {origin}")
             assert_true("0B sly_data" in card_text and "0B API key" in card_text, f"Consent Card #{idx} missing privacy summary")
             peer_key = PEER_KEYS[idx - 1]
-            pre_logs = read_jsonl(LOG_DIR / f"{peer_key}.jsonl")
+            pre_logs = peer_logs(peer_key)
             assert_true(len(pre_logs) == 0, f"Peer {peer_key} contacted BEFORE Allow button was clicked!")
             card.locator('button[data-consent-decision="allow"]').click()
             print(f"[E2E] PASS: Consent Card #{idx} verified & approved for {origin} (0 prior requests).")
@@ -150,7 +200,7 @@ def main():
 
         # Capture Desktop Screenshot #1 (Default Pareto Frontier, Nash Winner = Atrium Main Hall $3,250)
         page.locator("#pareto-card").scroll_into_view_if_needed()
-        page.screenshot(path=str(SCREENSHOT_DIR / "desktop-default-pareto.png"), full_page=True)
+        page.screenshot(path=str(SCREENSHOT_DIR / f"{SCREENSHOT_PREFIX}desktop-default-pareto.png"), full_page=True)
 
         # 6. Drag Flexibility slider to 60 -> verify balanced normalized weights (26%/44%/19%/11%, NEVER 1%/99%!) AND live Nash Winner flip to Courtyard Studio ($3,550)!
         page.locator("#w-flex").fill("60")
@@ -183,7 +233,7 @@ def main():
         print(f"[E2E] PASS: Flexibility=60 gave balanced weights ({w_cost}%/{w_flex}%/{w_fit}%/{w_eco}%) and flipped Nash Winner live -> Courtyard Studio ($3,550)!")
 
         # Capture Desktop Screenshot #2 (Post-Slider-Flip, Nash Winner = Courtyard Studio $3,550)
-        page.screenshot(path=str(SCREENSHOT_DIR / "desktop-slider-flipped.png"), full_page=True)
+        page.screenshot(path=str(SCREENSHOT_DIR / f"{SCREENSHOT_PREFIX}desktop-slider-flipped.png"), full_page=True)
 
         # 7. Test Rogue Vendor (Fail-Closed) + Indirect Prompt-Injection Guard (with deduplicated violation codes!)
         page.click("#btn-test-rogue")
@@ -193,7 +243,7 @@ def main():
         )
         fail_closed_line = page.locator("#xray-log li").first.inner_text()
         assert_true(fail_closed_line.count("PRIVATE_VIP_NOTE_LEAK") == 1, f"Expected deduplicated PRIVATE_VIP_NOTE_LEAK in X-Ray: {fail_closed_line}")
-        rogue_logs = read_jsonl(LOG_DIR / "rogue.jsonl")
+        rogue_logs = peer_logs("rogue")
         assert_true(len(rogue_logs) == 0, f"Rogue origin received {len(rogue_logs)} requests — must be 0!")
         print("[E2E] PASS: Unlisted rogue origin blocked Fail-Closed BEFORE any fetch (0 requests) with deduplicated violation codes.")
 
@@ -231,7 +281,7 @@ def main():
             open_btn.click()
         popup = popup_info.value
         popup.wait_for_selector('input[name="name"]', timeout=15000)
-        assert_true(popup.url.startswith("http://127.0.0.1:4101/"), f"Write window opened on unexpected origin: {popup.url}")
+        assert_true(popup.url.startswith(ORIGINS["venue"] + "/"), f"Write window opened on unexpected origin: {popup.url}")
         popup.fill('input[name="name"]', "Jordan Patel")
         popup.fill('input[name="email"]', "jordan@workshop.example")
         popup.click('button[type="submit"]')
@@ -242,7 +292,7 @@ def main():
         xray_text = page.locator("#xray-log").inner_text()
         assert_true("HH-" in xray_text, f"Missing HarborHall holdRef in X-Ray: {xray_text}")
         assert_true("jordan@workshop.example" not in xray_text and "Jordan Patel" not in xray_text, "PII leaked into AccordMesh X-Ray!")
-        print("[E2E] PASS: Cross-origin vendor write-window confirmed hold on HarborHall's origin (127.0.0.1:4101) and returned HH-* reference with 0B PII.")
+        print(f"[E2E] PASS: Cross-origin vendor write-window confirmed hold on HarborHall's origin ({ORIGINS['venue']}) and returned HH-* reference with 0B PII.")
 
         # 11. Assert ALL 7 MVP Spec §6 checks in the live Verification Drawer are PASS!
         spec_items = page.locator("#spec-checklist li").all_inner_texts()
@@ -254,13 +304,13 @@ def main():
         # 12. Audit ALL peer server logs for zero Authorization headers, zero Cookie leakage, and zero rogue traffic!
         total_peer_requests = 0
         for key in ["venue", "catering", "av"]:
-            logs = read_jsonl(LOG_DIR / f"{key}.jsonl")
+            logs = peer_logs(key)
             assert_true(len(logs) > 0, f"Expected real cross-origin traffic to {key}, got 0")
             total_peer_requests += len(logs)
             for req in logs:
                 assert_true(req["hasAuthorizationHeader"] is False, f"Authorization header leaked to {key}: {req}")
                 assert_true(req["hasCookieHeader"] is False, f"Cookie header leaked to {key}: {req}")
-        assert_true(len(read_jsonl(LOG_DIR / "rogue.jsonl")) == 0, "Rogue peer received unexpected traffic!")
+        assert_true(len(peer_logs("rogue")) == 0, "Rogue peer received unexpected traffic!")
         print(f"[E2E] PASS: Audited {total_peer_requests} real cross-origin peer HTTP requests — 0 Authorization headers, 0 cookies, 0 rogue requests.")
 
         # 13. Mobile 390px responsiveness check (no horizontal overflow)

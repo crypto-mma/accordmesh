@@ -1,5 +1,7 @@
 .local-sites/
 .logs/
+.vercel/
+sites/*/.vercel/
 node_modules/
 .DS_Store
 *.log

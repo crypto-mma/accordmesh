@@ -19,23 +19,23 @@ const DEFAULT_PEERS = [
     key: "venue",
     label: "HarborHall Loft (Venue)",
     networkName: "harborhall_venue",
-    origin: "https://accordmesh-venue.pages.dev",
+    origin: "https://accordmesh-venue.vercel.app",
   },
   {
     key: "catering",
     label: "HearthTable Kitchen (Catering)",
     networkName: "hearthtable_catering",
-    origin: "https://accordmesh-catering.pages.dev",
+    origin: "https://accordmesh-catering.vercel.app",
   },
   {
     key: "av",
     label: "PulseStage AV (Production)",
     networkName: "pulsestage_av",
-    origin: "https://accordmesh-av.pages.dev",
+    origin: "https://accordmesh-av.vercel.app",
   },
 ];
 
-const DEFAULT_ROGUE_ORIGIN = "https://accordmesh-rogue.pages.dev";
+const DEFAULT_ROGUE_ORIGIN = "https://accordmesh-rogue.vercel.app";
 
 export class AccordWorkspace {
   constructor() {
@@ -379,7 +379,7 @@ export class AccordWorkspace {
 
     await appendReceiptEvent(this.chain, {
       type: "USER_CONFIRMED_HOLD",
-      origin: typeof location !== "undefined" ? location.origin : "https://accordmesh.pages.dev",
+      origin: typeof location !== "undefined" ? location.origin : "https://accordmesh-hub.vercel.app",
       summary: `Visitor confirmed coalition bundle ${bundle.label} at $${bundle.totalCost} (${bundle.minFreeCancelDays}d free cancel).`,
       payload: {
         bundleId: bundle.bundleId,
@@ -453,7 +453,7 @@ export class AccordWorkspace {
 
     await appendReceiptEvent(this.chain, {
       type: "MANDATE_SEALED",
-      origin: typeof location !== "undefined" ? location.origin : "https://accordmesh.pages.dev",
+      origin: typeof location !== "undefined" ? location.origin : "https://accordmesh-hub.vercel.app",
       summary: `Private maxBudget & VIP notes sealed locally in sly_data; outgoing brief verified clean (${publicBrief.length}/140 chars, 0B leaked).`,
       payload: { publicBrief, headcount: this.mandate.headcount, date: this.mandate.date },
     });
@@ -573,7 +573,7 @@ export class AccordWorkspace {
       const result = this.recomputeParetoLocal("live_3_origin_negotiation");
       await appendReceiptEvent(this.chain, {
         type: "PARETO_COMPUTED",
-        origin: typeof location !== "undefined" ? location.origin : "https://accordmesh.pages.dev",
+        origin: typeof location !== "undefined" ? location.origin : "https://accordmesh-hub.vercel.app",
         summary: `Evaluated ${result.summary.totalEvaluated} bundles → ${result.summary.frontierCount} Pareto optimal (Nash Winner $${result.recommended?.totalCost}).`,
         payload: { summary: result.summary },
       });

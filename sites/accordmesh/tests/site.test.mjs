@@ -9,7 +9,7 @@ import { TraceBus } from "../runtime/trace.js";
 import { registerActions as registerBridgeActions } from "../bridge/bridge-actions.js";
 import { createSealedQuote, verifyAgentFacts } from "../vendor/pareto-arbiter/index.js";
 
-const BASE = "https://accordmesh.pages.dev";
+const BASE = "https://accordmesh-hub.vercel.app";
 const NETWORK = "accord_steward";
 
 const { registerActions } = await import("../site-actions.js");
@@ -32,10 +32,10 @@ test("accordmesh: network & manifest validate cleanly and peer_policy blocks rog
   assert.equal(manifest.llm_router.mock, false);
   assert.equal(config.llm_config.model_name, "alibaba/qwen3.8-flash");
 
-  assert.equal(manifestAllowsPeer("https://accordmesh-venue.pages.dev/harborhall_venue", manifest), true);
-  assert.equal(manifestAllowsPeer("https://accordmesh-catering.pages.dev/hearthtable_catering", manifest), true);
-  assert.equal(manifestAllowsPeer("https://accordmesh-av.pages.dev/pulsestage_av", manifest), true);
-  assert.equal(manifestAllowsPeer("https://accordmesh-rogue.pages.dev/shady_events", manifest), false);
+  assert.equal(manifestAllowsPeer("https://accordmesh-venue.vercel.app/harborhall_venue", manifest), true);
+  assert.equal(manifestAllowsPeer("https://accordmesh-catering.vercel.app/hearthtable_catering", manifest), true);
+  assert.equal(manifestAllowsPeer("https://accordmesh-av.vercel.app/pulsestage_av", manifest), true);
+  assert.equal(manifestAllowsPeer("https://accordmesh-rogue.vercel.app/shady_events", manifest), false);
   assert.ok(manifest.actions.agentTools.includes("evaluate_pareto_quotes"));
   assert.ok(manifest.actions.agentTools.includes("verify_coalition_receipt"));
 
@@ -61,7 +61,7 @@ test("accordmesh: all 6 local site actions register, enforce refusals without th
     manifest,
     actions: registry,
     baseOrigin: BASE,
-    displayOrigin: "accordmesh.pages.dev",
+    displayOrigin: "accordmesh-hub.vercel.app",
     trace: new TraceBus(),
     isTop: true,
     frontMan: "coalition_concierge",
@@ -80,21 +80,21 @@ test("accordmesh: all 6 local site actions register, enforce refusals without th
 
   // Seed quotes directly to verify arbiter + stale version refusal + irreversible decline
   App.page.quotesByVendor.venue = [await createSealedQuote({
-    vendorId: "harborhall", vendorName: "HarborHall Loft", vendorOrigin: "https://accordmesh-venue.pages.dev",
+    vendorId: "harborhall", vendorName: "HarborHall Loft", vendorOrigin: "https://accordmesh-venue.vercel.app",
     itemId: "courtyard-studio", itemName: "Courtyard Studio", listPrice: 1460, reserveFloor: 1200, salt: "s1",
     concessionTiers: [{ id: "w", label: "Wk", condition: "weekday", discountUsd: 110 }],
     coupling: { hasCommercialKitchen: true, acousticTreatmentNeeded: false, maxLoadInWindowMinutes: 120 },
     attributes: { maxCapacity: 55, wheelchairAccessible: true, freeCancelDays: 14, conditionalHoldHours: 72, ecoScore: 95 },
   })];
   App.page.quotesByVendor.catering = [await createSealedQuote({
-    vendorId: "hearthtable", vendorName: "HearthTable Kitchen", vendorOrigin: "https://accordmesh-catering.pages.dev",
+    vendorId: "hearthtable", vendorName: "HearthTable Kitchen", vendorOrigin: "https://accordmesh-catering.vercel.app",
     itemId: "harvest-bistro", itemName: "Harvest Bistro Buffet", listPrice: 1380, reserveFloor: 1150, salt: "s2",
     concessionTiers: [{ id: "w", label: "Wk", condition: "weekday", discountUsd: 90 }],
     coupling: { loadInMinutes: 45, noKitchenHotboxSurcharge: 180, noKitchenSetupPenaltyMinutes: 30 },
     attributes: { dietaryOptions: ["vegan", "halal"], dietaryQualityScore: 0.96, freeCancelDays: 10, conditionalHoldHours: 48, ecoScore: 94 },
   })];
   App.page.quotesByVendor.av = [await createSealedQuote({
-    vendorId: "pulsestage", vendorName: "PulseStage AV", vendorOrigin: "https://accordmesh-av.pages.dev",
+    vendorId: "pulsestage", vendorName: "PulseStage AV", vendorOrigin: "https://accordmesh-av.vercel.app",
     itemId: "clarity-pro", itemName: "Clarity Pro + Live Captions", listPrice: 920, reserveFloor: 760, salt: "s3",
     concessionTiers: [{ id: "w", label: "Wk", condition: "weekday", discountUsd: 70 }],
     coupling: { loadInMinutes: 50, highReverbAcousticKitSurcharge: 240, highReverbSetupPenaltyMinutes: 20 },
@@ -163,21 +163,21 @@ test("accordmesh: weight updates preserve 0..100 raw scale and BYOK runtime acti
   App.page.paretoResult = null;
   const mockActions = new ActionRegistry();
   const venueQuote = await createSealedQuote({
-    vendorId: "harborhall", vendorName: "HarborHall Loft", vendorOrigin: "https://accordmesh-venue.pages.dev",
+    vendorId: "harborhall", vendorName: "HarborHall Loft", vendorOrigin: "https://accordmesh-venue.vercel.app",
     itemId: "atrium-main", itemName: "Atrium Main Hall", listPrice: 1420, reserveFloor: 1180, salt: "vs1",
     concessionTiers: [{ id: "w", label: "Wk", condition: "weekday", discountUsd: 120 }],
     coupling: { hasCommercialKitchen: true, acousticTreatmentNeeded: false, maxLoadInWindowMinutes: 120 },
     attributes: { maxCapacity: 80, wheelchairAccessible: true, freeCancelDays: 7, conditionalHoldHours: 48, ecoScore: 86 },
   });
   const cateringQuote = await createSealedQuote({
-    vendorId: "hearthtable", vendorName: "HearthTable Kitchen", vendorOrigin: "https://accordmesh-catering.pages.dev",
+    vendorId: "hearthtable", vendorName: "HearthTable Kitchen", vendorOrigin: "https://accordmesh-catering.vercel.app",
     itemId: "harvest-bistro", itemName: "Harvest Bistro Buffet", listPrice: 1380, reserveFloor: 1150, salt: "cs1",
     concessionTiers: [{ id: "w", label: "Wk", condition: "weekday", discountUsd: 90 }],
     coupling: { loadInMinutes: 45, noKitchenHotboxSurcharge: 180, noKitchenSetupPenaltyMinutes: 30 },
     attributes: { dietaryOptions: ["vegan", "halal"], dietaryQualityScore: 0.96, freeCancelDays: 10, conditionalHoldHours: 48, ecoScore: 94 },
   });
   const avQuote = await createSealedQuote({
-    vendorId: "pulsestage", vendorName: "PulseStage AV", vendorOrigin: "https://accordmesh-av.pages.dev",
+    vendorId: "pulsestage", vendorName: "PulseStage AV", vendorOrigin: "https://accordmesh-av.vercel.app",
     itemId: "clarity-pro", itemName: "Clarity Pro + Live Captions", listPrice: 920, reserveFloor: 760, salt: "as1",
     concessionTiers: [{ id: "w", label: "Wk", condition: "weekday", discountUsd: 70 }],
     coupling: { loadInMinutes: 50, highReverbAcousticKitSurcharge: 240, highReverbSetupPenaltyMinutes: 20 },
@@ -185,9 +185,9 @@ test("accordmesh: weight updates preserve 0..100 raw scale and BYOK runtime acti
   });
 
   const peerDefs = [
-    [{ base: "https://accordmesh-venue.pages.dev", network: "harborhall_venue" }, "venue", [venueQuote]],
-    [{ base: "https://accordmesh-catering.pages.dev", network: "hearthtable_catering" }, "catering", [cateringQuote]],
-    [{ base: "https://accordmesh-av.pages.dev", network: "pulsestage_av" }, "av", [avQuote]],
+    [{ base: "https://accordmesh-venue.vercel.app", network: "harborhall_venue" }, "venue", [venueQuote]],
+    [{ base: "https://accordmesh-catering.vercel.app", network: "hearthtable_catering" }, "catering", [cateringQuote]],
+    [{ base: "https://accordmesh-av.vercel.app", network: "pulsestage_av" }, "av", [avQuote]],
   ];
   for (const [scope, category, quotes] of peerDefs) {
     mockActions.register(scope, {

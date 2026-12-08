@@ -1,10 +1,10 @@
 {
   "schema": "nanda-agent-facts/v1",
-  "agent_id": "nanda:accordmesh-venue.pages.dev/harborhall_venue",
+  "agent_id": "nanda:accordmesh-venue.vercel.app/harborhall_venue",
   "brand": "HarborHall Loft Assistant",
-  "origin": "https://accordmesh-venue.pages.dev",
+  "origin": "https://accordmesh-venue.vercel.app",
   "network_name": "harborhall_venue",
-  "network_url": "https://accordmesh-venue.pages.dev/harborhall_venue",
+  "network_url": "https://accordmesh-venue.vercel.app/harborhall_venue",
   "mvp_profile": "0.3",
   "capabilities": [
     "venue-catalog-and-coupling-rules",
@@ -21,20 +21,20 @@
     "agent-manifest.json": "5f7b77300623b488fce7bd01bda56d318749d07c8bf710d06a5bd7e4f61b44b9",
     "harborhall_venue.network.json": "198fd2541dc66a4d087cbe95287b61defa6c4e515650f00bb1f0dc85be0b2423"
   },
-  "issued_at": "2026-12-07T09:01:44.789Z",
+  "issued_at": "2026-12-08T23:38:51.624Z",
   "proof": {
     "type": "WebCryptoECDSAP256",
-    "claims_sha256": "f5a99ac314881a984514f6d5ffed676dcd5547b091df552978f8219d3e707e70",
+    "claims_sha256": "62bf342cce891f569b181ab460bbdd29e528e4a7e74de9d41d0db14791a6f901",
     "public_key_jwk": {
       "key_ops": [
         "verify"
       ],
       "ext": true,
       "kty": "EC",
-      "x": "JDeXClsFWIzstU5BAcJVyfLxF-3PLMxKc89EzAU1TwE",
-      "y": "Fj2mcTmQAFllxig5i43GkaURrmfDwGssnYOlL6MBtZE",
+      "x": "3cXRlk-fDnymFsz3WRfkw60KikBceTaW-Vq3lIqSdnw",
+      "y": "qp2U0-xecKfDXpAjIzoIZEaYcrBeNgKDebqZS1zUH-w",
       "crv": "P-256"
     },
-    "signature_base64": "pyFgKtgK7x8rJjBj6Kab0FXohuYieqnrGnZQ45zWwyvqt97x50L17XRFFFYbza1noXUrjRR+sWtz5GzSAiCr+g=="
+    "signature_base64": "kfod/0vEDZNzYZ1KLCeX7jj8/XezlQHeYEScXwR9HLyFzRNqGhN4VPy4fhxLRPXQoaaxuh8FxiJDqD+wrlOrdg=="
   }
 }

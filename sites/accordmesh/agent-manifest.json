@@ -26,14 +26,14 @@
     "byok_router": "https://api.otari.ai/api/v1"
   },
   "allowed_peers": [
-    "https://accordmesh-venue.pages.dev",
-    "https://accordmesh-catering.pages.dev",
-    "https://accordmesh-av.pages.dev"
+    "https://accordmesh-venue.vercel.app",
+    "https://accordmesh-catering.vercel.app",
+    "https://accordmesh-av.vercel.app"
   ],
   "peer_policy": {
     "mode": "closed",
     "deny_origins": [
-      "https://accordmesh-rogue.pages.dev"
+      "https://accordmesh-rogue.vercel.app"
     ],
     "note": "Calls only explicitly approved independent vendor origins after per-origin visitor consent; denies unlisted or rogue origins."
   },

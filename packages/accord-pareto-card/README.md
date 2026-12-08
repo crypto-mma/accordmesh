@@ -5,7 +5,7 @@ Drop-in 2-line Web Component (`<accord-pareto-card>`) that renders an interactiv
 ## 2-Line Embed
 
 ```html
-<script type="module" src="https://accordmesh.pages.dev/vendor/accord-pareto-card/accord-pareto-card.js"></script>
+<script type="module" src="https://accordmesh-hub.vercel.app/vendor/accord-pareto-card/accord-pareto-card.js"></script>
 <accord-pareto-card data-title="Coalition Pareto Frontier"></accord-pareto-card>
 ```
 

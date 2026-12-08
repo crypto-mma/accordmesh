@@ -8,12 +8,12 @@ import {
 export const VENDOR_META = Object.freeze({
   vendorId: "harborhall",
   vendorName: "HarborHall Loft",
-  vendorOrigin: "https://accordmesh-venue.pages.dev",
+  vendorOrigin: "https://accordmesh-venue.vercel.app",
   category: "venue",
   tagline: "Independent Waterfront Event Spaces — Direct Booking, 0% Aggregator Markup",
   address: "410 Pier Way, Waterfront District",
   contactEmail: "desk@harborhall.example",
-  websiteUrl: "https://accordmesh-venue.pages.dev/",
+  websiteUrl: "https://accordmesh-venue.vercel.app/",
 });
 
 const ROOM_SECRETS = new Map([
