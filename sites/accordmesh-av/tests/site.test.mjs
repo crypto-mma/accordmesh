@@ -23,9 +23,9 @@ test("accordmesh-av: network, NANDA AgentFacts, acoustic coupling rules, and wri
   assert.equal(q.quotes[0].coupling.highReverbAcousticKitSurcharge, 240);
 
   const registry = new ActionRegistry();
-  registerBridge({ register: registry.register.bind(registry, { base: "https://accordmesh-av.pages.dev", network: "pulsestage_av" }) });
+  registerBridge({ register: registry.register.bind(registry, { base: "https://accordmesh-av.vercel.app", network: "pulsestage_av" }) });
   const holdEntry = [...registry.entries.values()].find((e) => e.name === "place_conditional_hold");
   assert.equal(holdEntry.effect, "irreversible");
   assert.equal(holdEntry.confirmsInWindow, true);
-  assert.deepEqual(holdEntry.callerOrigins, ["https://accordmesh.pages.dev"]);
+  assert.deepEqual(holdEntry.callerOrigins, ["https://accordmesh-hub.vercel.app"]);
 });

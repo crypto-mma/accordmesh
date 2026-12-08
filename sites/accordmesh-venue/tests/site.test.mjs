@@ -31,9 +31,9 @@ test("accordmesh-venue: network, NANDA AgentFacts, sealed quotes, anti-probing, 
 
   // Bridge policy: read actions allow "*", irreversible write-window restricts exact caller origin only!
   const registry = new ActionRegistry();
-  registerBridge({ register: registry.register.bind(registry, { base: "https://accordmesh-venue.pages.dev", network: "harborhall_venue" }) });
+  registerBridge({ register: registry.register.bind(registry, { base: "https://accordmesh-venue.vercel.app", network: "harborhall_venue" }) });
   const holdEntry = [...registry.entries.values()].find((e) => e.name === "place_conditional_hold");
   assert.equal(holdEntry.effect, "irreversible");
   assert.equal(holdEntry.confirmsInWindow, true);
-  assert.deepEqual(holdEntry.callerOrigins, ["https://accordmesh.pages.dev"]);
+  assert.deepEqual(holdEntry.callerOrigins, ["https://accordmesh-hub.vercel.app"]);
 });

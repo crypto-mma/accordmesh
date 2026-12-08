@@ -21,9 +21,9 @@
     },
 
     "link_labels": {
-        "https://accordmesh-venue.pages.dev/harborhall_venue": "HarborHall Loft (Venue)",
-        "https://accordmesh-catering.pages.dev/hearthtable_catering": "HearthTable Kitchen (Catering)",
-        "https://accordmesh-av.pages.dev/pulsestage_av": "PulseStage AV (Production)"
+        "https://accordmesh-venue.vercel.app/harborhall_venue": "HarborHall Loft (Venue)",
+        "https://accordmesh-catering.vercel.app/hearthtable_catering": "HearthTable Kitchen (Catering)",
+        "https://accordmesh-av.vercel.app/pulsestage_av": "PulseStage AV (Production)"
     },
 
     "commondefs": {
@@ -151,9 +151,9 @@ How to work:
 {partner_rules}
 """,
             "tools": [
-                "https://accordmesh-venue.pages.dev/harborhall_venue",
-                "https://accordmesh-catering.pages.dev/hearthtable_catering",
-                "https://accordmesh-av.pages.dev/pulsestage_av"
+                "https://accordmesh-venue.vercel.app/harborhall_venue",
+                "https://accordmesh-catering.vercel.app/hearthtable_catering",
+                "https://accordmesh-av.vercel.app/pulsestage_av"
             ]
         }
     ]

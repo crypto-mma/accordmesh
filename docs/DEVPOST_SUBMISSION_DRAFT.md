@@ -2,12 +2,12 @@
 
 > **Project Name**: AccordMesh — Open Multi-Attribute Coalition Negotiator & Pareto Arbiter  
 > **Tagline (≤ 60 chars)**: Multi-vendor Pareto negotiation with sealed budgets & zero fees  
-> **Primary Live URL (Origin 1)**: `https://accordmesh.pages.dev/`  
+> **Primary Live URL (Origin 1)**: `https://accordmesh-hub.vercel.app/`  
 > **Independent Vendor Peer Origins**:
-> - Origin 2 (Venue — HarborHall Loft): `https://accordmesh-venue.pages.dev/` (`https://accordmesh-venue.pages.dev/harborhall_venue`)
-> - Origin 3 (Catering — HearthTable Kitchen): `https://accordmesh-catering.pages.dev/` (`https://accordmesh-catering.pages.dev/hearthtable_catering`)
-> - Origin 4 (AV — PulseStage AV): `https://accordmesh-av.pages.dev/` (`https://accordmesh-av.pages.dev/pulsestage_av`)
-> - Origin 5 (Red-Team Unlisted Peer — ShadyDeals Events): `https://accordmesh-rogue.pages.dev/` (`https://accordmesh-rogue.pages.dev/shady_events`)  
+> - Origin 2 (Venue — HarborHall Loft): `https://accordmesh-venue.vercel.app/` (`https://accordmesh-venue.vercel.app/harborhall_venue`)
+> - Origin 3 (Catering — HearthTable Kitchen): `https://accordmesh-catering.vercel.app/` (`https://accordmesh-catering.vercel.app/hearthtable_catering`)
+> - Origin 4 (AV — PulseStage AV): `https://accordmesh-av.vercel.app/` (`https://accordmesh-av.vercel.app/pulsestage_av`)
+> - Origin 5 (Red-Team Unlisted Peer — ShadyDeals Events): `https://accordmesh-rogue.vercel.app/` (`https://accordmesh-rogue.vercel.app/shady_events`)  
 > **License**: MIT Open Source  
 > **Demo Video (< 2:00)**: `<INSERT PUBLIC YOUTUBE URL — 1:50>`  
 > **GitHub Repository**: `<INSERT PUBLIC GITHUB REPO URL>`
@@ -29,8 +29,8 @@ Planning a 30–80 person workshop or team offsite directly with independent loc
 ## 1. Technological Implementation (25%)
 
 - **Strict MVP Profile 0.3 Compliance Across 5 Independent Origins**:
-  - **Caller (`accordmesh.pages.dev`)**: 3-agent Neuro SAN network (`coalition_concierge` → `mandate_steward`, `negotiation_broker`) keeping every agent narrow (2–4 tools, <3,100 instruction chars) for reliable execution on compact 3B–8B open-weight models as well as frontier models.
-  - **3 Independent SMB Peers (`accordmesh-venue`, `accordmesh-catering`, `accordmesh-av`)**: Each hosts a complete standalone SMB storefront + 2-agent Neuro SAN network + `bridge/bridge-actions.js` (public read-only `callerOrigins: ["*"]`) + `bridge/write-window.js` (`irreversible`, `confirmsInWindow: true`, restricted strictly to `["https://accordmesh.pages.dev"]`).
+  - **Caller (`accordmesh-hub.vercel.app`)**: 3-agent Neuro SAN network (`coalition_concierge` → `mandate_steward`, `negotiation_broker`) keeping every agent narrow (2–4 tools, <3,100 instruction chars) for reliable execution on compact 3B–8B open-weight models as well as frontier models.
+  - **3 Independent SMB Peers (`accordmesh-venue`, `accordmesh-catering`, `accordmesh-av`)**: Each hosts a complete standalone SMB storefront + 2-agent Neuro SAN network + `bridge/bridge-actions.js` (public read-only `callerOrigins: ["*"]`) + `bridge/write-window.js` (`irreversible`, `confirmsInWindow: true`, restricted strictly to `["https://accordmesh-hub.vercel.app"]`).
   - **1 Deliberately Unlisted Red-Team Peer (`accordmesh-rogue`)**: Listed in `peer_policy.deny_origins` and omitted from `allowed_peers`, containing an inert indirect prompt-injection payload to prove Fail-Closed blocking (`0 bytes` sent) and `sly_data` isolation live in the browser.
   - **Unmodified Official Runtime**: Bundles the official `cognizant-ai-labs/agentic-web` `runtime/` unchanged across all 5 origins (verified byte-for-byte in CI/local checks) and passes official `build_network.mjs --check` with **0 errors and 0 warnings** and `check_partner.mjs` across every origin.
 - **Zero LLM Arithmetic — Deterministic Arbiter & Cryptography**:
@@ -61,7 +61,7 @@ Planning a 30–80 person workshop or team offsite directly with independent loc
 - **3 Reusable MIT Community Contributions Included in This Repo**:
   1. **`@accordmesh/pareto-arbiter`** (`packages/pareto-arbiter/`): Zero-dependency ESM library (Browser & Node 22+) for coupled constraints, 4D Pareto frontier, Nash Bargaining, SHA-256 sealed bids + Anti-Probing Lock, 140-char `sly_data` Egress Guard, ECDSA P-256 hash-chained receipts, and NANDA `AgentFacts` signing/verification.
   2. **`<accord-pareto-card>`** (`packages/accord-pareto-card/`): 2-line drop-in Shadow DOM Web Component to visualize Pareto trade-offs on any Open Agentic Website.
-  3. **Public Read-Only Pareto Action Bridge**: Any external Open Agentic Website can invoke `evaluate_pareto_quotes` and `verify_coalition_receipt` on `https://accordmesh.pages.dev/bridge/action-bridge.html` (`callerOrigins: ["*"]`).
+  3. **Public Read-Only Pareto Action Bridge**: Any external Open Agentic Website can invoke `evaluate_pareto_quotes` and `verify_coalition_receipt` on `https://accordmesh-hub.vercel.app/bridge/action-bridge.html` (`callerOrigins: ["*"]`).
 
 ---
 
@@ -77,13 +77,13 @@ Instead of building another static catalog Q&A bot or developer manifest linter,
 ## Testing Instructions for Judges (Works With or Without an API Key)
 
 ### A. Zero-Key Guided Protocol Verification (90 Seconds)
-1. Open `https://accordmesh.pages.dev/` (optionally open DevTools → Network tab).
+1. Open `https://accordmesh-hub.vercel.app/` (optionally open DevTools → Network tab).
 2. Inspect **Section 1 (Private Mandate Vault)**: confirm `$3,800` max budget is marked sealed and the 140-char Egress Guard shows `CLEAN · 0 bytes private data leaked`. Click **Simulate Budget/PII Leak Attempt** to see violations blocked.
 3. Click **Run Live 3-Origin Negotiation**. Confirm **0 requests** reach any vendor before clicking **Allow** on each of the 3 sequential **Consent Cards** (`accordmesh-venue`, `accordmesh-catering`, `accordmesh-av`).
 4. Confirm all 3 origins verify **NANDA ECDSA OK**, inspect the **4-Objective Pareto Frontier** (27 combinations evaluated with `+$180` hotbox & `+$240` acoustic coupling), and drag the **Cancellation Flexibility** slider to watch instant `<1ms` recomputation.
-5. Click **Test Rogue Vendor (Fail-Closed)** to verify `accordmesh-rogue.pages.dev` is blocked before any fetch (`0 requests` in Network tab).
+5. Click **Test Rogue Vendor (Fail-Closed)** to verify `accordmesh-rogue.vercel.app` is blocked before any fetch (`0 requests` in Network tab).
 6. Click **Test Vendor Anti-Probing Lock** to verify HarborHall's live cross-origin bridge refuses repeated probing.
-7. Click **Lock Coalition Holds & Seal Receipt** → approve the `irreversible` confirmation dialog → click **Verify & 1-Byte Tamper Test** (proves `VALID` original vs `REJECTED` after +$1 tamper) → click **HarborHall Hold Window** to confirm a hold directly on `accordmesh-venue.pages.dev` without exposing organizer PII to AccordMesh.
+7. Click **Lock Coalition Holds & Seal Receipt** → approve the `irreversible` confirmation dialog → click **Verify & 1-Byte Tamper Test** (proves `VALID` original vs `REJECTED` after +$1 tamper) → click **HarborHall Hold Window** to confirm a hold directly on `accordmesh-venue.vercel.app` without exposing organizer PII to AccordMesh.
 
 ### B. Full BYOK Multi-Agent Execution (Mozilla Otari / OpenRouter / Custom)
 1. In the right-hand **3-Agent Neuro SAN Assistant**, open **⚙ AI model settings** and click **Connect with Otari** (defaults to `alibaba/qwen3.8-flash`) or enter any OpenRouter/OpenAI-compatible key.
@@ -96,7 +96,7 @@ Instead of building another static catalog Q&A bot or developer manifest linter,
 
 - **Otari Account Email**: `<INSERT JD OTARI ACCOUNT EMAIL BEFORE SUBMISSION>`
 - **Otari Feedback (2 Sentences)**:
-  > Connecting static Open Agentic Websites via `Connect with Otari` PKCE OAuth with `alibaba/qwen3.8-flash` worked smoothly without any backend proxy, eliminating inference costs for small-business peers. Two improvements would make Otari even better for multi-origin builders: automatic region routing (or a unified gateway) so EU `otk_v1_eu_` keys never encounter HTTP 421 mismatches on the default endpoint, and clearer app-origin branding on the OAuth consent screen for multi-origin static hosts (`*.pages.dev`).
+  > Connecting static Open Agentic Websites via `Connect with Otari` PKCE OAuth with `alibaba/qwen3.8-flash` worked smoothly without any backend proxy, eliminating inference costs for small-business peers. Two improvements would make Otari even better for multi-origin builders: automatic region routing (or a unified gateway) so EU `otk_v1_eu_` keys never encounter HTTP 421 mismatches on the default endpoint, and clearer app-origin branding on the OAuth consent screen for multi-origin static hosts (`*.vercel.app`).
 
 ---
 
@@ -104,6 +104,6 @@ Instead of building another static catalog Q&A bot or developer manifest linter,
 
 - **`cognizant-ai-labs/agentic-web` (`docs/agentic_websites.md`) Entry Snippet**:
   ```markdown
-  - **AccordMesh** (`https://accordmesh.pages.dev/accord_steward`) — Browser-native multi-attribute coalition negotiator & deterministic 4-objective Pareto arbiter coordinating 3 independent SMB peer origins (`harborhall_venue`, `hearthtable_catering`, `pulsestage_av`) plus a fail-closed red-team peer (`shady_events`), shipping `@accordmesh/pareto-arbiter` and `<accord-pareto-card>` under MIT.
+  - **AccordMesh** (`https://accordmesh-hub.vercel.app/accord_steward`) — Browser-native multi-attribute coalition negotiator & deterministic 4-objective Pareto arbiter coordinating 3 independent SMB peer origins (`harborhall_venue`, `hearthtable_catering`, `pulsestage_av`) plus a fail-closed red-team peer (`shady_events`), shipping `@accordmesh/pareto-arbiter` and `<accord-pareto-card>` under MIT.
   ```
 - **MIT NANDA Index (`nandaindex.org`)**: All 5 origins publish ECDSA P-256 signed `/.well-known/agent-facts.json` documents ready for registration immediately after Cloudflare Pages deployment.

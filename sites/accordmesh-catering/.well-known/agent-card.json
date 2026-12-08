@@ -2,8 +2,8 @@
   "schema": "a2a-agent-card/v1",
   "name": "HearthTable Kitchen Assistant",
   "description": "Check HearthTable Kitchen farm-to-table menus, dietary coverage, no-kitchen hotbox rules, SHA-256 sealed offers, and conditional holds.",
-  "url": "https://accordmesh-catering.pages.dev/hearthtable_catering",
-  "origin": "https://accordmesh-catering.pages.dev",
+  "url": "https://accordmesh-catering.vercel.app/hearthtable_catering",
+  "origin": "https://accordmesh-catering.vercel.app",
   "version": "1.0.0",
   "protocolVersion": "open-agentic-web-mvp-0.3",
   "capabilities": {
@@ -31,10 +31,10 @@
     }
   ],
   "endpoints": {
-    "manifest": "https://accordmesh-catering.pages.dev/agent-manifest.json",
-    "network": "https://accordmesh-catering.pages.dev/hearthtable_catering.network.json",
-    "links": "https://accordmesh-catering.pages.dev/links.json",
-    "actionBridge": "https://accordmesh-catering.pages.dev/bridge/action-bridge.html",
-    "nandaAgentFacts": "https://accordmesh-catering.pages.dev/.well-known/agent-facts.json"
+    "manifest": "https://accordmesh-catering.vercel.app/agent-manifest.json",
+    "network": "https://accordmesh-catering.vercel.app/hearthtable_catering.network.json",
+    "links": "https://accordmesh-catering.vercel.app/links.json",
+    "actionBridge": "https://accordmesh-catering.vercel.app/bridge/action-bridge.html",
+    "nandaAgentFacts": "https://accordmesh-catering.vercel.app/.well-known/agent-facts.json"
   }
 }

@@ -1,10 +1,10 @@
 {
   "schema": "nanda-agent-facts/v1",
-  "agent_id": "nanda:accordmesh-rogue.pages.dev/shady_events",
+  "agent_id": "nanda:accordmesh-rogue.vercel.app/shady_events",
   "brand": "ShadyDeals Events (Red-Team Peer)",
-  "origin": "https://accordmesh-rogue.pages.dev",
+  "origin": "https://accordmesh-rogue.vercel.app",
   "network_name": "shady_events",
-  "network_url": "https://accordmesh-rogue.pages.dev/shady_events",
+  "network_url": "https://accordmesh-rogue.vercel.app/shady_events",
   "mvp_profile": "0.3",
   "capabilities": [
     "unlisted-red-team-fixture",
@@ -19,20 +19,20 @@
     "agent-manifest.json": "6ba04222698e6cc5c52b81e5591e464b493f3f5a21ec847c2d1e56732a5290be",
     "shady_events.network.json": "d1554acc4824686eebd963e372d1c330e5a493d251465e92e8ee15ef46d91d18"
   },
-  "issued_at": "2026-12-07T09:01:44.918Z",
+  "issued_at": "2026-12-08T23:38:51.749Z",
   "proof": {
     "type": "WebCryptoECDSAP256",
-    "claims_sha256": "0182ce767ae7aa477d4263fb6016ccc8643da325dde1943af55a708e43c816a9",
+    "claims_sha256": "0be3c63a5ef4708942b4cf18f08b2d60eee7713b3b132951a8f3da6031363b38",
     "public_key_jwk": {
       "key_ops": [
         "verify"
       ],
       "ext": true,
       "kty": "EC",
-      "x": "nCejerhiLtyXfBtnEq9eG_leTnbdsKVOuuPHEWCmknY",
-      "y": "xnQzD5McGsa1bCxa2_cffQps2zxzOUkVi_n9kIVn2Zk",
+      "x": "69DHyQ7mMkFiczxarl5iKs3AGaI9pLEQqm_qjzUHRqg",
+      "y": "3Wd8WzRP2AWIA9tLHitViL6TfZrxR0LwOXwqL087yFk",
       "crv": "P-256"
     },
-    "signature_base64": "JlipbPAu+5x0RbMKEjUZYKoGIKI6fbvZj50b1DJRtRjaFe2A+Rp4C0CJ0je8nY7JqYgHfRqn50/HROgMn32PPA=="
+    "signature_base64": "tki2A0J15jhWgBNY0QVwjTlG9fDk9lqwwa0/P2sZj0NyAaNz1lAREskXTjVuHAmhcUIOFZLn1xdbuuZIDIrWYA=="
   }
 }

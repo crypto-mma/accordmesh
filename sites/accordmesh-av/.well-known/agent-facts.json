@@ -1,10 +1,10 @@
 {
   "schema": "nanda-agent-facts/v1",
-  "agent_id": "nanda:accordmesh-av.pages.dev/pulsestage_av",
+  "agent_id": "nanda:accordmesh-av.vercel.app/pulsestage_av",
   "brand": "PulseStage AV Assistant",
-  "origin": "https://accordmesh-av.pages.dev",
+  "origin": "https://accordmesh-av.vercel.app",
   "network_name": "pulsestage_av",
-  "network_url": "https://accordmesh-av.pages.dev/pulsestage_av",
+  "network_url": "https://accordmesh-av.vercel.app/pulsestage_av",
   "mvp_profile": "0.3",
   "capabilities": [
     "av-captioning-catalog-and-acoustic-rules",
@@ -21,20 +21,20 @@
     "agent-manifest.json": "29ccd770d16f67ccf3a86af8ec3ff06e30f32e9548d86fb19ba21557d9daf55b",
     "pulsestage_av.network.json": "5d6f79798ff5ac821a583ef70416e763c58ce62d4e3b1e35252f70a7247d6763"
   },
-  "issued_at": "2026-12-07T09:01:44.876Z",
+  "issued_at": "2026-12-08T23:38:51.709Z",
   "proof": {
     "type": "WebCryptoECDSAP256",
-    "claims_sha256": "0df347710eec2649347786bdb6d4e916bc2a3335dfe63d4d0bf2283452de272f",
+    "claims_sha256": "fb6e314a4fbb6c7259412825cd3fc3f5e7179463fbe691e937e604444832ae71",
     "public_key_jwk": {
       "key_ops": [
         "verify"
       ],
       "ext": true,
       "kty": "EC",
-      "x": "RUEOZcgB-Yk0kv99UAqU7mtUW-AnnBUraqFqVicNRhM",
-      "y": "-9HQHr2KZHPIDOd5kRsGRA1TJRjEutB-kSliZJexTpY",
+      "x": "UxAOmOsNcmbnvu5RYd0ru5LQqKxSDB5XQ9Ld_PWEq5Y",
+      "y": "Q_KiNekxaRLBEq8heKW9oFZpe8O20h1BUweRuXwB1Sg",
       "crv": "P-256"
     },
-    "signature_base64": "1/joXwJ9c7LK/xEVreW6VwK2nGcKlIb5oHB4KH2qj3Pd1LGmTsUnDxmMu40eDiVLVO1NcnGG61L9rGbFxhOCsg=="
+    "signature_base64": "rPJ2n/MHkVigSLk7ql50GXF437qMyc8x3sfdLJTw04CDs63l19zt+Z0yYEz4tfoTNI37t135Q5QEh7MSyvWErw=="
   }
 }

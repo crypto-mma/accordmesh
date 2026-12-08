@@ -23,9 +23,9 @@ test("accordmesh-catering: network, NANDA AgentFacts, hotbox coupling rules, and
   assert.equal(q.quotes[0].coupling.noKitchenHotboxSurcharge, 180);
 
   const registry = new ActionRegistry();
-  registerBridge({ register: registry.register.bind(registry, { base: "https://accordmesh-catering.pages.dev", network: "hearthtable_catering" }) });
+  registerBridge({ register: registry.register.bind(registry, { base: "https://accordmesh-catering.vercel.app", network: "hearthtable_catering" }) });
   const holdEntry = [...registry.entries.values()].find((e) => e.name === "place_conditional_hold");
   assert.equal(holdEntry.effect, "irreversible");
   assert.equal(holdEntry.confirmsInWindow, true);
-  assert.deepEqual(holdEntry.callerOrigins, ["https://accordmesh.pages.dev"]);
+  assert.deepEqual(holdEntry.callerOrigins, ["https://accordmesh-hub.vercel.app"]);
 });

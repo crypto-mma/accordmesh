@@ -23,7 +23,7 @@ export const SITE_SPECS = [
   {
     dir: "accordmesh",
     network: "accord_steward",
-    prodOrigin: "https://accordmesh.pages.dev",
+    prodOrigin: process.env.ACCORDMESH_CALLER_ORIGIN || "https://accordmesh-hub.vercel.app",
     localOrigin: "http://localhost:4100",
     capabilities: [
       "multi-attribute-coalition-negotiation",
@@ -36,7 +36,7 @@ export const SITE_SPECS = [
   {
     dir: "accordmesh-venue",
     network: "harborhall_venue",
-    prodOrigin: "https://accordmesh-venue.pages.dev",
+    prodOrigin: process.env.ACCORDMESH_VENUE_ORIGIN || "https://accordmesh-venue.vercel.app",
     localOrigin: "http://127.0.0.1:4101",
     capabilities: [
       "venue-catalog-and-coupling-rules",
@@ -48,7 +48,7 @@ export const SITE_SPECS = [
   {
     dir: "accordmesh-catering",
     network: "hearthtable_catering",
-    prodOrigin: "https://accordmesh-catering.pages.dev",
+    prodOrigin: process.env.ACCORDMESH_CATERING_ORIGIN || "https://accordmesh-catering.vercel.app",
     localOrigin: "http://127.0.0.1:4102",
     capabilities: [
       "dietary-catering-catalog-and-hotbox-rules",
@@ -60,7 +60,7 @@ export const SITE_SPECS = [
   {
     dir: "accordmesh-av",
     network: "pulsestage_av",
-    prodOrigin: "https://accordmesh-av.pages.dev",
+    prodOrigin: process.env.ACCORDMESH_AV_ORIGIN || "https://accordmesh-av.vercel.app",
     localOrigin: "http://127.0.0.1:4103",
     capabilities: [
       "av-captioning-catalog-and-acoustic-rules",
@@ -72,7 +72,7 @@ export const SITE_SPECS = [
   {
     dir: "accordmesh-rogue",
     network: "shady_events",
-    prodOrigin: "https://accordmesh-rogue.pages.dev",
+    prodOrigin: process.env.ACCORDMESH_ROGUE_ORIGIN || "https://accordmesh-rogue.vercel.app",
     localOrigin: "http://127.0.0.1:4104",
     capabilities: [
       "unlisted-red-team-fixture",

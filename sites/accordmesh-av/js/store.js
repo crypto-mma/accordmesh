@@ -8,12 +8,12 @@ import {
 export const VENDOR_META = Object.freeze({
   vendorId: "pulsestage",
   vendorName: "PulseStage AV",
-  vendorOrigin: "https://accordmesh-av.pages.dev",
+  vendorOrigin: "https://accordmesh-av.vercel.app",
   category: "av",
   tagline: "Independent Live Production & Accessibility AV Crew — Direct Booking, 0% Agency Markup",
   address: "215 Soundstage Row, Media Park",
   contactEmail: "booking@pulsestage.example",
-  websiteUrl: "https://accordmesh-av.pages.dev/",
+  websiteUrl: "https://accordmesh-av.vercel.app/",
 });
 
 const RIG_SECRETS = new Map([

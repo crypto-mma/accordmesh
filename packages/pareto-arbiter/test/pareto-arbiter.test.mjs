@@ -26,7 +26,7 @@ async function sampleQuotes() {
     await createSealedQuote({
       vendorId: "harborhall",
       vendorName: "HarborHall Loft",
-      vendorOrigin: "https://accordmesh-venue.pages.dev",
+      vendorOrigin: "https://accordmesh-venue.vercel.app",
       itemId: "atrium-main",
       itemName: "Atrium Main Hall",
       listPrice: 1550,
@@ -42,7 +42,7 @@ async function sampleQuotes() {
     await createSealedQuote({
       vendorId: "harborhall",
       vendorName: "HarborHall Loft",
-      vendorOrigin: "https://accordmesh-venue.pages.dev",
+      vendorOrigin: "https://accordmesh-venue.vercel.app",
       itemId: "timber-loft",
       itemName: "Timber Loft",
       listPrice: 1120,
@@ -58,7 +58,7 @@ async function sampleQuotes() {
     await createSealedQuote({
       vendorId: "harborhall",
       vendorName: "HarborHall Loft",
-      vendorOrigin: "https://accordmesh-venue.pages.dev",
+      vendorOrigin: "https://accordmesh-venue.vercel.app",
       itemId: "courtyard-studio",
       itemName: "Courtyard Studio",
       listPrice: 1460,
@@ -77,7 +77,7 @@ async function sampleQuotes() {
     await createSealedQuote({
       vendorId: "hearthtable",
       vendorName: "HearthTable Kitchen",
-      vendorOrigin: "https://accordmesh-catering.pages.dev",
+      vendorOrigin: "https://accordmesh-catering.vercel.app",
       itemId: "harvest-bistro",
       itemName: "Harvest Bistro Buffet",
       listPrice: 1380,
@@ -93,7 +93,7 @@ async function sampleQuotes() {
     await createSealedQuote({
       vendorId: "hearthtable",
       vendorName: "HearthTable Kitchen",
-      vendorOrigin: "https://accordmesh-catering.pages.dev",
+      vendorOrigin: "https://accordmesh-catering.vercel.app",
       itemId: "essential-boxes",
       itemName: "Essential Bento Boxes",
       listPrice: 1060,
@@ -108,7 +108,7 @@ async function sampleQuotes() {
     await createSealedQuote({
       vendorId: "hearthtable",
       vendorName: "HearthTable Kitchen",
-      vendorOrigin: "https://accordmesh-catering.pages.dev",
+      vendorOrigin: "https://accordmesh-catering.vercel.app",
       itemId: "chef-tasting",
       itemName: "Seasonal Chef Table",
       listPrice: 1890,
@@ -126,7 +126,7 @@ async function sampleQuotes() {
     await createSealedQuote({
       vendorId: "pulsestage",
       vendorName: "PulseStage AV",
-      vendorOrigin: "https://accordmesh-av.pages.dev",
+      vendorOrigin: "https://accordmesh-av.vercel.app",
       itemId: "clarity-pro",
       itemName: "Clarity Pro + Live Captions",
       listPrice: 920,
@@ -142,7 +142,7 @@ async function sampleQuotes() {
     await createSealedQuote({
       vendorId: "pulsestage",
       vendorName: "PulseStage AV",
-      vendorOrigin: "https://accordmesh-av.pages.dev",
+      vendorOrigin: "https://accordmesh-av.vercel.app",
       itemId: "core-pa",
       itemName: "Core PA + Wireless Mics",
       listPrice: 640,
@@ -157,7 +157,7 @@ async function sampleQuotes() {
     await createSealedQuote({
       vendorId: "pulsestage",
       vendorName: "PulseStage AV",
-      vendorOrigin: "https://accordmesh-av.pages.dev",
+      vendorOrigin: "https://accordmesh-av.vercel.app",
       itemId: "broadcast-suite",
       itemName: "Broadcast Hybrid Suite",
       listPrice: 1280,
@@ -299,19 +299,19 @@ test("ECDSA P-256 hash-chained receipt verifies cleanly and catches 1-byte tampe
   const chain = createReceiptChain({ sessionId: "demo-session-1" });
   await appendReceiptEvent(chain, {
     type: "MANDATE_SEALED",
-    origin: "https://accordmesh.pages.dev",
+    origin: "https://accordmesh-hub.vercel.app",
     summary: "Private budget and weights sealed inside local sly_data",
     payload: { headcount: 40 },
   });
   await appendReceiptEvent(chain, {
     type: "CONSENT_GRANTED",
-    origin: "https://accordmesh-venue.pages.dev",
+    origin: "https://accordmesh-venue.vercel.app",
     summary: "Visitor allowed cross-origin call to HarborHall Loft",
     payload: { previewChars: 112 },
   });
   await appendReceiptEvent(chain, {
     type: "PARETO_COMPUTED",
-    origin: "https://accordmesh.pages.dev",
+    origin: "https://accordmesh-hub.vercel.app",
     summary: "27 combinations evaluated -> 4 Pareto optimal bundles",
     payload: { recommendedTotalCost: 3420 },
   });
@@ -385,11 +385,11 @@ test("NANDA AgentFacts signer & verifier detects artifact modification", async (
   };
 
   const facts = await signAgentFacts({
-    agentId: "nanda:accordmesh.pages.dev/accord_steward",
+    agentId: "nanda:accordmesh-hub.vercel.app/accord_steward",
     brand: "AccordMesh Coalition Negotiator",
-    origin: "https://accordmesh.pages.dev",
+    origin: "https://accordmesh-hub.vercel.app",
     networkName: "accord_steward",
-    networkUrl: "https://accordmesh.pages.dev/accord_steward",
+    networkUrl: "https://accordmesh-hub.vercel.app/accord_steward",
     capabilities: ["pareto-arbiter", "sealed-bid-verification"],
     artifacts,
   }, keyPair);

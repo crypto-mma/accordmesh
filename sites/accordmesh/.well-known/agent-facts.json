@@ -1,10 +1,10 @@
 {
   "schema": "nanda-agent-facts/v1",
-  "agent_id": "nanda:accordmesh.pages.dev/accord_steward",
+  "agent_id": "nanda:accordmesh-hub.vercel.app/accord_steward",
   "brand": "AccordMesh Coalition Negotiator",
-  "origin": "https://accordmesh.pages.dev",
+  "origin": "https://accordmesh-hub.vercel.app",
   "network_name": "accord_steward",
-  "network_url": "https://accordmesh.pages.dev/accord_steward",
+  "network_url": "https://accordmesh-hub.vercel.app/accord_steward",
   "mvp_profile": "0.3",
   "capabilities": [
     "multi-attribute-coalition-negotiation",
@@ -19,23 +19,23 @@
     "consent_before_contact": true
   },
   "artifacts_sha256": {
-    "agent-manifest.json": "521619ba6e97564b7a7db93075c01b281d75ca61ccf65c277c947465d6892945",
-    "accord_steward.network.json": "f65ce2dc7ac238563c02d8a0d3f7b9cfa9c820ccfa058f335352f4ce47ff2a61"
+    "agent-manifest.json": "52e486c236979ed043e2268af21a4042e99494d4aa50cfdf7fa08cb77816e484",
+    "accord_steward.network.json": "d16fee52452a4757941e0e2eee8d603eab41246783f82f79e745fdb6b25fc018"
   },
-  "issued_at": "2026-12-07T09:01:44.745Z",
+  "issued_at": "2026-12-08T23:38:51.583Z",
   "proof": {
     "type": "WebCryptoECDSAP256",
-    "claims_sha256": "947781fda28e45fabbe85819fc3e9f500dad08525e3ad6cfda1dc47f5b7a5a22",
+    "claims_sha256": "9fdbb63eade687fe838e42cd3096f54dda7ae8dbce5569bc1562833d06451282",
     "public_key_jwk": {
       "key_ops": [
         "verify"
       ],
       "ext": true,
       "kty": "EC",
-      "x": "q1AAbQ9qfKljkR9TkTbGsBIQr6hbMz8VWHeh4VaetO8",
-      "y": "93mWWDZiMwslEFtkTbs8qfaFlWLZ_IS2FAE7NG-Mpgw",
+      "x": "01lAHP2T8RtMiwx8MGdLm6SX41zKWknc46BvHkk7tto",
+      "y": "hzHS5RWfYLS5BpJ0ySyoIWN7bdnxEjqBh9vzJqVlWUY",
       "crv": "P-256"
     },
-    "signature_base64": "d7mDl74OZWz2Q7KYfldp3U8w7ooBDiP/3yL358xBE6iwC5DfOsytIr6ggDgsbUu0wQUZy6o0giw/UFXp7gzskQ=="
+    "signature_base64": "kNs2zA2+ND9kmcXYGux2eoPbEZyMlmIIM3otgW8jmHuYBl6XaM2ACC9pA0Vod7PLmqZFm/1JauRlZTxgtOUYrA=="
   }
 }

@@ -6,6 +6,16 @@
 
 **AccordMesh** lets organizers negotiate a multi-vendor event coalition (independent **Venue + Caterer + AV Crew**) directly inside their own browser with **0% aggregator commission**, **deterministic 4-objective Pareto optimization**, and **two-sided privacy** (the visitor's budget ceiling and VIP notes stay sealed in browser-local `sly_data`, while each vendor's reserve floor stays protected behind SHA-256 commitments and an Anti-Probing Lock).
 
+## Live Demo (5 Independent HTTPS Origins on Vercel)
+
+- **Caller workspace (start here)**: <https://accordmesh-hub.vercel.app/> · network `https://accordmesh-hub.vercel.app/accord_steward`
+- Venue (HarborHall Loft): <https://accordmesh-venue.vercel.app/> · `https://accordmesh-venue.vercel.app/harborhall_venue`
+- Catering (HearthTable Kitchen): <https://accordmesh-catering.vercel.app/> · `https://accordmesh-catering.vercel.app/hearthtable_catering`
+- AV (PulseStage AV): <https://accordmesh-av.vercel.app/> · `https://accordmesh-av.vercel.app/pulsestage_av`
+- Red-team unlisted peer (ShadyDeals Events): <https://accordmesh-rogue.vercel.app/> · `https://accordmesh-rogue.vercel.app/shady_events`
+
+Live verification against the deployed origins: official `check_partner.mjs` **7/7 OK** (4 networks callable from any origin + 3 vendor networks callable from `https://accordmesh-hub.vercel.app`), and the real-Chromium 5-origin E2E (`ACCORDMESH_E2E_LIVE=1 python3 scripts/e2e_multi_origin.py`) passes every step, including 3 Consent Cards with 0 pre-consent peer requests, rogue origin blocked with 0 requests, the HarborHall write-window on its own origin, 7/7 §6 checks, and 0 `Authorization`/`Cookie` headers across ~170 cross-origin peer requests.
+
 ---
 
 ## Why Plain Websites Cannot Solve This
@@ -22,11 +32,11 @@
 
 | Origin / Project | Directory | Network Name | Agents | Role |
 |---|---|---|---|---|
-| `https://accordmesh.pages.dev` | `sites/accordmesh/` | `accord_steward` | 3 (`coalition_concierge` → `mandate_steward`, `negotiation_broker`) | Caller Adaptive Pareto Workspace + Public Read-Only Pareto Bridge (`callerOrigins: ["*"]`) |
-| `https://accordmesh-venue.pages.dev` | `sites/accordmesh-venue/` | `harborhall_venue` | 2 (`venue_desk` → `venue_pricing_agent`) | Independent Venue SMB (*HarborHall Loft*) + `bridge-actions.js` + `write-window.js` |
-| `https://accordmesh-catering.pages.dev` | `sites/accordmesh-catering/` | `hearthtable_catering` | 2 (`catering_desk` → `dietary_quote_agent`) | Independent Catering SMB (*HearthTable Kitchen*) + `bridge-actions.js` + `write-window.js` |
-| `https://accordmesh-av.pages.dev` | `sites/accordmesh-av/` | `pulsestage_av` | 2 (`av_desk` → `rig_quote_agent`) | Independent AV SMB (*PulseStage AV*) + `bridge-actions.js` + `write-window.js` |
-| `https://accordmesh-rogue.pages.dev` | `sites/accordmesh-rogue/` | `shady_events` | 2 (`shady_desk` → `shady_promo_agent`) | Deliberately Unlisted Red-Team Peer (Fail-Closed & Indirect Prompt-Injection Proof) |
+| `https://accordmesh-hub.vercel.app` | `sites/accordmesh/` | `accord_steward` | 3 (`coalition_concierge` → `mandate_steward`, `negotiation_broker`) | Caller Adaptive Pareto Workspace + Public Read-Only Pareto Bridge (`callerOrigins: ["*"]`) |
+| `https://accordmesh-venue.vercel.app` | `sites/accordmesh-venue/` | `harborhall_venue` | 2 (`venue_desk` → `venue_pricing_agent`) | Independent Venue SMB (*HarborHall Loft*) + `bridge-actions.js` + `write-window.js` |
+| `https://accordmesh-catering.vercel.app` | `sites/accordmesh-catering/` | `hearthtable_catering` | 2 (`catering_desk` → `dietary_quote_agent`) | Independent Catering SMB (*HearthTable Kitchen*) + `bridge-actions.js` + `write-window.js` |
+| `https://accordmesh-av.vercel.app` | `sites/accordmesh-av/` | `pulsestage_av` | 2 (`av_desk` → `rig_quote_agent`) | Independent AV SMB (*PulseStage AV*) + `bridge-actions.js` + `write-window.js` |
+| `https://accordmesh-rogue.vercel.app` | `sites/accordmesh-rogue/` | `shady_events` | 2 (`shady_desk` → `shady_promo_agent`) | Deliberately Unlisted Red-Team Peer (Fail-Closed & Indirect Prompt-Injection Proof) |
 
 All 5 sites bundle the **unmodified official Open Agentic Web browser `runtime/`** (`cognizant-ai-labs/agentic-web` commit `e648b7ec`, verified byte-for-byte by `scripts/sync-runtime.mjs --check`), `agent-manifest.json`, `<network>.network.json`, `links.json`, `agent-mcp.json`, `.well-known/nsdeploy.json`, `.well-known/nsdeploy-agent.json`, `.well-known/agent-card.json` (A2A), and ECDSA P-256 signed `.well-known/agent-facts.json` (MIT NANDA).
 
@@ -46,12 +56,12 @@ Zero-dependency ESM library (Browser WebCrypto & Node 22+):
 2-line drop-in Shadow DOM Web Component for any Open Agentic Website:
 
 ```html
-<script type="module" src="https://accordmesh.pages.dev/vendor/accord-pareto-card/accord-pareto-card.js"></script>
+<script type="module" src="https://accordmesh-hub.vercel.app/vendor/accord-pareto-card/accord-pareto-card.js"></script>
 <accord-pareto-card data-title="Coalition Pareto Frontier"></accord-pareto-card>
 ```
 
 ### 3. Public Cross-Origin Read-Only Pareto Bridge
-Any Open Agentic Website can invoke `evaluate_pareto_quotes` and `verify_coalition_receipt` on `https://accordmesh.pages.dev/bridge/action-bridge.html` (`effect: "read"`, `callerOrigins: ["*"]`).
+Any Open Agentic Website can invoke `evaluate_pareto_quotes` and `verify_coalition_receipt` on `https://accordmesh-hub.vercel.app/bridge/action-bridge.html` (`effect: "read"`, `callerOrigins: ["*"]`).
 
 ---
 
@@ -95,10 +105,12 @@ npm run dev:multi-origin
 
 ---
 
-## Production Deployment (5 Independent Cloudflare Pages Projects)
+## Production Deployment (5 Independent Vercel Projects)
+
+Each site directory is its own Vercel project (`accordmesh-hub`, `accordmesh-venue`, `accordmesh-catering`, `accordmesh-av`, `accordmesh-rogue`), so every origin is a distinct HTTPS origin. Per-site `vercel.json` sets CORS (`Access-Control-Allow-Origin: *`) on `agent-manifest.json`, `*.network.json`, `links.json`, `agent-mcp.json`, `/.well-known/*` and `bridge/agent-manifest.json`.
 
 ```bash
-./scripts/deploy-pages.sh
+./scripts/deploy-vercel.sh   # build --check, deploy 5 projects to production, run live check_partner 7/7
 ```
 
 See [docs/DEMO_SCRIPT_110S.md](docs/DEMO_SCRIPT_110S.md) and [docs/DEVPOST_SUBMISSION_DRAFT.md](docs/DEVPOST_SUBMISSION_DRAFT.md) for the 1m 50s (< 2:00) demo recording script and Devpost submission package.
