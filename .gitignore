@@ -5,3 +5,8 @@ sites/*/.vercel/
 node_modules/
 .DS_Store
 *.log
+scripts/demo-video/frames/
+scripts/demo-video/caps/
+scripts/demo-video/*.aiff
+scripts/demo-video/record.json
+scripts/demo-video/*.txt

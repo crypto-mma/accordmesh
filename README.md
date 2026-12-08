@@ -16,6 +16,12 @@
 
 Live verification against the deployed origins: official `check_partner.mjs` **7/7 OK** (4 networks callable from any origin + 3 vendor networks callable from `https://accordmesh-hub.vercel.app`), and the real-Chromium 5-origin E2E (`ACCORDMESH_E2E_LIVE=1 python3 scripts/e2e_multi_origin.py`) passes every step, including 3 Consent Cards with 0 pre-consent peer requests, rogue origin blocked with 0 requests, the HarborHall write-window on its own origin, 7/7 §6 checks, and 0 `Authorization`/`Cookie` headers across ~170 cross-origin peer requests.
 
+## Demo Video (1:50)
+
+- Local file: [`docs/media/accordmesh-demo-1080p.mp4`](docs/media/accordmesh-demo-1080p.mp4) (1080p, English TTS voiceover + burned-in captions; captions also in [`.srt`](docs/media/accordmesh-demo-1080p.srt))
+- YouTube: _TBD (link will be added after upload)_
+- Thumbnail: [`docs/media/accordmesh-thumbnail-1280x720.png`](docs/media/accordmesh-thumbnail-1280x720.png) · pipeline: [`scripts/demo-video/`](scripts/demo-video/README.md)
+
 ---
 
 ## Why Plain Websites Cannot Solve This
