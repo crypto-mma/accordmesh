@@ -1,4 +1,4 @@
-// Zero-dependency SHA-256 sealed-bid commitments and anti-probing lock.
+// Zero-dependency SHA-256 sealed-bid commitments, committed quotes and posted-discount pricing.
 // Works identically in browsers (WebCrypto) and Node 22+ (globalThis.crypto.subtle).
 
 const encoder = new TextEncoder();
@@ -218,14 +218,20 @@ export function applyConcessionTerms(quote, terms = {}) {
   }
   const cappedDiscount = Math.min(rawDiscount, Number(quote.maxConcessionUsd || 0));
   const negotiatedPrice = Math.max(0, Math.round(quote.listPrice - cappedDiscount));
-  const floorEstimate = Math.max(0, Math.round(quote.listPrice - Number(quote.maxConcessionUsd || 0)));
-  const marginRange = Math.max(1, quote.listPrice - floorEstimate);
-  const vendorSurplusRatio = Math.max(0.05, Math.min(1, (negotiatedPrice - floorEstimate + marginRange * 0.15) / (marginRange * 1.15)));
   return {
     listPrice: quote.listPrice,
     appliedTiers: matched,
     discountUsd: cappedDiscount,
     negotiatedPrice,
-    vendorSurplusRatio: Math.round(vendorSurplusRatio * 10000) / 10000,
+    vendorSurplusRatio: surplusRatioAt(quote, negotiatedPrice),
   };
+}
+
+// The buyer cannot see a floor, so it estimates each vendor's share of the deal from the
+// public discount cap. A lower price (for example after a counter-offer) gives a lower share.
+export function surplusRatioAt(quote, price) {
+  const floorEstimate = Math.max(0, Math.round(quote.listPrice - Number(quote.maxConcessionUsd || 0)));
+  const marginRange = Math.max(1, quote.listPrice - floorEstimate);
+  const ratio = Math.max(0.05, Math.min(1, (price - floorEstimate + marginRange * 0.15) / (marginRange * 1.15)));
+  return Math.round(ratio * 10000) / 10000;
 }

@@ -56,16 +56,43 @@ def peer_logs(key):
     logs = []
     for req in BROWSER_REQUESTS:
         if req.url.startswith(origin + "/") or req.url == origin:
-            try:
-                headers = req.all_headers()
-            except Exception:
-                headers = req.headers
+            headers = request_headers(req)
             logs.append({
                 "url": req.url,
                 "hasAuthorizationHeader": "authorization" in headers,
                 "hasCookieHeader": "cookie" in headers,
             })
     return logs
+
+
+HEADER_CACHE = {}
+
+
+def request_headers(req):
+    """Full request headers (cookies included), read once per request. A request from a page
+    that has since closed (the vendor's hold window) can never deliver its extra header info,
+    so it falls back to the headers known when it was sent."""
+    key = id(req)
+    if key in HEADER_CACHE:
+        return HEADER_CACHE[key]
+    try:
+        closed = req.frame.page.is_closed()
+    except Exception:
+        closed = True
+    if closed:
+        headers = req.headers
+    else:
+        try:
+            headers = req.all_headers()
+        except Exception:
+            headers = req.headers
+    HEADER_CACHE[key] = headers
+    return headers
+
+
+def desk_calls(key):
+    """Requests to a vendor's own negotiation desk (its serverless /api/negotiate)."""
+    return [r for r in peer_logs(key) if r.get("path") == "/api/negotiate" or str(r.get("url", "")).endswith("/api/negotiate")]
 
 
 def read_jsonl(path: Path):
@@ -238,6 +265,35 @@ def main():
         # Capture Desktop Screenshot #2 (Post-Slider-Flip, Nash Winner = Courtyard Studio $3,550)
         page.screenshot(path=str(SCREENSHOT_DIR / f"{SCREENSHOT_PREFIX}desktop-slider-flipped.png"), full_page=True)
 
+        # 6b. One counter-offer round: the consent card shows the exact request; nothing reaches a
+        #     vendor desk before Allow; each vendor's own server answers once, never below its floor.
+        page.locator("#btn-counter-round").scroll_into_view_if_needed()
+        page.click("#btn-counter-round")
+        counter_card = page.locator('.consent-card[data-counter-consent="1"]')
+        counter_card.wait_for(state="visible", timeout=10000)
+        counter_text = counter_card.inner_text()
+        assert_true("timber-loft" in counter_text and "0B budget" in counter_text,
+                    f"Counter consent card does not show the exact request: {counter_text}")
+        assert_true("hotbox +$180" in counter_text and "mic pack +$240" in counter_text, f"Counter card missing knock-on costs: {counter_text}")
+        for key in ["venue", "catering", "av"]:
+            assert_true(len(desk_calls(key)) == 0, f"{key} desk contacted before the counter card was allowed")
+        counter_card.locator('button[data-consent-decision="allow"]').click()
+        page.wait_for_function(
+            """() => (document.querySelector('#xray-log')?.textContent.match(/COUNTER_OFFER/g) || []).length >= 3""",
+            timeout=20000,
+        )
+        counter_summary = page.locator("#counter-round-result").inner_text()
+        assert_true(counter_summary.startswith("One round:") and "Timber Loft's cheapest event went from $3,030 to $" in counter_summary,
+                    f"Unexpected counter-round summary: {counter_summary}")
+        counter_items = page.locator("#counter-offer-list li").all_inner_texts()
+        assert_true(len(counter_items) >= 3 and all("→" in t for t in counter_items), f"Expected accepted counters, got {counter_items}")
+        for key in ["venue", "catering", "av"]:
+            assert_true(len(desk_calls(key)) == 1, f"{key} desk should be asked exactly once, got {len(desk_calls(key))}")
+        assert_true(page.locator("#btn-counter-round").is_disabled(), "Counter button must lock after one round")
+        print(f"[E2E] PASS: One counter-offer round answered by 3 vendor desks (1 call each): {counter_summary}")
+        page.locator("#counter-round-result").scroll_into_view_if_needed()
+        page.screenshot(path=str(SCREENSHOT_DIR / f"{SCREENSHOT_PREFIX}desktop-counter-offer.png"), full_page=True)
+
         # 7. Runtime safety stops: the official runtime must refuse an invalid network, a cycle,
         #    an over-budget request and the denied rogue origin, with its own error text.
         page.click("#btn-test-rogue")
@@ -290,7 +346,16 @@ def main():
         xray_text = page.locator("#xray-log").inner_text()
         assert_true("HH-" in xray_text, f"Missing HarborHall holdRef in X-Ray: {xray_text}")
         assert_true("jordan@workshop.example" not in xray_text and "Jordan Patel" not in xray_text, "PII leaked into AccordMesh X-Ray!")
-        print(f"[E2E] PASS: Cross-origin vendor write-window confirmed hold on HarborHall's origin ({ORIGINS['venue']}) and returned HH-* reference with 0B PII.")
+        page.wait_for_function(
+            """() => document.querySelector('#xray-log')?.textContent.includes('FLOOR_REVEALED')""",
+            timeout=10000,
+        )
+        reveal_items = page.locator("#floor-reveal-list li").all_inner_texts()
+        assert_true(len(reveal_items) == 1 and "matches commitment" in reveal_items[0] and "above the floor" in reveal_items[0],
+                    f"Floor reveal not verified against the earlier commitment: {reveal_items}")
+        assert_true("FLOOR_MISMATCH" not in page.locator("#xray-log").inner_text(), "Floor reveal mismatch")
+        assert_true(len(desk_calls("venue")) == 2, "Venue desk should see exactly one counter call and one award call")
+        print(f"[E2E] PASS: Cross-origin vendor write-window confirmed hold on HarborHall's origin ({ORIGINS['venue']}), returned HH-* reference with 0B PII, and its revealed floor matched the earlier commitment: {reveal_items[0]}")
 
         # 11. Spec drawer: 6 checks PASS from live evidence; §6.5 needs a real key and a runtime peer
         #     turn, so it must stay NOT YET here (step 12's header audit is the offline evidence).

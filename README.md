@@ -11,6 +11,12 @@ Planning a 30–80 person workshop with an independent venue, caterer and AV cre
 
 A booking marketplace could work this out, but it takes a commission and owns the customer. **AccordMesh** does it in your browser instead. It asks each vendor's own agent on the vendor's own site, only after you approve each one. Code (not the AI) then adds up the knock-on costs and ranks all 27 combinations by what you care about. Your spending limit and private notes never leave the page.
 
+Then it does what a single vendor's site cannot: it shows all three vendors what the cheap room costs at the others and asks each for **one counter-offer**. Each vendor's own server answers. It prices the counter against a reserve floor it committed to (salted SHA-256) before you asked, and never goes below it. When you confirm a hold on that vendor's site, the vendor reveals the floor and AccordMesh checks it against the commitment, so you can see nobody bluffed. In the demo data:
+
+- HarborHall cuts the Timber Loft by $214 (its room is what adds $420 at the others). HearthTable cuts $18–$59 per menu and PulseStage $15–$57 per package, for that room only.
+- The Timber Loft's cheapest event drops from **$3,030 to $2,721**, now **$89 less** than the Atrium's $2,810.
+- The recommendation under the default priorities **stays with the Atrium**. The loft's counters leave the vendors almost nothing above their floors, the pick (a weighted Nash bargaining score) favours a deal every side can live with, and the loft allows only 3 days of free cancellation. The loft is shown as the lowest-cost option if you want it.
+
 ## Try it
 
 **Start here: <https://accordmesh-hub.vercel.app/>**
@@ -28,14 +34,15 @@ The vendors are demo businesses with sample data. Each runs on its own origin, s
 **Two ways to use it**
 
 1. **With your own model (the real agent experience).** In the assistant panel, connect OpenRouter (it offers free models), Otari, or any OpenAI-compatible key. Then just describe the event, for example *"40-person workshop on 21 January, vegan and halal options, wheelchair access, and I'd rather be able to cancel late."* The concierge delegates to two narrow agents. They ask each vendor's network (a consent card appears for each origin), and the arbiter code does the arithmetic. Your key goes only to the provider you chose; vendor networks run on your router in your browser and never receive it.
-2. **No key at all.** Click **Ask the 3 vendors now**. It makes the same real cross-origin calls (consent cards, manifest and network fetches, signature checks, each vendor's action bridge) on a fixed script, without the AI. Use it to see the mechanics; use option 1 to see the agents.
+2. **No key at all.** Click **Ask the 3 vendors now**, then **Ask each vendor for one counter-offer**. It makes the same real cross-origin calls (consent cards, manifest and network fetches, signature checks, each vendor's action bridge and each vendor's own counter-offer server) on a fixed script, without the AI. Use it to see the mechanics; use option 1 to see the agents.
 
 ## What happens, step by step
 
 1. **Describe the event.** Guest count, date and needs form a short public request (at most 140 characters). Your budget limit and private note stay in the page's private context and are checked out of every outgoing request.
 2. **Ask the vendors.** For each vendor origin, a consent card shows the destination and the exact request before anything is sent. Each vendor's bridge answers with its rooms, menus or rigs, its published discounts and its **coupling rules** (what it needs from the other vendors).
 3. **Compare.** `@accordmesh/pareto-arbiter` applies the coupling rules to all 27 combinations, drops any that another beats on every count (cost, ease of cancelling, diet and access fit, local/low-waste), and suggests the best fit for your priority sliders. It is deterministic and runs in about a millisecond, so the sliders update live.
-4. **Hold.** Holding a combination asks for your confirmation, then records a signed receipt. Each vendor's hold opens **on that vendor's own site**: you type your name and email there, and AccordMesh only gets back a hold reference.
+4. **Ask for one counter-offer.** AccordMesh picks the cheapest room that adds costs at the other vendors and shows you the exact request (room, date, guests, what the other vendors add; nothing about your budget). After you allow it, each vendor's bridge passes it to that vendor's own server (`/api/negotiate`). That server is the only place the vendor's floor, its private counter policy and its token key exist. It answers once per item, never below the floor, with an HMAC token bound to the price, date and room. AccordMesh keeps a counter only if it lowers the price it computed itself from that vendor's public quote, then re-ranks everything.
+5. **Hold, and check the floor.** Holding a combination asks for your confirmation, then records a signed receipt. Each vendor's hold opens **on that vendor's own site**: you type your name and email there, and AccordMesh only gets back a hold reference. Before placing the hold, the vendor's server checks the agreed price (its posted price, or a counter it signed). If it accepts, it returns the floor and salt; AccordMesh hashes them and compares the result with the commitment that came with the original quote. A price below the floor, or a forged token, is refused and nothing is revealed.
 
 ## What is enforced, and by what
 
@@ -44,14 +51,24 @@ Claims here are limited to what the code does. Each is covered by the tests or t
 - **Consent before contact.** No request reaches a vendor before you allow its card (the E2E counts requests on each origin before and after).
 - **Your private context stays local.** The budget figure is applied by code; the AI model is told only whether a budget is set and how many combinations fit, never the number. Every outgoing request is checked for the budget, the private note, emails, phone numbers and key-like strings. The no-key path does this before it sends anything. On the AI path the consent hook does it, so a request the model wrote that leaks is refused before the card is even shown. Vendors never receive `sly_data`.
 - **Your key stays with your provider.** Peer networks run on the caller's router in the caller's browser (official runtime), so a vendor never gets the key. The browser E2E audits every request to the vendor origins (about 140 per run, 0 `Authorization` headers, 0 cookies). That run uses the no-key path, so it checks the cross-site plumbing, not a live model turn.
-- **Vendor floors are not shipped.** Each vendor's reserve floor and salt live in a gitignored file used only at build time (`scripts/seal-vendor-terms.mjs`). The sites ship a salted SHA-256 commitment and the largest discount each item allows. Quotes depend only on date, headcount and published rules, so asking twice gets the same answer and there is nothing to probe. (Earlier commits in this repository shipped demo floors in client JS; those values are retired.)
+- **Vendor floors stay on the vendor's server.** Floors, salts, the counter policy and the token key live in a gitignored file on the builder's machine and, per vendor, in that vendor's own Vercel project as one environment variable (`scripts/push-vendor-secrets.sh` pipes it without printing). The public sites ship only salted SHA-256 commitments and the cap on posted discounts; `build:check` fails if a floor, salt, policy or key appears in a shipped file. The desk refuses to run if its floor does not hash to the commitment the public site ships. (Earlier commits in this repository shipped demo floors in client JS; those values are retired.)
+- **One counter-offer round, checked at both ends.** A counter is never below the floor (unit tests sweep every item), asking again returns the same counter, and the no-key button locks after one round. The buyer ignores any "counter" that does not lower its own computed price, names another room, or has no token. On hold, the revealed floor must hash to the earlier commitment and sit at or below the agreed price; the browser E2E checks this on the live origins.
 - **Vendor identity is pinned, and fails closed.** Each vendor publishes a signed `/.well-known/agent-facts.json` covering its manifest and network. The planner checks the signature against a key thumbprint pinned at build time (`js/peer-key-pins.js`). If the document is missing, signed with another key or doesn't match the served files, that vendor is skipped and none of its quotes are used.
 - **The runtime's own safety stops.** **Check the runtime's safety stops** calls the official runtime's guard functions (its network validator, cycle check, per-query call limits and peer-policy gate) with four bad inputs: a network that references a missing agent, a composition cycle, a fifth third-party call in one query, and the unlisted rogue origin. The drawer shows each refusal in the runtime's own words. The rogue origin receives 0 requests.
 - **Receipts.** The receipt is a hash chain of each step, signed with a key generated in your browser for that session. It shows the record was not edited after signing. It is not a third-party notarisation.
 
+## Why agents, if the numbers are computed?
+
+On purpose, no model sets a price: every number above comes from code on one side or the other, and the floor reveal can check the vendors' side. What the agents add is the part code cannot do well:
+
+- **Each party runs its own logic on its own origin.** The counter is computed by the vendor's server with information the buyer never sees. That is a negotiation between independent parties, not a lookup a single page could do.
+- **On the assistant path**, the concierge turns a plain request into the mandate, decides when a counter round is worth asking for, writes the 140-character request each vendor's agent reads, and explains the result. Each vendor's agent reads that request and calls its own counter tool.
+
+Limit, stated plainly: the vendor's counter policy is a fixed rule (absorb a private share of the knock-on cost, down to the floor), not an LLM deciding to concede. The no-key button and the agents call exactly the same tools.
+
 ## Built to be reused (MIT)
 
-- **`@accordmesh/pareto-arbiter`** (`packages/pareto-arbiter/`): a zero-dependency ESM library for browsers and Node 22+. It covers coupled constraints across vendors, a 4-objective Pareto frontier, a weighted Nash bargaining pick, reserve commitments, the egress check, hash-chained receipts, and AgentFacts signing/verification with key pinning.
+- **`@accordmesh/pareto-arbiter`** (`packages/pareto-arbiter/`): a zero-dependency ESM library for browsers and Node 22+. It covers coupled constraints across vendors, a 4-objective Pareto frontier, a weighted Nash bargaining pick, reserve commitments, a one-round counter-offer protocol with award-time floor reveal (`counter-offer.js`, plus `vendor-desk.js` to run a vendor's desk as one serverless function), the egress check, hash-chained receipts, and AgentFacts signing/verification with key pinning.
 - **`<accord-pareto-card>`** (`packages/accord-pareto-card/`): a Shadow-DOM web component that draws the trade-off chart. Two lines to embed:
 
   ```html
@@ -92,12 +109,15 @@ Local dev serves the caller on `localhost` and the peers on `127.0.0.1`, so a ke
 
 ## Deploy
 
-Each site directory is its own Vercel project, so each site gets a distinct HTTPS origin. `./scripts/deploy-vercel.sh` runs the build check, deploys the five projects and re-runs `check_partner.mjs` against the live origins.
+Each site directory is its own Vercel project, so each site gets a distinct HTTPS origin. The three vendor projects also run one Vercel function each (`api/negotiate.js`, free tier). `./scripts/deploy-vercel.sh` runs the build check, gives each vendor project its own secrets, deploys the five projects, checks that each vendor desk refuses a bogus award, and re-runs `check_partner.mjs` against the live origins.
 
 ## Limits, stated plainly
 
 - The vendors are demo businesses with sample prices. The coupling rules are the kind real venues, caterers and AV crews quote (kitchen access, load-in time, room acoustics), but these numbers are illustrative.
-- "Negotiation" here means asking each vendor for its published offers and discounts, then choosing across vendors. Vendors do not make counter-offers yet.
+- Negotiation is one round: posted offers, then one counter per vendor on the knock-on cost. There is no back-and-forth beyond that, and the vendor's concession rule is fixed code.
+- The vendor desks keep no booking ledger. A hold is free in this demo, so anyone willing to place a demo hold learns that item's floor. A real vendor would reveal only against a recorded booking.
+- The venue cannot verify the other vendors' surcharge claims; it accepts only codes its own room can cause, capped at $500 each, and never goes below its floor either way.
+- The buyer's estimate of each vendor's share of the deal (used by the Nash pick) comes from public discount caps, not the hidden floors.
 - Without a key, the agents do not run; the no-key button replays the protocol steps.
 
 ## Demo video

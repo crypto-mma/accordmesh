@@ -20,7 +20,25 @@ export {
   createCommittedQuote,
   commitReserveTerms,
   applyConcessionTerms,
+  surplusRatioAt,
 } from "./sealed-bid.js";
+
+export {
+  isWeekdayIsoDate,
+  concessionTermsFor,
+  scaleQuoteForHeadcount,
+  priceQuote,
+} from "./pricing.js";
+
+export {
+  KNOCK_ON_CODES,
+  planCounterRound,
+  describeCounterRequest,
+  acceptCounterOffers,
+  verifyRevealedFloor,
+  answerKnockOnCost,
+  awardAndReveal,
+} from "./counter-offer.js";
 
 export {
   generateSigningKeyPair,
@@ -41,3 +59,5 @@ export {
   verifyAgentFacts,
   jwkThumbprint,
 } from "./agent-facts.js";
+
+export { DESK_PATH, createVendorDesk, callVendorDesk } from "./vendor-desk.js";

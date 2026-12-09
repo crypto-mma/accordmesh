@@ -514,8 +514,16 @@ export class AccordParetoCard extends BaseElement {
       if (bundle.couplingSurcharge > 0) {
         const coup = document.createElement("div");
         coup.className = "b-coupling";
-        coup.textContent = `Includes +$${bundle.couplingSurcharge} cross-vendor coupling adjustment`;
+        coup.textContent = `Includes +$${bundle.couplingSurcharge} the other vendors add for this room`;
         btn.append(coup);
+      }
+      const countered = Object.values(bundle.components || {}).filter((c) => c?.counter);
+      if (countered.length) {
+        const cut = countered.reduce((sum, c) => sum + (c.counter.postedPriceUsd - c.counter.counterPriceUsd), 0);
+        const note = document.createElement("div");
+        note.className = "b-coupling";
+        note.textContent = `After counter-offers: −$${cut} from ${countered.length} vendor${countered.length > 1 ? "s" : ""}`;
+        btn.append(note);
       }
       bundlesGrid.append(btn);
     }

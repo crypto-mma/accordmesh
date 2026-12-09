@@ -11,6 +11,9 @@ echo "==> Step 1: Sync runtime & verify all 5 production sites pass build_networ
 node scripts/sync-runtime.mjs --check
 node scripts/build-all.mjs --check
 
+echo "==> Step 1b: Give each vendor's own project its sealed floors (env var, never printed)"
+bash scripts/push-vendor-secrets.sh
+
 PROJECTS=(
   "accordmesh-hub:sites/accordmesh"
   "accordmesh-venue:sites/accordmesh-venue"
@@ -28,6 +31,13 @@ for entry in "${PROJECTS[@]}"; do
     vercel link --project "${PROJECT_NAME}" --yes >/dev/null
     vercel deploy --prod --yes
   )
+done
+
+echo "==> Step 1c: Each vendor desk answers, and refuses a bad token without revealing a floor"
+for origin in https://accordmesh-venue.vercel.app https://accordmesh-catering.vercel.app https://accordmesh-av.vercel.app; do
+  curl -fsS -X POST "$origin/api/negotiate" -H 'Content-Type: application/json' \
+    --data '{"op":"award","args":{"itemId":"none","date":"2027-01-21","headcount":40,"agreedPriceUsd":1}}' | grep -q '"ok":false'
+  echo "  $origin/api/negotiate refuses a bogus award"
 done
 
 echo "==> Step 2: Verify live HTTPS interoperability with official check_partner.mjs (7/7)"

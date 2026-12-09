@@ -27,38 +27,44 @@ AccordMesh is a planning workspace for events that need several independent vend
 
 In the demo data, the cheapest room (Timber Loft, $200 less than the Atrium Main Hall) produces an event that costs $220 more ($3,030 vs $2,810) and has a shorter free-cancellation window, once the caterer's and AV crew's knock-on costs are added. AccordMesh says so in one sentence above the chart.
 
+Then it negotiates, once. It shows all three vendors what that room costs at the others and asks each for one counter-offer. Each vendor's own server answers, against a floor it committed to before you asked: HarborHall cuts the loft by $214, the caterer and AV crew trim $15–$59 per item for that room. The loft's event drops to $2,721, now $89 less than the Atrium. The recommendation still stays with the Atrium under default priorities, because the loft's counters leave the vendors almost nothing above their floors and it allows only 3 days to cancel. When you hold, each vendor reveals its floor and AccordMesh checks it against the hash it published with the quote.
+
 1. **You describe the event.** Date, guests, diet and access needs go into a short public request. Your spending limit and private notes stay in your browser.
 2. **It asks each vendor's own agent.** Before any request leaves the page, a consent card names the vendor's site and shows exactly what will be sent. Each vendor answers from its own site with its offers, its published discounts and its *coupling rules*: what it needs from the other vendors ("no kitchen → +$180 hotbox", "echoey room → +$240 mic pack").
 3. **Code does the maths.** All 27 combinations get the knock-on costs applied. Combinations that another beats on every count are dropped, and the rest are ranked by your sliders: total cost, how late you can cancel, diet and access fit, and local/low-waste. The AI coordinates and explains; it never does the arithmetic.
-4. **You hold your pick.** Holding asks for your confirmation and records a signed receipt. Each vendor's hold opens on that vendor's own site, where you type your name and email, so AccordMesh never sees them.
+4. **One counter-offer round.** You see the exact request (room, date, guests, what the others add; nothing about your budget) and allow it. Each vendor's bridge passes it to that vendor's own server, the only place its floor exists. The server answers once per item, never below the floor, with a token bound to that price. AccordMesh keeps only counters that lower the price it computed itself from the vendor's public quote, and re-ranks.
+5. **You hold your pick, and check the floor.** Holding asks for your confirmation and records a signed receipt. Each vendor's hold opens on that vendor's own site, where you type your name and email, so AccordMesh never sees them. The vendor's server accepts the agreed price, then reveals its floor and salt; AccordMesh hashes them and compares with the commitment from the original quote. A price below the floor or a forged token is refused, and nothing is revealed.
 
-With your own model connected (OpenRouter has free models; Otari or any OpenAI-compatible key also work), you just type the event in plain words. The 3-agent planner turns it into constraints, asks the vendors, and walks you through the trade-offs. With no key, **"Ask the 3 vendors now"** makes the same real cross-site calls on a fixed script, so you can see the mechanics without an account.
+With your own model connected (OpenRouter has free models; Otari or any OpenAI-compatible key also work), you just type the event in plain words. The 3-agent planner turns it into constraints, asks the vendors, and walks you through the trade-offs. With no key, **"Ask the 3 vendors now"** and **"Ask each vendor for one counter-offer"** make the same real cross-site calls on a fixed script, so you can see the mechanics without an account.
 
 ## Why this needs agents on the open web
 
 - **No single website can answer the question.** The answer depends on three businesses' rules at once.
 - **The question is messy; the answer must be exact.** "40 people, a few vegans, one wheelchair user, and I might need to cancel late" is easy for a language model to understand and easy for it to get wrong in arithmetic. So the agents handle the conversation and the cross-site coordination, and deterministic code handles the money. This follows the deterministic-arbiter approach Cognizant AI Lab has described. AccordMesh extends it from one buyer and one seller to a coalition of sellers whose terms depend on each other.
-- **Both sides keep something private.** The planner's limit never leaves the browser. A vendor's lowest acceptable price never leaves the vendor: only a salted hash of it is published, and since quotes depend only on date, headcount and published rules, asking again gives the same answer.
+- **Both sides keep something private, and each side's logic runs on its own origin.** The planner's limit never leaves the browser. A vendor's lowest acceptable price never leaves the vendor's server: only a salted hash of it is published, the counter is computed there, and the floor is revealed only when a hold is confirmed. This is a negotiation between independent parties, not something one page could compute alone.
+- **Where the agents stop.** No model sets a price. On the assistant path, the concierge decides when a counter round is worth asking for, writes the short request each vendor's agent reads, and explains the result; each vendor's agent calls its own counter tool. The vendor's concession rule itself is fixed code (absorb a private share of the knock-on cost, down to the floor). We think that is the right split for money, and we say so rather than dress it up.
 
 ## How we built it
 
 - **Five independent sites on five HTTPS origins** (Vercel): the planner, three vendors, and a deliberately unlisted site that the planner must refuse to contact. All five bundle the **unmodified official Open Agentic Web runtime** and pass the official `build_network.mjs --check` with 0 errors and 0 warnings.
 - **Agent networks:** the planner's 3 agents (`coalition_concierge` → `mandate_steward`, `negotiation_broker`) and 2 agents per vendor. Each agent has a few tools and short instructions, so small open-weight models can run them.
 - **Cross-site calls** use the runtime's consent cards, exact named networks from the second origin, and each vendor's action bridge (read-only quotes for any site; holds only from the planner's origin, confirmed in the vendor's own window).
-- **Trust between sites:** each vendor signs `/.well-known/agent-facts.json` over its manifest and network. The planner checks the signature against a key it pinned at build time. Vendor floors are sealed at build time and never shipped.
+- **Trust between sites:** each vendor signs `/.well-known/agent-facts.json` over its manifest and network. The planner checks the signature against a key it pinned at build time. Vendor floors are committed at build time and live only on each vendor's own server (one Vercel function per vendor, free tier, secrets in that project's environment).
+- **Counter-offer protocol** (`counter-offer.js`): the buyer plans one round from the coupling it found; each vendor desk answers with an HMAC-bound counter that never crosses its floor and refuses to run if its floor doesn't match the published commitment; on hold, the desk reveals floor and salt only for a price it signed or posted, and the buyer verifies the hash.
 - **Spec §6 drawer:** the page shows each interoperability check with live evidence. **"Check the runtime's safety stops"** calls the official runtime's own guards with a broken network, a cycle, an over-budget request and the unlisted origin, and shows the runtime's refusal text for each. A vendor whose signed identity doesn't verify is skipped entirely. On the AI path, the consent step refuses any request the model wrote that contains the budget or personal data.
-- **Verification:** unit tests, the official `check_partner.mjs` (7/7 live), and a real-Chromium E2E across all five origins. The E2E checks 0 requests before consent, 0 `Authorization` headers and 0 cookies on every request to the vendors (about 140 per run, on the no-key path), 0 requests to the rogue site, no personal data in the planner after a vendor hold, and a clean 390 px mobile layout.
+- **Verification:** unit tests, the official `check_partner.mjs` (7/7 live), and a real-Chromium E2E across all five origins. The E2E checks 0 requests before consent, exactly one counter call per vendor desk, the revealed floor matching the earlier commitment, 0 `Authorization` headers and 0 cookies on every request to the vendors (on the no-key path), 0 requests to the rogue site, no personal data in the planner after a vendor hold, and a clean 390 px mobile layout.
 
 ## Built for others to reuse (MIT)
 
-- **`@accordmesh/pareto-arbiter`**: a zero-dependency library for coupled multi-vendor constraints, the 4-objective trade-off frontier, a weighted Nash bargaining pick, reserve commitments, the outgoing-request privacy check, hash-chained receipts, and AgentFacts signing/verification with key pinning.
+- **`@accordmesh/pareto-arbiter`**: a zero-dependency library for coupled multi-vendor constraints, the 4-objective trade-off frontier, a weighted Nash bargaining pick, reserve commitments, a one-round counter-offer protocol with award-time floor reveal (and a helper that runs a vendor's desk as one serverless function), the outgoing-request privacy check, hash-chained receipts, and AgentFacts signing/verification with key pinning.
 - **`<accord-pareto-card>`**: a two-line web component that draws the trade-off chart on any site.
 - **A public read-only bridge** any agentic site can call to rank quotes or verify a receipt.
 - **Spec probes**: the four §6 "stop with a visible error" checks, written against the official runtime's exports.
 
 ## Challenges we ran into
 
-- **Static sites cannot keep secrets.** Our first version computed vendor commitments in the browser, which meant the floors were in public JavaScript. We moved sealing to the build step. Floors now live only in a private file, and the sites ship hashes and discount caps.
+- **Static sites cannot keep secrets.** Our first version computed vendor commitments in the browser, which meant the floors were in public JavaScript. We moved sealing to the build step, and then, to let a vendor counter and reveal, gave each vendor one small server function. It is the only place its floor exists.
+- **A reveal has to follow a commitment by the buyer.** We tie the reveal to the hold confirmed on the vendor's own site. The demo desks are stateless, so a visitor who places a free demo hold does learn that item's floor; a real vendor would reveal only against a recorded booking.
 - **A signature is only as good as the key you expect.** Verifying an AgentFacts document with the key inside that same document proves nothing about who signed it, so the planner now pins each vendor's key.
 - **Three consent cards in one turn** could run into the runtime's 90-second message limit. The latest upstream runtime stops counting time spent on a card, and we updated to it.
 
@@ -68,19 +74,20 @@ The agent is most useful where the work crosses websites. Inside one site, a for
 
 ## What's next
 
-- Counter-offers: when a combination is coupled, let a vendor's agent offer a concession (for example, waive the hotbox fee if the venue lends its prep room), checked against its sealed floor and revealed at award.
+- More than one round, and non-price concessions (for example, the venue lends its prep room so the caterer drops the hotbox), still checked against sealed floors and revealed at award.
 - Real vendors: grounding the rules in real rate cards, and onboarding one real venue and caterer.
 - Discovery: finding vendors through the agentic websites list and the NANDA index instead of a fixed list.
 
 ## Testing instructions for judges
 
-**About 90 seconds, no account needed:**
+**About 2 minutes, no account needed:**
 1. Open https://accordmesh-hub.vercel.app/ (optionally DevTools → Network).
 2. Look at **"Exactly what the vendors will see"**: your $3,800 limit and private note are not in it. **"Try sending my budget anyway"** shows the check blocking it.
 3. Click **Ask the 3 vendors now**. Allow each of the three consent cards. Nothing is sent to a vendor before you allow its card.
-4. In **"Every combination"**, find the sentence above the chart: the Timber Loft is the cheapest room, but the caterer's +$180 and the AV crew's +$240 make its cheapest event $220 dearer, so none of its combinations make the shortlist. Move **"Easy to cancel"** up and watch the suggested combination change.
-5. Click **Check the runtime's safety stops**. The drawer shows the official runtime refusing a broken network, a cycle, an over-budget request and the unlisted site, each in the runtime's own words. The unlisted site gets 0 requests.
-6. Click **Hold this combination** and confirm. Then click **Hold at HarborHall Loft**, then **Open** in the assistant panel. Type a made-up name on HarborHall's own site. AccordMesh receives only a hold reference.
+4. In **"Every combination"**, find the sentence above the chart: the Timber Loft is the cheapest room, but the caterer's +$180 and the AV crew's +$240 make its cheapest event $220 dearer, so none of its combinations make the shortlist.
+5. Click **Ask each vendor for one counter-offer** and allow the card (it shows the exact request). Each vendor's own server answers once: the loft's event drops from $3,030 to $2,721 and joins the chart as the lowest-cost option, while the pick stays with the Atrium and the page says why. Move **"Easy to cancel"** up and watch the suggested combination change.
+6. Click **Check the runtime's safety stops**. The drawer shows the official runtime refusing a broken network, a cycle, an over-budget request and the unlisted site, each in the runtime's own words. The unlisted site gets 0 requests.
+7. Click **Hold this combination** and confirm. Then click **Hold at HarborHall Loft**, then **Open** in the assistant panel. Type a made-up name on HarborHall's own site. AccordMesh receives only a hold reference, plus HarborHall's revealed floor, which it checks against the commitment from the quote (see the line under the receipt).
 
 **With your own model (to see the agents work):** open ⚙ AI model settings in the assistant panel and choose **Connect with OpenRouter** (free models are available) or **Connect with Otari**, or paste any OpenAI-compatible key. Then try: *"40-person workshop on 2027-01-21, vegan and halal, wheelchair access, flexible cancellation — what's the best combination?"* or *"Can you charge my card automatically?"* (it should refuse). Your key goes only to the provider you chose.
 

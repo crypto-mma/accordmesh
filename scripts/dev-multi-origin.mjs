@@ -5,10 +5,12 @@
 
 import { spawnSync } from "node:child_process";
 import { appendFileSync, mkdirSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { readFile, realpath } from "node:fs/promises";
 import http from "node:http";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { deskSecretsFor } from "./seal-vendor-terms.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const LOCAL_ROOT = path.join(ROOT, ".local-sites");
@@ -30,6 +32,29 @@ const MIME = {
   ".svg": "image/svg+xml",
   ".txt": "text/plain; charset=utf-8",
 };
+
+const VENDOR_IDS = { venue: "harborhall", catering: "hearthtable", av: "pulsestage" };
+
+// Locally, each vendor's /api/negotiate runs in this process with that vendor's own secrets,
+// the way Vercel runs it with that project's VENDOR_SEALED_SECRETS.
+async function loadDesk(folder, key) {
+  const file = path.join(folder, "api", "negotiate.js");
+  const secretsPath = path.join(ROOT, ".vendor-secrets.json");
+  if (!VENDOR_IDS[key] || !existsSync(file) || !existsSync(secretsPath)) return null;
+  const mod = await import(pathToFileURL(file).href);
+  const secrets = deskSecretsFor(JSON.parse(await readFile(secretsPath, "utf8")), VENDOR_IDS[key]);
+  return { desk: mod.desk, secrets };
+}
+
+async function readJsonBody(req) {
+  let raw = "";
+  for await (const chunk of req) raw += chunk;
+  try {
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
 
 const WORKER_CSP = "default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'";
 
@@ -63,9 +88,19 @@ export async function startAllLocalServers({ logDir = null, rebuild = true } = {
     const folder = await realpath(path.join(LOCAL_ROOT, cfg.dir));
     const logFile = logDir ? path.join(logDir, `${cfg.key}.jsonl`) : null;
     const requestLog = [];
+    const desk = await loadDesk(folder, cfg.key);
 
     const server = http.createServer(async (req, res) => {
       const urlPath = new URL(req.url || "/", `http://${cfg.host}:${cfg.port}`).pathname;
+      if (urlPath === "/api/negotiate" && desk) {
+        const out = req.method === "POST" ? await desk.desk.handle(await readJsonBody(req), desk.secrets) : { status: 405, json: { ok: false, reason: "POST only." } };
+        const entry = { ts: new Date().toISOString(), site: cfg.key, method: req.method, path: urlPath, status: out.status, origin: req.headers.origin || null, hasAuthorizationHeader: Boolean(req.headers.authorization), hasCookieHeader: Boolean(req.headers.cookie) };
+        requestLog.push(entry);
+        if (logFile) appendFileSync(logFile, `${JSON.stringify(entry)}\n`);
+        res.writeHead(out.status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
+        res.end(JSON.stringify(out.json));
+        return;
+      }
       const safeRel = urlPath === "/" ? "index.html" : urlPath.replace(/^\/+/, "");
       const target = path.resolve(folder, safeRel);
       const headers = {

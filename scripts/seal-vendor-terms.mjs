@@ -5,6 +5,10 @@
 //
 //   node scripts/seal-vendor-terms.mjs          write sealed-terms.js (creates secrets if missing)
 //   node scripts/seal-vendor-terms.mjs --check  fail if a shipped file holds a floor/salt or is stale
+//
+// Each vendor also gets a private counter-offer policy and an HMAC token key. Those, with the
+// floors, go to that vendor's own server only (Vercel env VENDOR_SEALED_SECRETS, set by
+// scripts/push-vendor-secrets.sh) and never into a file the site serves.
 
 import { randomBytes, randomInt } from "node:crypto";
 import { existsSync } from "node:fs";
@@ -16,10 +20,21 @@ import { commitReserveTerms } from "../packages/pareto-arbiter/src/sealed-bid.js
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SECRETS_PATH = path.join(ROOT, ".vendor-secrets.json");
 const VENDORS = [
-  { dir: "accordmesh-venue", catalog: "ROOM_CATALOG" },
-  { dir: "accordmesh-catering", catalog: "MENU_CATALOG" },
-  { dir: "accordmesh-av", catalog: "RIG_CATALOG" },
+  { dir: "accordmesh-venue", catalog: "ROOM_CATALOG", shareRange: [45, 60] },
+  { dir: "accordmesh-catering", catalog: "MENU_CATALOG", shareRange: [20, 35] },
+  { dir: "accordmesh-av", catalog: "RIG_CATALOG", shareRange: [20, 35] },
 ];
+
+// The secrets one vendor's server needs, in the shape counter-offer.js expects.
+export function deskSecretsFor(allSecrets, vendorId) {
+  const own = allSecrets?.[vendorId];
+  if (!own || !own._policy || !own._tokenKey) return null;
+  const items = {};
+  for (const [itemId, v] of Object.entries(own)) {
+    if (!itemId.startsWith("_")) items[itemId] = { reserveFloor: v.reserveFloor, salt: v.salt };
+  }
+  return { items, policy: own._policy, tokenKey: own._tokenKey };
+}
 
 async function loadCatalog(vendor) {
   const mod = await import(pathToFileURL(path.join(ROOT, "sites", vendor.dir, "js", "store.js")).href);
@@ -43,6 +58,18 @@ export const SEALED_TERMS = Object.freeze(${JSON.stringify(terms, null, 2)});
 }
 
 async function main() {
+  const envIdx = process.argv.indexOf("--env-json");
+  if (envIdx > 0) {
+    // For piping straight into `vercel env add`; never print this to a terminal or a log.
+    const all = JSON.parse(await readFile(SECRETS_PATH, "utf8"));
+    const desk = deskSecretsFor(all, process.argv[envIdx + 1]);
+    if (!desk) {
+      console.error("No desk secrets for that vendor; run npm run build first.");
+      process.exit(1);
+    }
+    process.stdout.write(JSON.stringify(desk));
+    return;
+  }
   const checkOnly = process.argv.includes("--check");
   const haveSecrets = existsSync(SECRETS_PATH);
   const secrets = haveSecrets ? JSON.parse(await readFile(SECRETS_PATH, "utf8")) : {};
@@ -53,6 +80,15 @@ async function main() {
     const { meta, items } = await loadCatalog(vendor);
     const outPath = path.join(ROOT, "sites", vendor.dir, "js", "sealed-terms.js");
     secrets[meta.vendorId] ||= {};
+    if (!checkOnly && !secrets[meta.vendorId]._policy) {
+      const [lo, hi] = vendor.shareRange;
+      secrets[meta.vendorId]._policy = { knockOnShare: randomInt(lo, hi + 1) / 100 };
+      secretsChanged = true;
+    }
+    if (!checkOnly && !secrets[meta.vendorId]._tokenKey) {
+      secrets[meta.vendorId]._tokenKey = randomBytes(32).toString("hex");
+      secretsChanged = true;
+    }
     const terms = {};
     for (const item of items) {
       if (!secrets[meta.vendorId][item.itemId]) {
@@ -74,7 +110,7 @@ async function main() {
     const shipped = existsSync(outPath) ? await readFile(outPath, "utf8") : "";
     const storeText = await readFile(path.join(ROOT, "sites", vendor.dir, "js", "store.js"), "utf8");
     for (const [label, text] of [["sealed-terms.js", shipped], ["store.js", storeText]]) {
-      if (/reserveFloor\s*:\s*\d|salt\s*:\s*["']/.test(text)) {
+      if (/reserveFloor\s*:\s*\d|salt\s*:\s*["']|_tokenKey|knockOnShare\s*:\s*\d/.test(text)) {
         errors.push(`${vendor.dir}/js/${label}: contains a reserve floor or salt literal.`);
       }
     }
@@ -91,7 +127,7 @@ async function main() {
 
   if (secretsChanged) {
     await writeFile(SECRETS_PATH, `${JSON.stringify(secrets, null, 2)}\n`, { mode: 0o600 });
-    console.log("  Created .vendor-secrets.json (gitignored; keep it private).");
+    console.log("  Wrote .vendor-secrets.json (gitignored; keep it private).");
   }
   if (errors.length) {
     for (const e of errors) console.error(`  ${e}`);
@@ -100,4 +136,6 @@ async function main() {
   if (checkOnly) console.log("  Sealed terms OK: no floor or salt ships in any vendor site.");
 }
 
-await main();
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  await main();
+}

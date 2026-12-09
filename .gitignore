@@ -14,3 +14,4 @@ scripts/demo-video/*.txt
 .playwright-mcp/
 docs/WIN_STRATEGY.md
 .claude/
+docs/UPSTREAM_LISTING_PR.md
