@@ -61,7 +61,7 @@ export class WriteWindow {
         ? [
           ...check.summaryLines,
           `Agreed price: $${Number(args.agreedPriceUsd).toLocaleString()} (${args.counterToken ? "our one-time counter-offer" : "our posted price"}). We check it before the hold is placed.`,
-          ...(args.facilityToken ? [`Plus ${args.facilityId} for $${Number(args.facilityFeeUsd).toLocaleString()}, the facility we offered so the caterer's charge is dropped.`] : []),
+          ...(args.facilityToken ? [`Plus our ${String(args.facilityId).replace(/^[a-z]+-/, "").replace(/-/g, " ")} for $${Number(args.facilityFeeUsd).toLocaleString()}, the facility we offered so another vendor's charge is dropped.`] : []),
           ...(args.waiverToken ? [`Our ${args.waivedCode === "NO_KITCHEN_HOTBOX" ? "hotbox" : "mic pack"} charge is dropped, as we agreed, because the venue provides its facility.`] : []),
         ]
         : check.summaryLines,

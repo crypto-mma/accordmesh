@@ -13,21 +13,26 @@ export const DESK_PATH = "/api/negotiate";
 // role: "venue" | "catering" | "av"; quotesFor({date, headcount}) returns this vendor's
 // committed quotes (the same ones its public site issues).
 export function createVendorDesk({ role, vendorId, quotesFor, fetchVenueOffer = null }) {
-  async function handle(body, secrets) {
+  // overrides.fetchVenueOffer lets local tests point a partner at an in-process venue desk.
+  async function handle(body, secrets, overrides = {}) {
     const op = body?.op;
     const args = body?.args || {};
     if (!OPS.includes(op)) return { status: 400, json: { ok: false, reason: `op must be one of ${OPS.join(", ")}.` } };
     if (op === "facility" && role !== "venue") return { status: 400, json: { ok: false, reason: "Only a venue offers facilities." } };
     if (op === "consider" && role === "venue") return { status: 400, json: { ok: false, reason: "A venue does not consider facility offers." } };
     if (!secrets) return { status: 503, json: { ok: false, reason: "This vendor's desk is not configured." } };
-    const when = op === "consider" ? (args.offer || args) : args;
+    // A partner never takes an offer from the request: it fetches it from the venue's desk.
+    if (op === "consider") delete args.offer;
+    const venueFetcher = overrides.fetchVenueOffer || fetchVenueOffer;
+    if (op === "consider" && !venueFetcher) return { status: 503, json: { ok: false, reason: "This desk cannot reach the venue to check offers." } };
+    const when = args;
     const issued = await quotesFor({ date: when.date, headcount: when.headcount });
     if (!issued?.ok) return { status: 200, json: { ok: false, reason: issued?.reason || "Could not quote." } };
     try {
       let json;
       if (op === "counter") json = await answerKnockOnCost({ role, vendorId, quotes: issued.quotes, secrets, request: args });
       else if (op === "facility") json = await offerFacilities({ vendorId, quotes: issued.quotes, secrets, request: args });
-      else if (op === "consider") json = await considerFacilityOffer({ role, vendorId, quotes: issued.quotes, secrets, request: args, fetchVenueOffer });
+      else if (op === "consider") json = await considerFacilityOffer({ role, vendorId, quotes: issued.quotes, secrets, request: args, fetchVenueOffer: venueFetcher });
       else {
         // A hold may carry this vendor's part of a facility deal; each vendor checks only its own token.
         if (args.facilityToken && !(await checkFacilityToken({ vendorId, secrets, request: args }))) {

@@ -180,7 +180,7 @@ export class VenueStore {
       summaryLines: [
         `Space: ${room.itemName} (${VENDOR_META.vendorName})`,
         `Date: ${args.date} · Guests: ${guests}`,
-        `List Rate: $${room.listPrice.toLocaleString()} (before coalition weekday concessions)`,
+        `List rate: $${room.listPrice.toLocaleString()} (your agreed price, after date discounts and any counter-offer, is below)`,
         `Terms: ${room.attributes.conditionalHoldHours}-hour free conditional hold · Free-cancellation window: ${room.attributes.freeCancelDays} days (longer is more flexible) `,
       ],
     };

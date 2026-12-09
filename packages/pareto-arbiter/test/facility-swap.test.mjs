@@ -105,6 +105,21 @@ test("Facility round: a waiver that names another offer, or a fee above the savi
   assert.match(r.accepted.rejected[0].reason, /not less than/);
 });
 
+test("Facility round: with a fetcher, the partner ignores any inline offer and uses the venue's own", async () => {
+  const w = await world();
+  const before = runParetoArbiter({ venues: w.venues, caterers: w.caterers, avProviders: w.avs, mandate });
+  const plan = planFacilityRound(before, mandate);
+  const fetchVenueOffer = (req) => offerFacilities({ vendorId: "venue", quotes: w.venues, secrets: w.venueSecrets, request: req });
+  const real = (await fetchVenueOffer(plan.request)).offers.find((o) => o.code === "HIGH_REVERB_ACOUSTIC_PACK");
+  const ref = { venueItemId: "loft", date: mandate.date, headcount: 40, code: real.code, offerHash: real.offerHash.slice(0, 16) };
+  // A forged inline offer with better drapes would pass the AV crew's needs; it must be ignored.
+  const forged = { ...real, spec: { reverbReductionPct: 99 }, feeUsd: 0 };
+  const r = await considerFacilityOffer({ role: "av", vendorId: "av", quotes: w.avs, secrets: w.avSecrets, request: { ...ref, offer: forged }, fetchVenueOffer });
+  assert.equal(r.accepted, false, "the real drapes still fall short");
+  const fake = await considerFacilityOffer({ role: "av", vendorId: "av", quotes: w.avs, secrets: w.avSecrets, request: { ...ref, offerHash: "0".repeat(16) }, fetchVenueOffer });
+  assert.equal(fake.ok, false, "a reference to no real offer is refused");
+});
+
 test("Facility round: a closed day means no offer; tokens bind fee, room and offer at hold time", async () => {
   const w = await world();
   const sunday = await offerFacilities({ vendorId: "venue", quotes: w.venues, secrets: w.venueSecrets, request: { date: "2027-01-24", headcount: 40, venueItemId: "loft", codes: ["NO_KITCHEN_HOTBOX"] } });

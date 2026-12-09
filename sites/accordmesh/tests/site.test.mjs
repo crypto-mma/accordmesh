@@ -321,7 +321,11 @@ test("accordmesh: one counter-offer round against the three vendor desks, then a
   assert.equal(page.facilityRound.offers.length, 2);
   for (const offer of page.facilityRound.offers) {
     const key = offer.contingentOn.role === "catering" ? "catering" : "av";
-    const answer = await desks[key].desk.handle({ op: "consider", args: { offer } }, desks[key].secrets);
+    const fetchVenueOffer = async (req) => (await desks.venue.desk.handle({ op: "facility", args: req }, desks.venue.secrets)).json;
+    // A forged inline offer is ignored: the partner fetches the real one from the venue's desk.
+    const forged = await desks[key].desk.handle({ op: "consider", args: { ...page.facilityReference(offer), offerHash: "f".repeat(64), offer: { ...offer, feeUsd: 0 } } }, desks[key].secrets, { fetchVenueOffer });
+    assert.equal(forged.json.ok, false, "a reference that matches no venue offer is refused");
+    const answer = await desks[key].desk.handle({ op: "consider", args: page.facilityReference(offer) }, desks[key].secrets, { fetchVenueOffer });
     await page.ingestFacilityAnswer(key, answer.json);
   }
   await page.finishFacilityRound("test_facility");
@@ -350,7 +354,7 @@ test("accordmesh: one counter-offer round against the three vendor desks, then a
   }
   const summary = page.counterRound.summary;
   assert.match(summary, /lends .*prep room.* so the caterer drops its \$180 charge/);
-  assert.match(summary, /Declined: .*echo/);
+  assert.match(summary, /PulseStage AV declined: .*echo/);
   assert.match(summary, /One counter-offer round on what was left: HarborHall Loft −\$\d+/);
   assert.match(summary, /Timber Loft's cheapest event: \$3,030 → \$/);
   assert.equal(typeof describeCounterRound, "function");

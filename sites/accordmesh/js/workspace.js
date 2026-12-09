@@ -89,7 +89,7 @@ export function describeCounterRound({ before, after, counters = [], venueItemId
     sentences.push(`The venue lends ${d.facilityName} for ${usd(d.facilityFeeUsd)}, so the ${d.partnerRole === "catering" ? "caterer" : "AV crew"} drops its ${usd(d.waivedUsd)} charge (net ${usd(d.netSavingUsd)} saved).`);
   }
   for (const d of declined) {
-    sentences.push(`Declined: ${d.reason}`);
+    sentences.push(`${d.partnerName || "A vendor"} declined: ${d.reason.replace(/ Our charge stands\.$/, " Its charge stands.")}`);
   }
   if (counters.length) {
     const byVendor = new Map();
@@ -116,7 +116,7 @@ export function describeCounterRound({ before, after, counters = [], venueItemId
 
 // The one conclusion shown on the page: the recommended combination, and the cheapest one
 // only when it is a different combination.
-export function describeConclusion(result) {
+export function describeConclusion(result, before = null) {
   const rec = result?.recommended;
   if (!rec) return "";
   const usd = (n) => `$${Math.round(n).toLocaleString("en-US")}`;
@@ -124,6 +124,14 @@ export function describeConclusion(result) {
   const cheapest = (result.frontier || []).slice().sort((a, b) => a.totalCost - b.totalCost)[0];
   if (cheapest && cheapest.bundleId !== rec.bundleId) {
     text += ` ${cheapest.components.venue.itemName} is ${usd(rec.totalCost - cheapest.totalCost)} cheaper but allows only ${cheapest.minFreeCancelDays} days to cancel; pick its card if price is all that matters.`;
+  }
+  // Say what negotiating changed, so the answer is not mistaken for the starting position.
+  if (before && before !== result && cheapest) {
+    const room = cheapest.components.venue.itemId;
+    const was = (before.allBundles || []).filter((b) => b.feasible && b.components.venue.itemId === room).sort((a, b) => a.totalCost - b.totalCost)[0];
+    if (was && was.totalCost > cheapest.totalCost) {
+      text += ` Negotiating took ${usd(was.totalCost - cheapest.totalCost)} off the ${cheapest.components.venue.itemName} event (${usd(was.totalCost)} → ${usd(cheapest.totalCost)}).`;
+    }
   }
   return text;
 }
@@ -874,6 +882,8 @@ export class AccordWorkspace {
       answers: round.answers.filter((a) => a.ok),
       partnerQuotes: { catering: this.quotesByVendor.catering, av: this.quotesByVendor.av },
     });
+    const nameOf = (vendorId) => [...this.quotesByVendor.catering, ...this.quotesByVendor.av].find((q) => q.vendorId === vendorId)?.vendorName;
+    for (const d of result.declined) d.partnerName = nameOf(d.partnerVendorId);
     Object.assign(round, result, { done: round.offers.length === 0 || round.answers.length >= round.offers.length });
     for (const r of result.rejected) this.logXray("FACILITY_IGNORED", "local", `${r.code}: ${r.reason}`);
     if (result.deals.length) {
@@ -1152,6 +1162,11 @@ Exact data: ${JSON.stringify(plan.request)}
     if (result?.ok) {
       this.holdReferences.push(result);
       this.logXray("VENDOR_HOLD", comp.vendorOrigin, `${comp.vendorName} confirmed hold ${result.holdReference} in its own window (0B organizer PII received by AccordMesh).`);
+      const btn = typeof document !== "undefined" ? document.getElementById(`btn-hold-${peerKey}`) : null;
+      if (btn) {
+        btn.textContent = `Held at ${comp.vendorName} · ${result.holdReference}`;
+        btn.disabled = true;
+      }
       await this.verifyHoldReveal(peerKey, result);
     } else {
       this.logXray("HOLD_CANCELLED", comp.vendorOrigin, result?.reason || "Hold not completed.");
@@ -1604,8 +1619,9 @@ Exact data: ${JSON.stringify(plan.request)}
         `${this.counterRound.counters.length} counter-offers on what was left.`,
       ].join(" ")
       : null);
-    const conclusion = describeConclusion(this.paretoResult);
-    set("answer", Boolean(quoted && conclusion), quoted && conclusion ? conclusion : null);
+    // The answer appears once, after negotiating, so it is never mistaken for the starting point.
+    const conclusion = negotiated ? describeConclusion(this.paretoResult, this.baselineResult) : "";
+    set("answer", Boolean(conclusion), conclusion || (quoted ? "Negotiate first; the answer follows." : null));
   }
 
   renderCounterRound() {
@@ -1631,7 +1647,7 @@ Exact data: ${JSON.stringify(plan.request)}
     for (const d of this.facilityRound?.declined || []) {
       const li = document.createElement("li");
       li.className = "bad";
-      li.textContent = `Declined: ${d.reason}`;
+      li.textContent = `${d.partnerName || "A vendor"} declined: ${d.reason}`;
       list.append(li);
     }
     for (const c of this.counterRound.counters) {

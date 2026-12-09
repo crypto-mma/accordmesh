@@ -472,7 +472,9 @@ export class AccordParetoCard extends BaseElement {
 
     const bundlesGrid = document.createElement("div");
     bundlesGrid.className = "bundles";
-    for (const bundle of result.frontier) {
+    // The recommended combination first, then the rest by total cost.
+    const ordered = [...result.frontier].sort((a, b) => (b.bundleId === result.recommended?.bundleId) - (a.bundleId === result.recommended?.bundleId) || a.totalCost - b.totalCost);
+    for (const bundle of ordered) {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = `bundle-btn${bundle.bundleId === this._selectedId ? " selected" : ""}`;
@@ -520,7 +522,7 @@ export class AccordParetoCard extends BaseElement {
       if (bundle.couplingSurcharge > 0) {
         const coup = document.createElement("div");
         coup.className = "b-coupling";
-        coup.textContent = `Includes +$${bundle.couplingSurcharge} the other vendors add for this room`;
+        coup.textContent = `Includes +$${bundle.couplingSurcharge} in knock-on costs for this room`;
         btn.append(coup);
       }
       const countered = Object.values(bundle.components || {}).filter((c) => c?.counter);
