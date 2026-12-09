@@ -297,7 +297,7 @@ def main():
             timeout=20000,
         )
         counter_summary = page.locator("#counter-round-result").inner_text()
-        assert_true("so the caterer drops its $180 charge" in counter_summary and "Declined:" in counter_summary
+        assert_true("so the caterer drops its $180 charge" in counter_summary and "PulseStage AV declined:" in counter_summary
                     and "One counter-offer round on what was left" in counter_summary
                     and "Timber Loft's cheapest event: $3,030 → $" in counter_summary,
                     f"Unexpected negotiation summary: {counter_summary}")

@@ -176,8 +176,11 @@ export async function offerFacilities({ vendorId, quotes, secrets, request }) {
 // from the venue's own desk (fetchVenueOffer) and checks that its hash starts with the
 // reference, so neither the planner nor its model can alter the offer in transit.
 // secrets.facilityNeeds: { [code]: { minWarmingCabinets?, needsSink?, minAccessMinutes?, minReverbReductionPct? } }
+// With fetchVenueOffer (always, on a vendor's server) the offer is fetched from the venue and
+// any offer in the request is ignored. An inline request.offer is accepted only without a
+// fetcher, for library use and unit tests.
 export async function considerFacilityOffer({ role, vendorId, quotes, secrets, request, fetchVenueOffer = null }) {
-  let offer = request?.offer || null;
+  let offer = fetchVenueOffer ? null : request?.offer || null;
   if (!offer) {
     const ref = request || {};
     const invalidRef = validDateHeadcount(ref);
