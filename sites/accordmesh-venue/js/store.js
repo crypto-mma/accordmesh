@@ -43,7 +43,7 @@ export const ROOM_CATALOG = Object.freeze([
   {
     itemId: "timber-loft",
     itemName: "Timber Loft",
-    listPrice: 980,
+    listPrice: 1180,
     summary: "Budget-friendly historic brick & exposed-beam loft. No commercial kitchen and high natural reverb.",
     concessionTiers: [
       { id: "hh-wk-2", label: "Weekday Workshop", condition: "weekday", discountUsd: 100 },
@@ -180,7 +180,7 @@ export class VenueStore {
         `Space: ${room.itemName} (${VENDOR_META.vendorName})`,
         `Date: ${args.date} · Guests: ${guests}`,
         `List Rate: $${room.listPrice.toLocaleString()} (before coalition weekday concessions)`,
-        `Terms: ${room.attributes.conditionalHoldHours}-hour free conditional hold · Free cancel up to ${room.attributes.freeCancelDays} days before event`,
+        `Terms: ${room.attributes.conditionalHoldHours}-hour free conditional hold · Free-cancellation window: ${room.attributes.freeCancelDays} days (longer is more flexible) `,
       ],
     };
   }

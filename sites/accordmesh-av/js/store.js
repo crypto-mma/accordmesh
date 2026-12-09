@@ -173,7 +173,7 @@ export class AvStore {
         `Package: ${rig.itemName} (${VENDOR_META.vendorName})`,
         `Date: ${args.date} · Guests: ${guests}`,
         `Accessibility: Live Captions ${rig.attributes.liveCaptions ? "Included" : "Not Included"} · Recording ${rig.attributes.recordingIncluded ? "Included" : "No"}`,
-        `Terms: ${rig.attributes.conditionalHoldHours}-hour free crew hold · Free cancel up to ${rig.attributes.freeCancelDays} days prior`,
+        `Terms: ${rig.attributes.conditionalHoldHours}-hour free crew hold · Free-cancellation window: ${rig.attributes.freeCancelDays} days (longer is more flexible) `,
       ],
     };
   }

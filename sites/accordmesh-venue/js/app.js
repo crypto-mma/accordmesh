@@ -58,7 +58,7 @@ class VenueApp {
         `Capacity: up to ${room.attributes.maxCapacity} guests`,
         `Commercial Kitchen: ${room.coupling.hasCommercialKitchen ? "Yes (no hotbox fee)" : "No (external caterer needs hotbox)"}`,
         `Acoustics: ${room.coupling.acousticTreatmentNeeded ? "High reverb (needs AV acoustic pack)" : "Treated (standard AV works)"}`,
-        `Free Cancel: ${room.attributes.freeCancelDays} days · Hold: ${room.attributes.conditionalHoldHours}h · Eco: ${room.attributes.ecoScore}/100`,
+        `Free-cancellation window: ${room.attributes.freeCancelDays} days · Hold: ${room.attributes.conditionalHoldHours}h · Eco: ${room.attributes.ecoScore}/100`,
       ];
       for (const line of rows) {
         const li = document.createElement("li");

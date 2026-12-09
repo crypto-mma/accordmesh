@@ -42,7 +42,7 @@ class AvApp {
       for (const line of [
         `Live Captions: ${rig.attributes.liveCaptions ? "Included" : "Not Included"} · Recording: ${rig.attributes.recordingIncluded ? "Included" : "No"}`,
         `Coupling Rule: +$${rig.coupling.highReverbAcousticKitSurcharge} acoustic pack & +${rig.coupling.highReverbSetupPenaltyMinutes}m in high-reverb rooms`,
-        `Free Cancel: ${rig.attributes.freeCancelDays} days · Hold: ${rig.attributes.conditionalHoldHours}h · Eco: ${rig.attributes.ecoScore}/100`,
+        `Free-cancellation window: ${rig.attributes.freeCancelDays} days · Hold: ${rig.attributes.conditionalHoldHours}h · Eco: ${rig.attributes.ecoScore}/100`,
       ]) {
         const li = document.createElement("li");
         li.textContent = line;

@@ -480,7 +480,7 @@ export class AccordParetoCard extends BaseElement {
       price.textContent = `$${bundle.totalCost.toLocaleString()}`;
       const cancel = document.createElement("span");
       cancel.className = "meta";
-      cancel.textContent = `${bundle.minFreeCancelDays}d free cancel`;
+      cancel.textContent = `${bundle.minFreeCancelDays}-day free cancel window`;
       top.append(price, cancel);
 
       const tags = document.createElement("div");
