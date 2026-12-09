@@ -81,7 +81,7 @@ How to work:
         {
             "name": "rig_quote_agent",
             "function": {
-                "description": "Generates SHA-256 sealed AV production quotes with acoustic coupling surcharges and anti-probing checks.",
+                "description": "Generates SHA-256 sealed AV production quotes with acoustic coupling surcharges. The floor is sealed at build time and never ships.",
                 "parameters": {
                     "type": "object",
                     "properties": {

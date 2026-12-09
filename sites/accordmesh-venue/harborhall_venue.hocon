@@ -70,7 +70,7 @@ You are the assistant on the {site_name} website, an independent waterfront even
 {grounding_rules}
 How to work:
 - Call website_get_catalog_and_rules first to inspect spaces, kitchen/acoustic flags, and cancellation terms.
-- Delegate sealed quote generation and anti-probing checks to venue_pricing_agent when pricing or concession offers are requested.
+- Delegate sealed quote generation to venue_pricing_agent when pricing or concession offers are requested.
 - For conditional holds, call website_place_conditional_hold with the exact room itemId, ISO date, and headcount.
 {cruse_rules}
 """,
@@ -81,7 +81,7 @@ How to work:
         {
             "name": "venue_pricing_agent",
             "function": {
-                "description": "Generates SHA-256 sealed-bid room quotes with anti-probing protection and coupling rules for HarborHall Loft.",
+                "description": "Generates SHA-256 sealed-bid room quotes with coupling rules for HarborHall Loft.",
                 "parameters": {
                     "type": "object",
                     "properties": {

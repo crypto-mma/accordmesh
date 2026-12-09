@@ -17,6 +17,8 @@ export {
   fingerprintQuery,
   AntiProbingLedger,
   createSealedQuote,
+  createCommittedQuote,
+  commitReserveTerms,
   applyConcessionTerms,
 } from "./sealed-bid.js";
 
@@ -37,4 +39,5 @@ export {
 export {
   signAgentFacts,
   verifyAgentFacts,
+  jwkThumbprint,
 } from "./agent-facts.js";

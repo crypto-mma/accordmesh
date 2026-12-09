@@ -134,32 +134,43 @@ export class AntiProbingLedger {
   }
 }
 
-export async function createSealedQuote({
+// Vendor-side helper for code that holds the floor (a build step or a server).
+// The floor and salt stay with the caller; only the commitment and the concession cap leave.
+export async function commitReserveTerms({ vendorId, itemId, listPrice, reserveFloor, salt, concessionTiers = [] }) {
+  if (!Number.isFinite(listPrice) || !Number.isFinite(reserveFloor) || reserveFloor > listPrice) {
+    throw new Error("Invalid sealed quote pricing: reserveFloor must be <= listPrice.");
+  }
+  const reserveCommitment = await computeReserveCommitment({ vendorId, itemId, reserveFloor, salt });
+  const maxPublicDiscount = concessionTiers.reduce((sum, t) => sum + Math.max(0, Math.round(Number(t.discountUsd || 0))), 0);
+  const maxConcessionUsd = Math.min(maxPublicDiscount, Math.max(0, Math.round(listPrice - reserveFloor)));
+  return { reserveCommitment, maxConcessionUsd };
+}
+
+// Builds a quote from terms committed elsewhere. Code that runs in a public page
+// (and so cannot keep a secret) uses this: it never sees the floor or the salt.
+export function createCommittedQuote({
   vendorId,
   vendorName,
   vendorOrigin,
   itemId,
   itemName,
   listPrice,
-  reserveFloor,
-  salt,
+  reserveCommitment,
+  maxConcessionUsd,
   concessionTiers = [],
   coupling = {},
   attributes = {},
   queryFingerprint = "",
 }) {
-  if (!Number.isFinite(listPrice) || !Number.isFinite(reserveFloor) || reserveFloor > listPrice) {
-    throw new Error("Invalid sealed quote pricing: reserveFloor must be <= listPrice.");
+  if (!Number.isFinite(listPrice) || typeof reserveCommitment !== "string" || reserveCommitment.length !== 64) {
+    throw new Error("createCommittedQuote requires a numeric listPrice and a 64-char reserveCommitment.");
   }
-  const commitment = await computeReserveCommitment({ vendorId, itemId, reserveFloor, salt });
   const normalizedTiers = concessionTiers.map((tier) => ({
     id: String(tier.id),
     label: String(tier.label),
     condition: String(tier.condition),
     discountUsd: Math.max(0, Math.round(Number(tier.discountUsd || 0))),
   }));
-  const maxPublicDiscount = normalizedTiers.reduce((sum, t) => sum + t.discountUsd, 0);
-  const safeMaxDiscount = Math.min(maxPublicDiscount, Math.max(0, Math.round(listPrice - reserveFloor)));
   return {
     scheme: "accordmesh-sealed-quote-v1",
     vendorId,
@@ -168,15 +179,27 @@ export async function createSealedQuote({
     itemId,
     itemName,
     listPrice: Math.round(listPrice),
-    reserveFloorHash: commitment,
-    maxConcessionUsd: safeMaxDiscount,
+    reserveFloorHash: reserveCommitment,
+    maxConcessionUsd: Math.max(0, Math.round(Number(maxConcessionUsd || 0))),
     concessionTiers: normalizedTiers,
     coupling: { ...coupling },
     attributes: { ...attributes },
     queryFingerprint,
-    antiProbingProtected: true,
     issuedAt: new Date().toISOString(),
   };
+}
+
+// Convenience for code that holds the floor itself (tests, servers).
+export async function createSealedQuote({ reserveFloor, salt, ...quote }) {
+  const terms = await commitReserveTerms({
+    vendorId: quote.vendorId,
+    itemId: quote.itemId,
+    listPrice: quote.listPrice,
+    reserveFloor,
+    salt,
+    concessionTiers: quote.concessionTiers,
+  });
+  return createCommittedQuote({ ...quote, ...terms });
 }
 
 export function applyConcessionTerms(quote, terms = {}) {

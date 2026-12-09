@@ -20,7 +20,7 @@ class AvBridgeActions {
 
     actions.register({
       name: "issue_sealed_quote",
-      description: "Issue SHA-256 sealed-bid AV quotes with acoustic coupling metadata and anti-probing lock.",
+      description: "Issue SHA-256 sealed-bid AV quotes with acoustic coupling metadata. Same question, same answer.",
       effect: "read",
       availability: "bridge",
       callerOrigins: AvBridgeActions.EVERY_SITE,

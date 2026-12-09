@@ -24,7 +24,7 @@ class VenueBridgeActions {
 
     actions.register({
       name: "issue_sealed_quote",
-      description: "Issue SHA-256 sealed-bid room quotes with anti-probing lock and coupling rules for a given date and guest count.",
+      description: "Issue SHA-256 sealed-bid room quotes with coupling rules for a given date and guest count.",
       effect: "read",
       availability: "bridge",
       callerOrigins: VenueBridgeActions.EVERY_SITE,
@@ -36,7 +36,7 @@ class VenueBridgeActions {
           date: { type: "string", format: "date", description: "Event date in YYYY-MM-DD format." },
           headcount: { type: "integer", minimum: 5, maximum: 120, description: "Guest count." },
           itemId: { type: "string", enum: VenueStore.itemIds(), description: "Optional room ID." },
-          sessionId: { type: "string", minLength: 1, maxLength: 80, description: "Session ID for anti-probing ledger." },
+          sessionId: { type: "string", minLength: 1, maxLength: 80, description: "Optional caller session ID (not used for pricing)." },
         },
       },
       execute: (args) => bridgeStore.issueSealedQuotes(args),

@@ -13,7 +13,7 @@ class AvSiteActions {
 
     actions.register({
       name: "issue_sealed_quote",
-      description: "Generate SHA-256 sealed-bid AV quotes with acoustic coupling metadata and anti-probing protection.",
+      description: "Generate SHA-256 sealed-bid AV quotes with acoustic coupling metadata. The floor is sealed at build time and never ships.",
       effect: "read",
       inputSchema: {
         type: "object",

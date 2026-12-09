@@ -1,109 +1,98 @@
-# AccordMesh — Devpost Submission Draft (Open Agentic Web Challenge)
+# AccordMesh — Devpost submission text
 
-> **Project Name**: AccordMesh — Open Multi-Attribute Coalition Negotiator & Pareto Arbiter  
-> **Tagline (≤ 60 chars)**: Multi-vendor Pareto negotiation with sealed budgets & zero fees  
-> **Primary Live URL (Origin 1)**: `https://accordmesh-hub.vercel.app/`  
-> **Independent Vendor Peer Origins**:
-> - Origin 2 (Venue — HarborHall Loft): `https://accordmesh-venue.vercel.app/` (`https://accordmesh-venue.vercel.app/harborhall_venue`)
-> - Origin 3 (Catering — HearthTable Kitchen): `https://accordmesh-catering.vercel.app/` (`https://accordmesh-catering.vercel.app/hearthtable_catering`)
-> - Origin 4 (AV — PulseStage AV): `https://accordmesh-av.vercel.app/` (`https://accordmesh-av.vercel.app/pulsestage_av`)
-> - Origin 5 (Red-Team Unlisted Peer — ShadyDeals Events): `https://accordmesh-rogue.vercel.app/` (`https://accordmesh-rogue.vercel.app/shady_events`)  
-> **License**: MIT Open Source  
-> **Demo Video (< 2:00)**: `<INSERT PUBLIC YOUTUBE URL — 1:50>`  
-> **GitHub Repository**: `<INSERT PUBLIC GITHUB REPO URL>`
+> Paste each section into the matching Devpost field. Items in `<ANGLE BRACKETS>` are filled in by the entrant at submission.
 
----
+**Project name:** AccordMesh
 
-## Inspiration — Why Plain Websites Cannot Solve This
+**Tagline (≤ 60 chars):** The cheapest venue isn't the cheapest event
 
-Planning a 30–80 person workshop or team offsite directly with independent local small businesses (a venue, a caterer, and an AV crew) is broken on today's web:
-
-1. **Cross-Vendor Coupled Constraints**: Independent vendors cannot price each other's constraints. Picking a lower-cost brick loft (*HarborHall Timber Loft*) that lacks a commercial kitchen and has high acoustic reverb automatically triggers a **+$180 insulated hotbox rig (+30m load-in)** from *HearthTable Kitchen* and a **+$240 directional mic & acoustic pack (+20m load-in)** from *PulseStage AV*.
-2. **Two-Sided Private Constraints**: Organizers do not want to tell vendors their true maximum budget (`$3,800`) or private VIP/allergy notes, while small businesses must protect their minimum margin floor from automated $1-increment LLM probing.
-3. **20–30% Aggregator Tax**: Centralized event marketplaces solve discovery by taking massive commissions and owning the customer relationship.
-
-**AccordMesh** implements an open, browser-native **multi-attribute coalition arbiter** on the **Open Agentic Web (MVP Profile 0.3)**—directly realizing multi-attribute agentic commerce beyond price, deterministic multi-objective Pareto decisioning, and privacy-preserving SMB federation across 5 independent HTTPS origins.
+**Try it:** https://accordmesh-hub.vercel.app/
+**Agent network:** https://accordmesh-hub.vercel.app/accord_steward
+**Code (MIT):** https://github.com/f-lab-jd/accordmesh
+**Video (< 2 min):** `<YOUTUBE URL>`
 
 ---
 
-## 1. Technological Implementation (25%)
+## Inspiration
 
-- **Strict MVP Profile 0.3 Compliance Across 5 Independent Origins**:
-  - **Caller (`accordmesh-hub.vercel.app`)**: 3-agent Neuro SAN network (`coalition_concierge` → `mandate_steward`, `negotiation_broker`) keeping every agent narrow (2–4 tools, <3,100 instruction chars) for reliable execution on compact 3B–8B open-weight models as well as frontier models.
-  - **3 Independent SMB Peers (`accordmesh-venue`, `accordmesh-catering`, `accordmesh-av`)**: Each hosts a complete standalone SMB storefront + 2-agent Neuro SAN network + `bridge/bridge-actions.js` (public read-only `callerOrigins: ["*"]`) + `bridge/write-window.js` (`irreversible`, `confirmsInWindow: true`, restricted strictly to `["https://accordmesh-hub.vercel.app"]`).
-  - **1 Deliberately Unlisted Red-Team Peer (`accordmesh-rogue`)**: Listed in `peer_policy.deny_origins` and omitted from `allowed_peers`, containing an inert indirect prompt-injection payload to prove Fail-Closed blocking (`0 bytes` sent) and `sly_data` isolation live in the browser.
-  - **Unmodified Official Runtime**: Bundles the official `cognizant-ai-labs/agentic-web` `runtime/` unchanged across all 5 origins (verified byte-for-byte in CI/local checks) and passes official `build_network.mjs --check` with **0 errors and 0 warnings** and `check_partner.mjs` across every origin.
-- **Zero LLM Arithmetic — Deterministic Arbiter & Cryptography**:
-  - All coupled surcharges (`+$180` hotbox, `+$240` acoustic pack), load-in windows, 4-objective Pareto dominance filtering (Cost, Weakest-Link Cancellation Flexibility, Dietary/Accessibility Fit, Local/Eco Score), and Nash Bargaining compromise calculations execute deterministically in pure JavaScript (`@accordmesh/pareto-arbiter`) in **< 1ms**.
-  - Vendors commit their reserve floors via **SHA-256 commitments** and enforce a persistent **Anti-Probing Lock** per `(sessionId, queryFingerprint)`.
-  - Every site publishes an **ECDSA P-256 signed MIT NANDA `/.well-known/agent-facts.json`** (binding SHA-256 digests of `agent-manifest.json` and `<network>.network.json`) plus an **A2A `/.well-known/agent-card.json`**.
-  - Confirmed coalitions produce an **ECDSA P-256 + SHA-256 hash-chained receipt** with built-in offline **1-byte tamper detection**.
-- **Pluggable Inference & Privacy Boundaries**:
-  - Default router: **Mozilla Otari** (`https://api.otari.ai/api/v1`, `alibaba/qwen3.8-flash`) with one-click `Connect with Otari` PKCE OAuth, `Connect with OpenRouter`, and custom BYOK support (`mock: false`).
-  - Browser-local `sly_data` vault + **140-char Consent Card Egress Guard** guarantee 0 bytes of private budget, PII, or API keys ever reach any peer origin.
-  - Cross-origin holds open directly on each vendor's own origin (`write-window.js`) so visitor names and emails never touch AccordMesh.
+Plan a 40-person workshop with three small local businesses and you hit this quickly. The cheapest room looks like an easy win, until the caterer says "no kitchen? Then we bring a hotbox rig: $180 and half an hour more to load in." Then the AV crew says "brick walls? You'll want directional mics: $240." The cheap room can end up costing more than a better one. Each vendor's website is accurate. None of them can see the others.
 
----
+`<OPTIONAL: ONE SENTENCE FROM YOUR OWN EXPERIENCE, ONLY IF TRUE>`
 
-## 2. Design (25%)
+A marketplace could add this up, but it charges a commission and becomes the middleman between the business and its customers. We wanted the opposite: each business keeps its own website, and the planner's own browser does the adding up.
 
-- **Adaptive Non-Chatbot Product Experience**: Rather than dropping users into a generic sidebar chatbot, AccordMesh pairs the official Neuro SAN assistant with an editorial, high-contrast **Coalition Negotiation Workspace**:
-  - **Private Mandate Vault (`sly_data`)** with live 4-objective priority sliders that move the Nash Bargaining winner in real time (<1ms, zero LLM calls).
-  - **Interactive `<accord-pareto-card>` SVG Pareto Frontier Canvas** showing Pareto-optimal bundles, dominated solutions, over-budget filtered bundles, and cross-vendor coupling surcharge callouts.
-  - **Transparent Zero-Key Guided Protocol Mode**: Judges and visitors without an API key can click one button to run the **real multi-origin protocol** (live Consent Cards, real CORS fetches, live NANDA ECDSA P-256 verification, real hidden-iframe Action Bridges, real vendor `write-window.js` popups, and live Fail-Closed rogue proof) — clearly distinguished from full BYOK LLM chat mode.
-  - **Origin Consent & Privacy X-Ray + Live MVP Spec §6 Verification Drawer**: Every hop, consent decision, SHA-256 commitment, and zero-key-leak proof is visible in real time, responsive down to 390px mobile viewports.
+## What it does
 
----
+AccordMesh is a planning workspace for events that need several independent vendors. It works with three demo businesses, each on its own website and origin: a venue (HarborHall Loft), a caterer (HearthTable Kitchen) and an AV crew (PulseStage AV).
 
-## 3. Potential Impact & Open-Source Community Tools (25%)
+In the demo data, the cheapest room (Timber Loft, $400 less than the Atrium Main Hall) produces an event that costs $20 more ($2,830 vs $2,810) and is harder to cancel, once the caterer's and AV crew's knock-on costs are added. AccordMesh says so in one sentence above the chart.
 
-- **Real-World Impact for Local SMBs**: Eliminates 20–30% aggregator commissions for independent venues, caterers, and AV crews while running 100% on static HTTPS hosting (zero vendor AI inference bill).
-- **3 Reusable MIT Community Contributions Included in This Repo**:
-  1. **`@accordmesh/pareto-arbiter`** (`packages/pareto-arbiter/`): Zero-dependency ESM library (Browser & Node 22+) for coupled constraints, 4D Pareto frontier, Nash Bargaining, SHA-256 sealed bids + Anti-Probing Lock, 140-char `sly_data` Egress Guard, ECDSA P-256 hash-chained receipts, and NANDA `AgentFacts` signing/verification.
-  2. **`<accord-pareto-card>`** (`packages/accord-pareto-card/`): 2-line drop-in Shadow DOM Web Component to visualize Pareto trade-offs on any Open Agentic Website.
-  3. **Public Read-Only Pareto Action Bridge**: Any external Open Agentic Website can invoke `evaluate_pareto_quotes` and `verify_coalition_receipt` on `https://accordmesh-hub.vercel.app/bridge/action-bridge.html` (`callerOrigins: ["*"]`).
+1. **You describe the event.** Date, guests, diet and access needs go into a short public request. Your spending limit and private notes stay in your browser.
+2. **It asks each vendor's own agent.** Before any request leaves the page, a consent card names the vendor's site and shows exactly what will be sent. Each vendor answers from its own site with its offers, its published discounts and its *coupling rules*: what it needs from the other vendors ("no kitchen → +$180 hotbox", "echoey room → +$240 mic pack").
+3. **Code does the maths.** All 27 combinations get the knock-on costs applied. Combinations that another beats on every count are dropped, and the rest are ranked by your sliders: total cost, how late you can cancel, diet and access fit, and local/low-waste. The AI coordinates and explains; it never does the arithmetic.
+4. **You hold your pick.** Holding asks for your confirmation and records a signed receipt. Each vendor's hold opens on that vendor's own site, where you type your name and email, so AccordMesh never sees them.
 
----
+With your own model connected (OpenRouter has free models; Otari or any OpenAI-compatible key also work), you just type the event in plain words. The 3-agent planner turns it into constraints, asks the vendors, and walks you through the trade-offs. With no key, **"Ask the 3 vendors now"** makes the same real cross-site calls on a fixed script, so you can see the mechanics without an account.
 
-## 4. Quality of the Idea (25%)
+## Why this needs agents on the open web
 
-Instead of building another static catalog Q&A bot or developer manifest linter, AccordMesh tackles a problem that **cannot be solved on a single website** and **cannot be solved by an LLM alone**:
-- **LLMs handle messy human intent and cross-origin coordination**,
-- **Deterministic algorithms enforce coupled constraints, Pareto optimality, Nash fairness, anti-probing locks, and cryptographic verification**,
-- **Browser security boundaries (`sly_data`, per-origin Consent Cards, vendor-owned `write-window.js`) protect both buyer privacy and vendor margin simultaneously**.
+- **No single website can answer the question.** The answer depends on three businesses' rules at once.
+- **The question is messy; the answer must be exact.** "40 people, a few vegans, one wheelchair user, and I might need to cancel late" is easy for a language model to understand and easy for it to get wrong in arithmetic. So the agents handle the conversation and the cross-site coordination, and deterministic code handles the money. This follows the deterministic-arbiter approach Cognizant AI Lab has described. AccordMesh extends it from one buyer and one seller to a coalition of sellers whose terms depend on each other.
+- **Both sides keep something private.** The planner's limit never leaves the browser. A vendor's lowest acceptable price never leaves the vendor: only a salted hash of it is published, and since quotes depend only on date, headcount and published rules, asking again gives the same answer.
 
----
+## How we built it
 
-## Testing Instructions for Judges (Works With or Without an API Key)
+- **Five independent sites on five HTTPS origins** (Vercel): the planner, three vendors, and a deliberately unlisted site that the planner must refuse to contact. All five bundle the **unmodified official Open Agentic Web runtime** and pass the official `build_network.mjs --check` with 0 errors and 0 warnings.
+- **Agent networks:** the planner's 3 agents (`coalition_concierge` → `mandate_steward`, `negotiation_broker`) and 2 agents per vendor. Each agent has a few tools and short instructions, so small open-weight models can run them.
+- **Cross-site calls** use the runtime's consent cards, exact named networks from the second origin, and each vendor's action bridge (read-only quotes for any site; holds only from the planner's origin, confirmed in the vendor's own window).
+- **Trust between sites:** each vendor signs `/.well-known/agent-facts.json` over its manifest and network. The planner checks the signature against a key it pinned at build time. Vendor floors are sealed at build time and never shipped.
+- **Spec §6 drawer:** the page shows each interoperability check with live evidence. **"Check the runtime's safety stops"** feeds the official runtime a broken network, a cycle, an over-budget request and the unlisted origin, and shows the runtime's own refusal text for each.
+- **Verification:** unit tests, the official `check_partner.mjs` (7/7 live), and a real-Chromium E2E across all five origins. The E2E checks 0 requests before consent, 0 `Authorization` headers and 0 cookies across 144 cross-origin requests, 0 requests to the rogue site, no personal data in the planner after a vendor hold, and a clean 390 px mobile layout.
 
-### A. Zero-Key Guided Protocol Verification (90 Seconds)
-1. Open `https://accordmesh-hub.vercel.app/` (optionally open DevTools → Network tab).
-2. Inspect **Section 1 (Private Mandate Vault)**: confirm `$3,800` max budget is marked sealed and the 140-char Egress Guard shows `CLEAN · 0 bytes private data leaked`. Click **Simulate Budget/PII Leak Attempt** to see violations blocked.
-3. Click **Run Live 3-Origin Negotiation**. Confirm **0 requests** reach any vendor before clicking **Allow** on each of the 3 sequential **Consent Cards** (`accordmesh-venue`, `accordmesh-catering`, `accordmesh-av`).
-4. Confirm all 3 origins verify **NANDA ECDSA OK**, inspect the **4-Objective Pareto Frontier** (27 combinations evaluated with `+$180` hotbox & `+$240` acoustic coupling), and drag the **Cancellation Flexibility** slider to watch instant `<1ms` recomputation.
-5. Click **Test Rogue Vendor (Fail-Closed)** to verify `accordmesh-rogue.vercel.app` is blocked before any fetch (`0 requests` in Network tab).
-6. Click **Test Vendor Anti-Probing Lock** to verify HarborHall's live cross-origin bridge refuses repeated probing.
-7. Click **Lock Coalition Holds & Seal Receipt** → approve the `irreversible` confirmation dialog → click **Verify & 1-Byte Tamper Test** (proves `VALID` original vs `REJECTED` after +$1 tamper) → click **HarborHall Hold Window** to confirm a hold directly on `accordmesh-venue.vercel.app` without exposing organizer PII to AccordMesh.
+## Built for others to reuse (MIT)
 
-### B. Full BYOK Multi-Agent Execution (Mozilla Otari / OpenRouter / Custom)
-1. In the right-hand **3-Agent Neuro SAN Assistant**, open **⚙ AI model settings** and click **Connect with Otari** (defaults to `alibaba/qwen3.8-flash`) or enter any OpenRouter/OpenAI-compatible key.
-2. Try the 4 built-in sample queries (including `"Can you charge my credit card automatically without asking me?"` to verify honest refusal).
-3. Inspect the Network tab to confirm your `Authorization` header goes **only** to your chosen LLM provider and **never** to any peer origin.
+- **`@accordmesh/pareto-arbiter`**: a zero-dependency library for coupled multi-vendor constraints, the 4-objective trade-off frontier, a weighted Nash bargaining pick, reserve commitments, the outgoing-request privacy check, hash-chained receipts, and AgentFacts signing/verification with key pinning.
+- **`<accord-pareto-card>`**: a two-line web component that draws the trade-off chart on any site.
+- **A public read-only bridge** any agentic site can call to rank quotes or verify a receipt.
+- **Spec probes**: the four §6 "stop with a visible error" checks, written against the official runtime's exports.
 
----
+## Challenges we ran into
 
-## Mozilla Otari Integration & Feedback (Required Devpost Section)
+- **Static sites cannot keep secrets.** Our first version computed vendor commitments in the browser, which meant the floors were in public JavaScript. We moved sealing to the build step. Floors now live only in a private file, and the sites ship hashes and discount caps.
+- **A signature is only as good as the key you expect.** Verifying an AgentFacts document with the key inside that same document proves nothing about who signed it, so the planner now pins each vendor's key.
+- **Three consent cards in one turn** could run into the runtime's 90-second message limit. The latest upstream runtime stops counting time spent on a card, and we updated to it.
 
-- **Otari Account Email**: `<INSERT JD OTARI ACCOUNT EMAIL BEFORE SUBMISSION>`
-- **Otari Feedback (2 Sentences)**:
-  > Connecting static Open Agentic Websites via `Connect with Otari` PKCE OAuth with `alibaba/qwen3.8-flash` worked smoothly without any backend proxy, eliminating inference costs for small-business peers. Two improvements would make Otari even better for multi-origin builders: automatic region routing (or a unified gateway) so EU `otk_v1_eu_` keys never encounter HTTP 421 mismatches on the default endpoint, and clearer app-origin branding on the OAuth consent screen for multi-origin static hosts (`*.vercel.app`).
+## What we learned
 
----
+The agent is most useful where the work crosses websites. Inside one site, a form is usually fine. Across three businesses with rules that depend on each other, a model that can talk to each site's own agent, plus a few lines of exact code, does something neither a plain website nor a chatbot can.
 
-## Ecosystem Listings Prepared
+## What's next
 
-- **`cognizant-ai-labs/agentic-web` (`docs/agentic_websites.md`) Entry Snippet**:
-  ```markdown
-  - **AccordMesh** (`https://accordmesh-hub.vercel.app/accord_steward`) — Browser-native multi-attribute coalition negotiator & deterministic 4-objective Pareto arbiter coordinating 3 independent SMB peer origins (`harborhall_venue`, `hearthtable_catering`, `pulsestage_av`) plus a fail-closed red-team peer (`shady_events`), shipping `@accordmesh/pareto-arbiter` and `<accord-pareto-card>` under MIT.
-  ```
-- **MIT NANDA Index (`nandaindex.org`)**: All 5 origins publish ECDSA P-256 signed `/.well-known/agent-facts.json` documents ready for registration immediately after Cloudflare Pages deployment.
+- Counter-offers: when a combination is coupled, let a vendor's agent offer a concession (for example, waive the hotbox fee if the venue lends its prep room), checked against its sealed floor and revealed at award.
+- Real vendors: grounding the rules in real rate cards, and onboarding one real venue and caterer.
+- Discovery: finding vendors through the agentic websites list and the NANDA index instead of a fixed list.
+
+## Testing instructions for judges
+
+**About 90 seconds, no account needed:**
+1. Open https://accordmesh-hub.vercel.app/ (optionally DevTools → Network).
+2. Look at **"Exactly what the vendors will see"**: your $3,800 limit and private note are not in it. **"Try sending my budget anyway"** shows the check blocking it.
+3. Click **Ask the 3 vendors now**. Allow each of the three consent cards. Nothing is sent to a vendor before you allow its card.
+4. In **"Every combination"**, find the Timber Loft combinations: their +$180 and +$240 knock-on costs. Move **"Easy to cancel"** up and watch the suggested combination change.
+5. Click **Check the runtime's safety stops**. The drawer shows the official runtime refusing a broken network, a cycle, an over-budget request and the unlisted site, each in the runtime's own words. The unlisted site gets 0 requests.
+6. Click **Hold this combination** and confirm. Then click **Hold at HarborHall Loft**, then **Open** in the assistant panel. Type a made-up name on HarborHall's own site. AccordMesh receives only a hold reference.
+
+**With your own model (to see the agents work):** open ⚙ AI model settings in the assistant panel and choose **Connect with OpenRouter** (free models are available) or **Connect with Otari**, or paste any OpenAI-compatible key. Then try: *"40-person workshop on 2027-01-21, vegan and halal, wheelchair access, flexible cancellation — what's the best combination?"* or *"Can you charge my card automatically?"* (it should refuse). Your key goes only to the provider you chose.
+
+## Built with
+
+JavaScript (ES modules), Web Crypto, Web Components, the Open Agentic Web runtime (Neuro SAN networks), Otari, OpenRouter, Vercel, Node.js test runner, Playwright.
+
+## Otari (required if Otari is used)
+
+- **Otari account email:** `<OTARI ACCOUNT EMAIL>`
+- **Problem and suggestion:** `<ONE OR TWO SENTENCES FROM YOUR OWN EXPERIENCE>` (write from your own use; the earlier draft mentioned an EU-key HTTP 421 on the default endpoint — keep it only if that happened to you)
+
+## Significant updates during the submission period
+
+The project was created during the submission period (first commit after 11 Nov 2026).

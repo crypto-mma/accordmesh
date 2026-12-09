@@ -297,14 +297,14 @@ export class AccordParetoCard extends BaseElement {
     meta.className = "meta";
     meta.textContent = result
       ? `${result.summary.totalEvaluated} combos · ${result.summary.frontierCount} Pareto-optimal · ${result.summary.infeasibleCount} filtered`
-      : "Awaiting vendor sealed quotes";
+      : "Waiting for the vendors' quotes";
     head.append(h3, meta);
     card.append(head);
 
     if (!result || !result.frontier?.length) {
       const empty = document.createElement("div");
       empty.className = "empty";
-      empty.textContent = "Run negotiation across the 3 independent vendor origins to compute the deterministic 4-objective Pareto frontier.";
+      empty.textContent = "Ask the three vendors to see every combination and its knock-on costs.";
       card.append(empty);
       this._shadow.append(style, card);
       return;
@@ -448,8 +448,8 @@ export class AccordParetoCard extends BaseElement {
     const legend = document.createElement("div");
     legend.className = "legend";
     const items = [
-      { color: "#1d4ed8", label: "Nash Winner" },
-      { color: "#0ea5e9", label: "Pareto Optimal (size = Eco)" },
+      { color: "#1d4ed8", label: "Best fit for you" },
+      { color: "#0ea5e9", label: "Not beaten on every count (size = local score)" },
       { color: "#cbd5e1", label: "Dominated" },
       { color: "#fca5a5", label: "Infeasible / Over Private Ceiling" },
     ];

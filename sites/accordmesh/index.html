@@ -3,7 +3,8 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>AccordMesh — Open Multi-Attribute Coalition Negotiator &amp; Pareto Arbiter</title>
+    <title>AccordMesh — The cheapest venue isn't the cheapest event</title>
+    <meta name="description" content="Plan an event with an independent venue, caterer and AV crew. AccordMesh asks each vendor's own agent, adds up how their terms interact, and keeps your budget in your browser.">
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d4ed8'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-size='18' font-family='sans-serif' font-weight='bold' fill='white'%3EA%3C/text%3E%3C/svg%3E">
     <link rel="stylesheet" href="./styles.css">
     <script type="module" src="./vendor/accord-pareto-card/accord-pareto-card.js"></script>
@@ -14,25 +15,31 @@
     <header class="topbar">
       <div class="topbar-brand">
         <strong>AccordMesh</strong>
-        <span class="top-pill accent">Open Agentic Web · MVP Profile 0.3</span>
+        <span class="top-pill accent">An open agentic website</span>
       </div>
       <div class="topbar-badges">
-        <span class="top-pill">5 Independent Origins</span>
-        <span class="top-pill">sly_data Sealed</span>
-        <span class="top-pill">NANDA ECDSA P-256</span>
+        <a class="top-pill" href="#spec-heading">How it's verified</a>
+        <a class="top-pill" href="https://github.com/f-lab-jd/accordmesh" rel="noopener">Source (MIT)</a>
       </div>
     </header>
 
     <main class="shell">
       <section class="hero-strip">
         <div>
-          <h1>Negotiate Multi-Vendor Event Coalitions Without Revealing Your Price Ceiling</h1>
-          <p>Coordinate an independent venue, caterer, and AV crew directly in your browser. Coupled constraints (+$180 hotbox, +$240 acoustic pack) and 4-objective Pareto optimization run deterministically in JS while your budget stays sealed in browser-local <code>sly_data</code>.</p>
+          <h1>The cheapest venue isn't the cheapest event.</h1>
+          <p>Booking a venue, a caterer and an AV crew from three independent businesses? The cheap loft has no kitchen, so the caterer must bring a <strong>$180 hotbox rig</strong>. Its brick walls echo, so the AV crew adds a <strong>$240 mic pack</strong>. No single vendor's website can tell you that, and a booking marketplace would charge a commission to work it out.</p>
+          <p>AccordMesh asks each vendor's own agent, on the vendor's own site, only after you allow it. It adds up how their terms interact and ranks all 27 combinations by what matters to you. Your budget and private notes never leave this page.</p>
+          <ol class="how-steps">
+            <li><strong>Describe the event.</strong> Your spending limit and notes stay in this browser.</li>
+            <li><strong>Ask the three vendors.</strong> One consent card per vendor site shows exactly what is sent.</li>
+            <li><strong>Compare and hold.</strong> Each hold is confirmed on the vendor's own site, so your name and email never pass through AccordMesh.</li>
+          </ol>
         </div>
         <div class="btn-row">
-          <button id="btn-run-guided" type="button" class="btn btn-primary">Run Live 3-Origin Negotiation (Guided · No Key Needed)</button>
-          <button id="btn-test-rogue" type="button" class="btn btn-danger">Test Rogue Vendor (Fail-Closed)</button>
+          <button id="btn-run-guided" type="button" class="btn btn-primary">Ask the 3 vendors now (no AI key needed)</button>
+          <button id="btn-test-rogue" type="button" class="btn btn-danger">Check the runtime's safety stops</button>
         </div>
+        <p class="subcopy hero-note">No key? The button above makes the same real cross-site calls on a fixed script, without the AI. To have the agents plan from your own words, connect a model in the assistant panel: OpenRouter has free models; Otari and any OpenAI-compatible key also work. Your key goes only to the provider you pick.</p>
       </section>
 
       <div class="workspace-grid">
@@ -40,18 +47,18 @@
         <div>
           <section class="panel" aria-labelledby="vault-heading">
             <h2 id="vault-heading">
-              <span>1. Private Mandate Vault (<code>sly_data</code>)</span>
-              <span class="pill pill-info">Browser-Local Only · Never Sent to Peers</span>
+              <span>1. Your event</span>
+              <span class="pill pill-info">Private fields stay in this browser</span>
             </h2>
-            <p class="subcopy">Adjust your private ceiling or drag any objective slider to recompute the Nash Bargaining winner in under 1ms with zero LLM calls and zero vendor leakage.</p>
+            <p class="subcopy">Fields marked private are never sent to any vendor. Move a slider and the ranking updates instantly, in code, with no AI call.</p>
 
             <div class="vault-grid">
               <div class="field private">
-                <label for="vault-budget">Private Max Budget (USD, Sealed)</label>
+                <label for="vault-budget">Most you will spend, USD (private)</label>
                 <input id="vault-budget" type="number" min="1500" max="25000" step="50" value="3800">
               </div>
               <div class="field">
-                <label for="mandate-guests">Workshop Guests</label>
+                <label for="mandate-guests">Guests</label>
                 <input id="mandate-guests" type="number" min="10" max="80" value="40">
               </div>
               <div class="field">
@@ -59,38 +66,38 @@
                 <input id="mandate-date" type="date" value="2027-01-21">
               </div>
               <div class="field private wide">
-                <label for="vault-vip">Private VIP / Allergy Note (Sealed in Local sly_data)</label>
+                <label for="vault-vip">Private note for you only</label>
                 <input id="vault-vip" type="text" value="Keynote speaker Dr. Nakamura has peanut allergy">
               </div>
             </div>
 
-            <div class="weights-grid" aria-label="4-objective priority sliders">
+            <div class="weights-grid" aria-label="What matters most">
               <div class="slider-row">
-                <div class="slider-head"><label for="w-cost">Cost Savings</label><span id="w-cost-val">35%</span></div>
+                <div class="slider-head"><label for="w-cost">Low total cost</label><span id="w-cost-val">35%</span></div>
                 <input id="w-cost" type="range" min="0" max="100" value="35">
               </div>
               <div class="slider-row">
-                <div class="slider-head"><label for="w-flex">Cancellation Flexibility</label><span id="w-flex-val">25%</span></div>
+                <div class="slider-head"><label for="w-flex">Easy to cancel</label><span id="w-flex-val">25%</span></div>
                 <input id="w-flex" type="range" min="0" max="100" value="25">
               </div>
               <div class="slider-row">
-                <div class="slider-head"><label for="w-fit">Dietary &amp; Access Fit</label><span id="w-fit-val">25%</span></div>
+                <div class="slider-head"><label for="w-fit">Diet &amp; access fit</label><span id="w-fit-val">25%</span></div>
                 <input id="w-fit" type="range" min="0" max="100" value="25">
               </div>
               <div class="slider-row">
-                <div class="slider-head"><label for="w-eco">Local &amp; Eco Score</label><span id="w-eco-val">15%</span></div>
+                <div class="slider-head"><label for="w-eco">Local &amp; low-waste</label><span id="w-eco-val">15%</span></div>
                 <input id="w-eco" type="range" min="0" max="100" value="15">
               </div>
             </div>
 
             <div class="egress-box">
               <div class="btn-row" style="justify-content: space-between;">
-                <strong>140-Char Consent Card Egress Guard</strong>
+                <strong>Exactly what the vendors will see</strong>
                 <span id="egress-guard-badge" class="pill pill-ok">CLEAN · 0B leaked</span>
               </div>
               <pre id="egress-brief-preview"></pre>
               <div class="btn-row" style="margin-top: 10px;">
-                <button id="btn-test-egress-leak" type="button" class="btn btn-secondary">Simulate Budget/PII Leak Attempt</button>
+                <button id="btn-test-egress-leak" type="button" class="btn btn-secondary">Try sending my budget anyway</button>
                 <span id="egress-test-result" class="subcopy" style="margin:0;"></span>
               </div>
             </div>
@@ -102,33 +109,32 @@
 
           <section class="panel" aria-labelledby="pareto-heading">
             <h2 id="pareto-heading">
-              <span>2. Deterministic 4-Objective Pareto Frontier</span>
-              <span class="pill pill-ok">Zero LLM Arithmetic</span>
+              <span>2. Every combination, with the knock-on costs</span>
+              <span class="pill pill-ok">Calculated by code, not by the AI</span>
             </h2>
-            <p id="coupling-insights" class="subcopy">Approve the 3 independent vendor origins above to evaluate all 27 coupled coalition bundles.</p>
-            <accord-pareto-card id="pareto-card" data-title="Live Coalition Pareto Frontier (Cost × Flexibility × Fit × Eco)"></accord-pareto-card>
+            <p id="coupling-insights" class="subcopy">Ask the three vendors to see all 27 venue × catering × AV combinations, including the costs one vendor's choice adds to another's.</p>
+            <accord-pareto-card id="pareto-card" data-title="Best trade-offs (cost × easy to cancel × fit × local)"></accord-pareto-card>
           </section>
 
           <section class="panel" aria-labelledby="lock-heading">
             <h2 id="lock-heading">
-              <span>3. Human-Confirmed Hold &amp; ECDSA P-256 Receipt</span>
-              <span class="pill pill-warn">irreversible · Confirmation Required</span>
+              <span>3. Hold your pick</span>
+              <span class="pill pill-warn">Asks you first · no card charged</span>
             </h2>
             <div id="selected-bundle-details" class="selected-box"></div>
             <div class="btn-row" style="margin-top: 12px;">
-              <button id="btn-lock-bundle" type="button" class="btn btn-primary" disabled>Lock Coalition Holds &amp; Seal Receipt</button>
-              <button id="btn-test-probe" type="button" class="btn btn-secondary">Test Vendor Anti-Probing Lock</button>
-              <button id="btn-tamper-receipt" type="button" class="btn btn-secondary" disabled>Verify &amp; 1-Byte Tamper Test</button>
-              <button id="btn-download-receipt" type="button" class="btn btn-secondary" disabled>Download Receipt JSON</button>
+              <button id="btn-lock-bundle" type="button" class="btn btn-primary" disabled>Hold this combination</button>
+              <button id="btn-tamper-receipt" type="button" class="btn btn-secondary" disabled>Check the receipt (and a tampered copy)</button>
+              <button id="btn-download-receipt" type="button" class="btn btn-secondary" disabled>Download receipt</button>
             </div>
             <p id="receipt-summary" class="subcopy" style="margin-top: 12px;"></p>
             <p id="receipt-verify-status" class="subcopy" role="status"></p>
             <div id="vendor-hold-buttons" hidden style="margin-top: 10px;">
-              <p class="subcopy">Open each vendor's own-origin hold window (<code>bridge/write-window.js</code>) so your name and email never touch AccordMesh:</p>
+              <p class="subcopy">Confirm each hold on the vendor's own site. You type your name and email there, so AccordMesh never sees them:</p>
               <div class="btn-row">
-                <button id="btn-hold-venue" type="button" class="btn btn-secondary">HarborHall Hold Window</button>
-                <button id="btn-hold-catering" type="button" class="btn btn-secondary">HearthTable Hold Window</button>
-                <button id="btn-hold-av" type="button" class="btn btn-secondary">PulseStage Hold Window</button>
+                <button id="btn-hold-venue" type="button" class="btn btn-secondary">Hold at HarborHall Loft</button>
+                <button id="btn-hold-catering" type="button" class="btn btn-secondary">Hold at HearthTable Kitchen</button>
+                <button id="btn-hold-av" type="button" class="btn btn-secondary">Hold at PulseStage AV</button>
               </div>
             </div>
           </section>
@@ -138,8 +144,8 @@
         <div>
           <section id="assistant" class="panel" aria-labelledby="assistant-heading">
             <h2 id="assistant-heading">
-              <span>3-Agent Neuro SAN Assistant</span>
-              <span class="pill pill-info">BYOK · Otari PKCE</span>
+              <span>Planning assistant</span>
+              <span class="pill pill-info">3 agents · your model, your key</span>
             </h2>
             <p id="assistant-status" role="status">Booting official Open Agentic Web browser runtime…</p>
             <div id="agent-app">
@@ -151,16 +157,16 @@
           </section>
 
           <section class="panel" aria-labelledby="xray-heading">
-            <h2 id="xray-heading">Origin Consent &amp; Privacy X-Ray</h2>
-            <p class="subcopy">Real-time cross-origin hop ledger proving consent-before-contact, NANDA ECDSA verification, and zero credential leaks.</p>
+            <h2 id="xray-heading">What left this page, and where</h2>
+            <p class="subcopy">Every request to another site, the consent you gave for it, and the checks run on what came back.</p>
             <ul id="xray-log" class="xray-list"></ul>
           </section>
 
           <section class="panel" aria-labelledby="spec-heading">
-            <h2 id="spec-heading">MVP Spec §6 Live Verification Drawer</h2>
+            <h2 id="spec-heading">How it's verified (Open Agentic Web spec §6)</h2>
             <ul id="spec-checklist" class="spec-list"></ul>
             <details style="margin-top: 14px;">
-              <summary style="font-weight:700; cursor:pointer;">Open-Source Community SDK (MIT · 2-Line Embed)</summary>
+              <summary style="font-weight:700; cursor:pointer;">Reuse it: MIT Pareto card in two lines</summary>
               <pre class="code-snippet">&lt;script type="module" src="https://accordmesh-hub.vercel.app/vendor/accord-pareto-card/accord-pareto-card.js"&gt;&lt;/script&gt;
 &lt;accord-pareto-card data-title="Pareto Frontier"&gt;&lt;/accord-pareto-card&gt;</pre>
             </details>

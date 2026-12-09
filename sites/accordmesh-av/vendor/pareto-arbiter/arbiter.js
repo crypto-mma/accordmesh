@@ -375,8 +375,8 @@ export function solveNashBargaining(frontier, weights = DEFAULT_WEIGHTS, { disag
   });
 
   const winner = ranked[0];
-  if (!winner.tags.includes("Nash Bargaining Winner")) {
-    winner.tags = ["Nash Bargaining Winner", ...winner.tags];
+  if (!winner.tags.includes("Best fit (Nash bargaining)")) {
+    winner.tags = ["Best fit (Nash bargaining)", ...winner.tags];
   }
 
   return {

@@ -142,11 +142,20 @@ export class Engine {
 
   // Ask the user to approve contacting another hosted network. Remembers
   // "always" per origin; defaults to allow when no UI hook is attached (headless).
-  async requestConsent(info) {
+  // The time a card is open is the visitor's, not the agents': it moves the
+  // message's deadline on by as long. Cards are shown one at a time, so time
+  // on two cards is never counted twice.
+  async requestConsent(info, composition = null) {
     const decide = async () => {
       if (this.consent.get(info.peerOrigin) === "always") return "allow";
       if (typeof this.onConsent !== "function") return "allow";
-      const decision = await this.onConsent(info);
+      const shownAt = Date.now();
+      let decision;
+      try {
+        decision = await this.onConsent(info);
+      } finally {
+        if (Number.isFinite(composition?.deadline)) composition.deadline += Date.now() - shownAt;
+      }
       if (decision === "always") { this.consent.set(info.peerOrigin, "always"); return "allow"; }
       return decision || "allow";
     };
@@ -379,10 +388,10 @@ export class Engine {
       isTop: !!isTop,
       frontMan: network.findFrontMan(),
       onAnswerDelta: isTop ? (t) => self.onAnswerDelta?.(t) : undefined,
-      resolveRemote: (ref, callChain, parentSpan) => self.resolveRemote(ref, callChain || chain, parentSpan, manifest),
+      resolveRemote: (ref, callChain, parentSpan) => self.resolveRemote(ref, callChain || chain, parentSpan, manifest, base),
       resolveMcp: (ref, parentSpan) => self.resolveMcp(ref, parentSpan, slyData, manifest),
       resolveLink: (ref, parentSpan) => self.resolveLink(ref, network, base, parentSpan),
-      requestConsent: (info) => self.requestConsent(info),
+      requestConsent: (info) => self.requestConsent(info, composition),
       confirmWebsiteActions: (items) => self.onActionConfirm(items),
       // LangChain.js AgentRunner intrinsic (neuro-san-web owns the loop)
       // The bundled LangChain runner expects an HTTP OpenAI-compatible endpoint.
@@ -418,12 +427,12 @@ export class Engine {
     return this.topFrontSpec()?.max_steps || 12;
   }
 
-  // fetch-and-run-locally: turn a peer URL into a runnable Session.
-  async resolveRemote(ref, chain, parentSpan, sourceManifest) {
-    const target = new URL(ref, `${this.top.base}/`);
-    const origin = new URL("./", target).href.replace(/\/$/, "");
+  // fetch-and-run-locally: turn a peer URL into a runnable Session. A relative URL is
+  // read against sourceBase, the folder of the network that lists it, the same way as
+  // runner.js's cycle check (RemoteRegistry.peerOf).
+  async resolveRemote(ref, chain, parentSpan, sourceManifest, sourceBase = this.top.base) {
+    const { folder: origin, name: lastSeg } = RemoteRegistry.peerOf(ref, sourceBase);
     this._assertAllowedPeer(origin, sourceManifest); // per-hop publish-time policy gate
-    const lastSeg = target.pathname.split("/").filter(Boolean).pop();
     this.registry.checkCycle(chain, origin, lastSeg);
 
     const cached = this.registry.get(origin, lastSeg);
@@ -540,7 +549,7 @@ export class Engine {
         manifest: this.top.manifest,
         llm: this.top.llm,
         slyData: { ...(slyData || {}) },
-        chain: [`${this.top.base}::${this.top.network.name}`],
+        chain: [RemoteRegistry.keyOf(this.top.base, this.top.network.name)],
         isTop: true,
         history: this.history,
         turnControl: _turnControl,
@@ -577,7 +586,7 @@ export class Engine {
 }
 
 function ctx_chain(ctx, top) {
-  return [`${top.base}::${top.network.name}`];
+  return [RemoteRegistry.keyOf(top.base, top.network.name)];
 }
 
 // A peer network made runnable locally, exposed through the uniform Session API.
@@ -612,7 +621,7 @@ class Session {
       brand: this.brand,
     });
     try {
-      const invocationChain = [...chain, `${this.base}::${this.network.name}`];
+      const invocationChain = [...chain, RemoteRegistry.keyOf(this.base, this.network.name)];
       const ctx = this.engine._makeCtx({
         network: this.network,
         base: this.base,

@@ -81,7 +81,7 @@ How to work:
         {
             "name": "dietary_quote_agent",
             "function": {
-                "description": "Generates SHA-256 sealed catering quotes with dietary coverage, hotbox surcharges, and anti-probing checks.",
+                "description": "Generates SHA-256 sealed catering quotes with dietary coverage, hotbox surcharges. The floor is sealed at build time and never ships.",
                 "parameters": {
                     "type": "object",
                     "properties": {

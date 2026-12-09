@@ -25,7 +25,7 @@ class VenueSiteActions {
   static issueSealedQuoteAction() {
     return {
       name: "issue_sealed_quote",
-      description: "Generate SHA-256 sealed-bid quotes with concession tiers, coupling metadata, and anti-probing protection for a date and guest count.",
+      description: "Generate SHA-256 sealed-bid quotes with concession tiers, coupling metadata for a date and guest count.",
       effect: "read",
       inputSchema: {
         type: "object",
@@ -35,7 +35,7 @@ class VenueSiteActions {
           date: { type: "string", format: "date", description: "Event date in YYYY-MM-DD format." },
           headcount: { type: "integer", minimum: 5, maximum: 120, description: "Number of guests." },
           itemId: { type: "string", enum: App.page.catalogIds(), description: "Optional specific room ID." },
-          sessionId: { type: "string", minLength: 1, maxLength: 80, description: "Negotiation session ID for anti-probing lock." },
+          sessionId: { type: "string", minLength: 1, maxLength: 80, description: "Optional caller session ID (not used for pricing)." },
         },
       },
       execute: (args) => App.page.issueSealedQuote(args),

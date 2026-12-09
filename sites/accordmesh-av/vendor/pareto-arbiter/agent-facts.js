@@ -81,7 +81,16 @@ export async function signAgentFacts({
   };
 }
 
-export async function verifyAgentFacts(factsDoc, actualArtifacts = null) {
+// RFC 7638-style thumbprint of an EC public key: SHA-256 over its required members.
+export async function jwkThumbprint(jwk) {
+  if (!jwk || typeof jwk !== "object") return "";
+  return sha256Hex({ crv: jwk.crv, kty: jwk.kty, x: jwk.x, y: jwk.y });
+}
+
+// pinnedThumbprint: the signing-key thumbprint the caller already trusts for this origin
+// (for AccordMesh, published by the caller's own build). Without a pin, a valid signature
+// only proves the document is self-consistent, not who signed it.
+export async function verifyAgentFacts(factsDoc, actualArtifacts = null, { pinnedThumbprint = null } = {}) {
   if (!factsDoc || typeof factsDoc !== "object" || !factsDoc.proof) {
     return { valid: false, reason: "Missing proof block in agent-facts.json." };
   }
@@ -90,6 +99,11 @@ export async function verifyAgentFacts(factsDoc, actualArtifacts = null) {
   const recomputedDigest = await sha256Hex(claims);
   if (recomputedDigest !== proof.claims_sha256) {
     return { valid: false, reason: "AgentFacts claims_sha256 mismatch (claims tampered)." };
+  }
+
+  const keyThumbprint = await jwkThumbprint(proof.public_key_jwk);
+  if (pinnedThumbprint && keyThumbprint !== pinnedThumbprint) {
+    return { valid: false, reason: "AgentFacts signing key does not match the key pinned by the caller.", keyThumbprint };
   }
 
   try {
@@ -132,6 +146,8 @@ export async function verifyAgentFacts(factsDoc, actualArtifacts = null) {
     agentId: claims.agent_id,
     origin: claims.origin,
     claimsDigest: recomputedDigest,
+    keyThumbprint,
+    keyPinned: Boolean(pinnedThumbprint),
     artifactChecks,
   };
 }

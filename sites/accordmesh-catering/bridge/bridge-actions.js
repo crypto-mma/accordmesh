@@ -20,7 +20,7 @@ class CateringBridgeActions {
 
     actions.register({
       name: "issue_sealed_quote",
-      description: "Issue SHA-256 sealed-bid catering quotes with dietary tags, hotbox coupling rules, and anti-probing lock.",
+      description: "Issue SHA-256 sealed-bid catering quotes with dietary tags, hotbox coupling rules. Same question, same answer: there is no price to haggle over.",
       effect: "read",
       availability: "bridge",
       callerOrigins: CateringBridgeActions.EVERY_SITE,
