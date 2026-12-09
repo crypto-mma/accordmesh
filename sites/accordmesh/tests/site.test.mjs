@@ -342,6 +342,11 @@ test("accordmesh: one counter-offer round against the three vendor desks, then a
   assert.equal(JSON.stringify(award.json).includes(`${all.harborhall["timber-loft"].reserveFloor}`), false, "the floor is never sent");
   const tampered = await page.verifyHoldReveal("venue", { ok: true, itemId: "timber-loft", award: { ...award.json, agreedPriceUsd: award.json.agreedPriceUsd - 1 } });
   assert.equal(tampered.valid, false);
+  // A price this page never agreed is refused even with a trivially true proof.
+  const loftQuote = page.quotesByVendor.venue.find((q) => q.itemId === "timber-loft");
+  const inflated = await page.verifyHoldReveal("venue", { ok: true, itemId: "timber-loft", award: { basis: "counter", agreedPriceUsd: loftQuote.floorChain.cap + 500, proof: { atMostWitness: loftQuote.floorChain.up } } });
+  assert.equal(inflated.valid, false);
+  assert.equal(tampered.valid, false);
   page.counterRound = null;
   page.floorReveals = {};
 });

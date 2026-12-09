@@ -22,20 +22,20 @@
     "agent-manifest.json": "52e486c236979ed043e2268af21a4042e99494d4aa50cfdf7fa08cb77816e484",
     "accord_steward.network.json": "d20c3c36619fcd27f5cbec116759804d27fec8bdd589305136df5342c6bbe089"
   },
-  "issued_at": "2026-12-09T13:21:53.202Z",
+  "issued_at": "2026-12-09T13:29:30.126Z",
   "proof": {
     "type": "WebCryptoECDSAP256",
-    "claims_sha256": "b89cc67c59a387aded9369e7418f78cba8abefe58ab310e2bbd71487559b7b28",
+    "claims_sha256": "a95b5f56c941faa24c0d3d5054004f969b3920b3a8b7625f07b06a426467386c",
     "public_key_jwk": {
       "key_ops": [
         "verify"
       ],
       "ext": true,
       "kty": "EC",
-      "x": "Q70nB6JSIXucShZhgOIx_S4SMRdtfQwn3j66a8K-R-8",
-      "y": "Oh8LKw4fy1nrJvdIpxtQTh5vgWHAsaSP79oWX9T4uBE",
+      "x": "r5jwRV2FaYv_AXBnTY7PVCaJsPGyJ-Da0q12TCBC7bM",
+      "y": "DF9W7pStCD_Dh1TAIkOS6YGf_-5flxo43DUnsL_ECk4",
       "crv": "P-256"
     },
-    "signature_base64": "iKF6bQjLl+K4Fld3fW89fU0pCPpDvcTrhvCLgf0GX6MzRGE3e/Tg/RvPNCVDmqh009+WrwV4ZbNtuGh6xwqmEA=="
+    "signature_base64": "gasz3yQHEFk/ef52CKTVy+3palFmXbE3DLFW7xlitybEi37gRGKuhwjsLIWoaJkGPVyo+qDHeCJJoio3Q6b4jg=="
   }
 }

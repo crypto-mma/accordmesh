@@ -78,12 +78,12 @@ test("Vendor desk: counters stay above the sealed floor, carry a range proof, an
   assert.equal(c.postedPriceUsd, 900);
   assert.equal(c.counterPriceUsd, 750);
   assert.ok(c.counterPriceUsd > 700, "a counter never lands on the floor");
-  // The proof says only "floor is in [650, 750]"; the buyer checks it against the published chain.
-  assert.equal(c.proof.floorAtLeast, 650);
+  // The proof says only "floor is in [700, 750]" (700 = the floor's fixed $100 grid line).
+  assert.equal(c.proof.floorAtLeast, 700);
   const loft = w.venues[1];
-  assert.equal(await verifyFloorAtLeast(loft.floorChain, 650, c.proof.atLeastWitness), true);
+  assert.equal(await verifyFloorAtLeast(loft.floorChain, 700, c.proof.atLeastWitness), true);
   assert.equal(await verifyFloorAtMost(loft.floorChain, 750, c.proof.atMostWitness), true);
-  assert.equal(await verifyFloorAtLeast(loft.floorChain, 651, c.proof.atLeastWitness), false, "the witness does not prove a tighter bound");
+  assert.equal(await verifyFloorAtLeast(loft.floorChain, 701, c.proof.atLeastWitness), false, "the witness does not prove a tighter bound");
   assert.equal(await verifyFloorAtMost(loft.floorChain, 749, c.proof.atMostWitness), false);
   assert.equal(JSON.stringify(venue).includes('"reserveFloor"'), false, "the floor is never sent");
   const again = await answerKnockOnCost({ role: "venue", vendorId: "venue", quotes: w.venues, secrets: w.venueSecrets, request: plan.request });
@@ -114,6 +114,25 @@ test("Vendor desk: repeated or inflated claims cannot walk the counter down to t
   assert.equal(Math.min(...prices), 750);
 });
 
+test("Vendor desk: varying claims across many asks does not narrow the proven floor range", async () => {
+  const w = await world();
+  // Use a floor off the $100 grid so a leak would show.
+  const venues = [w.venues[0], await quote("venue", "loft", 1000, 728, [{ id: "wk", label: "Weekday", condition: "weekday", discountUsd: 100 }], { hasCommercialKitchen: false, acousticTreatmentNeeded: true, maxLoadInWindowMinutes: 120 }, { freeCancelDays: 3 })];
+  const secrets = { ...w.venueSecrets, items: { ...w.venueSecrets.items, loft: { ...w.venueSecrets.items.loft, reserveFloor: 728 } } };
+  const plan = planCounterRound(runParetoArbiter({ venues, caterers: w.caterers, avProviders: w.avs, mandate }), mandate);
+  let best = 0;
+  let lowestCounter = Infinity;
+  for (let amountUsd = 20; amountUsd <= 500; amountUsd += 7) {
+    const r = await answerKnockOnCost({ role: "venue", vendorId: "venue", quotes: venues, secrets, request: { ...plan.request, knockOnCosts: [{ code: "NO_KITCHEN_HOTBOX", amountUsd }] } });
+    for (const c of r.counters) {
+      best = Math.max(best, c.proof.floorAtLeast);
+      lowestCounter = Math.min(lowestCounter, c.counterPriceUsd);
+    }
+  }
+  assert.equal(best, 700, "the lower bound never rises above the fixed grid line");
+  assert.ok(lowestCounter >= 728 + 1, "no counter reaches the floor");
+});
+
 test("Vendor desk refuses to run if its server floor does not match the published commitment", async () => {
   const w = await world();
   const plan = planCounterRound(runParetoArbiter({ venues: w.venues, caterers: w.caterers, avProviders: w.avs, mandate }), mandate);
@@ -129,10 +148,10 @@ test("Arbiter applies only counters with a valid proof, and only for the named r
   const answer = { ...venue, vendor: { vendorId: "venue" } };
   const accepted = await acceptCounterOffers({ answer, quotes: w.venues, plan, mandate });
   assert.equal(accepted.kept.length, 1);
-  assert.equal(accepted.kept[0].floorAtLeastUsd, 650);
+  assert.equal(accepted.kept[0].floorAtLeastUsd, 700);
   const raised = await acceptCounterOffers({ answer: { ...answer, counters: [{ ...venue.counters[0], counterPriceUsd: 950 }] }, quotes: w.venues, plan, mandate });
   assert.equal(raised.kept.length, 0, "a 'counter' above the posted price is ignored");
-  const bluff = await acceptCounterOffers({ answer: { ...answer, counters: [{ ...venue.counters[0], proof: { ...venue.counters[0].proof, floorAtLeast: 700 } }] }, quotes: w.venues, plan, mandate });
+  const bluff = await acceptCounterOffers({ answer: { ...answer, counters: [{ ...venue.counters[0], proof: { ...venue.counters[0].proof, floorAtLeast: 701 } }] }, quotes: w.venues, plan, mandate });
   assert.equal(bluff.kept.length, 0, "claiming a tighter floor than the witness proves is rejected");
   const lower = await acceptCounterOffers({ answer: { ...answer, counters: [{ ...venue.counters[0], counterPriceUsd: 740 }] }, quotes: w.venues, plan, mandate });
   assert.equal(lower.kept.length, 0, "a price the proof does not cover is rejected");
