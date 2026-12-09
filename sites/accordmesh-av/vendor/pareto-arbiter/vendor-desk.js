@@ -1,9 +1,9 @@
 // A vendor's own negotiation desk. The server half runs as one serverless function on the
-// vendor's origin (api/negotiate.js) and is the only code that sees the floors, the policy
-// and the token key (environment variable VENDOR_SEALED_SECRETS). The browser half is the
+// vendor's origin (api/negotiate.js) and is the only code that sees the floors, the chain
+// seeds, the policy and the token key (environment variable VENDOR_SEALED_SECRETS). The browser half is the
 // fetch the vendor's own pages make to it, same-origin.
 
-import { answerKnockOnCost, awardAndReveal } from "./counter-offer.js";
+import { answerKnockOnCost, awardWithProof } from "./counter-offer.js";
 
 export const DESK_PATH = "/api/negotiate";
 
@@ -20,7 +20,7 @@ export function createVendorDesk({ role, vendorId, quotesFor }) {
     try {
       const json = op === "counter"
         ? await answerKnockOnCost({ role, vendorId, quotes: issued.quotes, secrets, request: args })
-        : await awardAndReveal({ vendorId, quotes: issued.quotes, secrets, request: args });
+        : await awardWithProof({ vendorId, quotes: issued.quotes, secrets, request: args });
       return { status: 200, json: { ...json, vendor: issued.vendor } };
     } catch (error) {
       return { status: 500, json: { ok: false, reason: `Desk error: ${error.message}` } };

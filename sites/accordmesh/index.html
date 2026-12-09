@@ -33,7 +33,7 @@
             <li><strong>Describe the event.</strong> Your spending limit and notes stay in this browser.</li>
             <li><strong>Ask the three vendors.</strong> One consent card per vendor site shows exactly what is sent.</li>
             <li><strong>Ask for one counter-offer.</strong> Each vendor sees what the cheap room costs at the others and answers once.</li>
-            <li><strong>Compare and hold.</strong> Each hold is confirmed on the vendor's own site, which then reveals its sealed floor for you to check. Your name and email never pass through AccordMesh.</li>
+            <li><strong>Compare and hold.</strong> Each hold is confirmed on the vendor's own site, which then proves its sealed floor is at or below the price you agreed, without sending the floor. Your name and email never pass through AccordMesh.</li>
           </ol>
         </div>
         <div class="btn-row">
@@ -117,7 +117,7 @@
             <accord-pareto-card id="pareto-card" data-title="Best trade-offs (cost × easy to cancel × fit × local)"></accord-pareto-card>
             <div class="counter-round">
               <h3>One counter-offer round</h3>
-              <p class="subcopy">Shows each vendor the knock-on cost of the cheapest room and asks once for a better price. Each vendor's own server answers. It never goes below the floor that vendor sealed before you asked, and that floor is revealed when you confirm a hold.</p>
+              <p class="subcopy">Shows each vendor the knock-on cost of the cheapest room and asks once for a better price. Each vendor's own server answers. It never goes below the floor that vendor sealed before you asked, and each counter comes with a proof of how close it is to that floor ($100 precision), checkable against a chain the vendor published before you asked.</p>
               <button id="btn-counter-round" type="button" class="btn btn-primary" disabled>Ask each vendor for one counter-offer</button>
               <div id="counter-consent-mount"></div>
               <p id="counter-round-result" class="subcopy" role="status"></p>
@@ -127,7 +127,7 @@
 
           <section class="panel" aria-labelledby="lock-heading">
             <h2 id="lock-heading">
-              <span>3. Hold your pick (the vendor reveals its floor)</span>
+              <span>3. Hold your pick (the vendor proves the price clears its floor)</span>
               <span class="pill pill-warn">Asks you first · no card charged</span>
             </h2>
             <div id="selected-bundle-details" class="selected-box"></div>

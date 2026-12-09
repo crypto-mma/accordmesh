@@ -309,6 +309,17 @@ def main():
         assert_true(len(rogue_logs) == 0, f"Rogue origin received {len(rogue_logs)} requests — must be 0!")
         print("[E2E] PASS: Official runtime refused invalid network, cycle, over-budget request and denied rogue origin (0 rogue requests).")
 
+        # 8b. Pick a Timber Loft bundle (the room the counters were for) so the hold uses a counter price.
+        loft_id = page.evaluate("""() => {
+            const card = document.getElementById('pareto-card');
+            const root = card.shadowRoot || card;
+            const btn = [...root.querySelectorAll('button.bundle-btn')].find((b) => b.dataset.bundleId.startsWith('timber-loft__'));
+            if (!btn) return null;
+            btn.click();
+            return btn.dataset.bundleId;
+        }""")
+        assert_true(bool(loft_id), "No Timber Loft bundle on the frontier after the counter round")
+
         # 9. Lock Coalition Holds (irreversible confirmation dialog) -> Seal ECDSA Receipt -> 1-Byte Tamper Test
         page.click("#btn-lock-bundle")
         dialog = page.locator("dialog.confirm-dialog")
@@ -347,15 +358,15 @@ def main():
         assert_true("HH-" in xray_text, f"Missing HarborHall holdRef in X-Ray: {xray_text}")
         assert_true("jordan@workshop.example" not in xray_text and "Jordan Patel" not in xray_text, "PII leaked into AccordMesh X-Ray!")
         page.wait_for_function(
-            """() => document.querySelector('#xray-log')?.textContent.includes('FLOOR_REVEALED')""",
+            """() => document.querySelector('#xray-log')?.textContent.includes('FLOOR_PROVEN')""",
             timeout=10000,
         )
         reveal_items = page.locator("#floor-reveal-list li").all_inner_texts()
-        assert_true(len(reveal_items) == 1 and "matches commitment" in reveal_items[0] and "above the floor" in reveal_items[0],
-                    f"Floor reveal not verified against the earlier commitment: {reveal_items}")
-        assert_true("FLOOR_MISMATCH" not in page.locator("#xray-log").inner_text(), "Floor reveal mismatch")
+        assert_true(len(reveal_items) == 1 and "proved its floor is at most" in reveal_items[0] and "its counter-offer" in reveal_items[0] and "never sent" in reveal_items[0],
+                    f"Floor proof not verified against the published chain: {reveal_items}")
+        assert_true("FLOOR_PROOF_FAILED" not in page.locator("#xray-log").inner_text(), "Floor proof failed")
         assert_true(len(desk_calls("venue")) == 2, "Venue desk should see exactly one counter call and one award call")
-        print(f"[E2E] PASS: Cross-origin vendor write-window confirmed hold on HarborHall's origin ({ORIGINS['venue']}), returned HH-* reference with 0B PII, and its revealed floor matched the earlier commitment: {reveal_items[0]}")
+        print(f"[E2E] PASS: Cross-origin vendor write-window confirmed hold on HarborHall's origin ({ORIGINS['venue']}), returned HH-* reference with 0B PII, and proved its floor is below the agreed price without sending it: {reveal_items[0]}")
 
         # 11. Spec drawer: 6 checks PASS from live evidence; §6.5 needs a real key and a runtime peer
         #     turn, so it must stay NOT YET here (step 12's header audit is the offline evidence).

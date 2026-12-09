@@ -1,17 +1,29 @@
-// One counter-offer round on knock-on costs, plus award-time reveal of the sealed floor.
+// One counter-offer round on knock-on costs, with floor range proofs instead of a reveal.
 //
 // Buyer side (runs in the visitor's browser):
 //   planCounterRound()     which room causes costs at the other vendors, and what to ask
-//   acceptCounterOffers()  keep only counters that lower a price the buyer computed itself
-//   verifyRevealedFloor()  check a revealed floor against the commitment published earlier
+//   acceptCounterOffers()  keep only counters that lower the buyer's own computed price and
+//                          carry a valid proof of where the vendor's floor lies
+//   verifyAwardProof()     on hold, check the vendor's proof that its floor is at or below
+//                          the agreed price, against the chain it published with the quote
 //
-// Vendor side (runs only on the vendor's own server, which holds the floor and salt):
-//   answerKnockOnCost()    one counter per item, never below the floor, with a signed token
-//   awardAndReveal()       accept an agreed price and reveal the floor, or refuse below it
+// Vendor side (runs only on the vendor's own server, which holds the floor and seeds):
+//   answerKnockOnCost()    one counter per item, never at or below the floor, with an HMAC
+//                          token and a proof "floor is between L and the counter"
+//   awardWithProof()       accept the posted price or a signed counter, and prove the floor
+//                          is at or below it; anything else is refused
 //
-// Every number is computed in code on each side. Nothing here asks a model for a price.
+// The floor itself is never sent anywhere. Every number is computed in code on each side.
 
-import { canonicalJson, computeReserveCommitment, verifyReserveCommitment } from "./sealed-bid.js";
+import {
+  canonicalJson,
+  commitFloorChains,
+  computeReserveCommitment,
+  proveFloorAtLeast,
+  proveFloorAtMost,
+  verifyFloorAtLeast,
+  verifyFloorAtMost,
+} from "./sealed-bid.js";
 import { priceQuote } from "./pricing.js";
 
 const encoder = new TextEncoder();
@@ -21,7 +33,8 @@ export const KNOCK_ON_CODES = Object.freeze({
   HIGH_REVERB_ACOUSTIC_PACK: { flag: "venueNeedsAcousticPack", triggersWhen: true, role: "av", surchargeField: "highReverbAcousticKitSurcharge" },
 });
 
-const MAX_KNOCK_ON_USD = 500;
+const MAX_KNOCK_ON_USD = 500; // per code, after merging duplicates
+const PROOF_BUCKET_USD = 100; // a counter proves the floor is within this many dollars, rounded up
 
 async function hmacHex(keyHex, text) {
   if (typeof keyHex !== "string" || keyHex.length < 32) {
@@ -97,8 +110,10 @@ export function describeCounterRequest(plan) {
 }
 
 // A counter is kept only if it is for an item the buyer was quoted, names the same room,
-// and lowers the price the buyer computed itself from the vendor's public quote.
-export function acceptCounterOffers({ answer, quotes = [], plan, mandate = {} }) {
+// lowers the price the buyer computed itself from the vendor's public quote, and carries a
+// proof (checked against the floor chain published with that quote) that the vendor's floor
+// lies between floorAtLeast and the counter price.
+export async function acceptCounterOffers({ answer, quotes = [], plan, mandate = {} }) {
   const kept = [];
   const rejected = [];
   for (const c of answer?.counters || []) {
@@ -109,12 +124,19 @@ export function acceptCounterOffers({ answer, quotes = [], plan, mandate = {} })
     }
     const posted = priceQuote(quote, mandate).negotiatedPrice;
     const price = Number(c.counterPriceUsd);
+    const atLeast = Number(c.proof?.floorAtLeast);
     if (c.contextVenueItemId !== plan.request.venueItemId) {
       rejected.push({ itemId: c.itemId, reason: "counter is for a different room" });
     } else if (!Number.isInteger(price) || price <= 0 || price > posted) {
       rejected.push({ itemId: c.itemId, reason: `counter $${price} does not lower the posted $${posted}` });
     } else if (typeof c.counterToken !== "string" || c.counterToken.length !== 64) {
       rejected.push({ itemId: c.itemId, reason: "missing vendor token" });
+    } else if (!quote.floorChain) {
+      rejected.push({ itemId: c.itemId, reason: "the quote carries no floor chain to check a proof against" });
+    } else if (!Number.isInteger(atLeast) || atLeast > price
+      || !(await verifyFloorAtLeast(quote.floorChain, atLeast, c.proof.atLeastWitness))
+      || !(await verifyFloorAtMost(quote.floorChain, price, c.proof.atMostWitness))) {
+      rejected.push({ itemId: c.itemId, reason: "floor proof does not match the chain published with the quote" });
     } else {
       kept.push({
         vendorId: quote.vendorId,
@@ -125,6 +147,7 @@ export function acceptCounterOffers({ answer, quotes = [], plan, mandate = {} })
         postedPriceUsd: posted,
         counterPriceUsd: price,
         concessionUsd: posted - price,
+        floorAtLeastUsd: atLeast,
         counterToken: c.counterToken,
       });
     }
@@ -132,23 +155,15 @@ export function acceptCounterOffers({ answer, quotes = [], plan, mandate = {} })
   return { kept, rejected };
 }
 
-export async function verifyRevealedFloor({ quote, reveal, agreedPriceUsd }) {
-  if (!quote || !reveal) return { valid: false, reason: "No reveal returned." };
-  const matches = await verifyReserveCommitment({
-    vendorId: quote.vendorId,
-    itemId: quote.itemId,
-    reserveFloor: Number(reveal.reserveFloor),
-    salt: String(reveal.salt || ""),
-    commitment: quote.reserveFloorHash,
-  });
-  if (!matches) {
-    return { valid: false, reason: "Revealed floor and salt do not hash to the commitment the vendor published with its quote." };
+export async function verifyAwardProof({ quote, award }) {
+  if (!quote || !award) return { valid: false, reason: "No award returned." };
+  if (!quote.floorChain) return { valid: false, reason: "The quote carries no floor chain." };
+  const price = Number(award.agreedPriceUsd);
+  const ok = await verifyFloorAtMost(quote.floorChain, price, award.proof?.atMostWitness);
+  if (!ok) {
+    return { valid: false, reason: "The vendor's proof does not match the floor chain it published with its quote." };
   }
-  const floor = Number(reveal.reserveFloor);
-  if (Number(agreedPriceUsd) < floor) {
-    return { valid: false, reason: `Agreed $${agreedPriceUsd} is below the revealed floor $${floor}.` };
-  }
-  return { valid: true, floor, marginUsd: Number(agreedPriceUsd) - floor };
+  return { valid: true, agreedPriceUsd: price };
 }
 
 // ---------- Vendor side (server only) ----------
@@ -161,79 +176,82 @@ function validateCounterRequest(r) {
   return null;
 }
 
-function itemFloor(secrets, itemId) {
+function itemSecrets(secrets, itemId) {
   const entry = secrets?.items?.[itemId];
-  if (!entry || !Number.isFinite(Number(entry.reserveFloor)) || !entry.salt) {
+  if (!entry || !Number.isFinite(Number(entry.reserveFloor)) || !entry.salt || !entry.chainSeedLow || !entry.chainSeedUp) {
     throw new Error(`No sealed floor configured for ${itemId}.`);
   }
-  return { reserveFloor: Number(entry.reserveFloor), salt: String(entry.salt) };
+  return { reserveFloor: Number(entry.reserveFloor), salt: String(entry.salt), seedLow: entry.chainSeedLow, seedUp: entry.chainSeedUp };
 }
 
-// Refuses to run if the server's floor does not match the commitment the public site ships.
-async function assertCommitmentMatches(vendorId, quote, secrets) {
-  const { reserveFloor, salt } = itemFloor(secrets, quote.itemId);
-  const expected = await computeReserveCommitment({ vendorId, itemId: quote.itemId, reserveFloor, salt });
-  if (expected !== quote.reserveFloorHash) {
+// Refuses to run if the server's floor does not match what the public site ships.
+async function checkedFloor(vendorId, quote, secrets) {
+  const s = itemSecrets(secrets, quote.itemId);
+  const expected = await computeReserveCommitment({ vendorId, itemId: quote.itemId, reserveFloor: s.reserveFloor, salt: s.salt });
+  const chain = await commitFloorChains({ vendorId, itemId: quote.itemId, reserveFloor: s.reserveFloor, cap: quote.floorChain?.cap, seedLow: s.seedLow, seedUp: s.seedUp });
+  if (expected !== quote.reserveFloorHash || chain.low !== quote.floorChain?.low || chain.up !== quote.floorChain?.up) {
     throw new Error(`Server floor for ${quote.itemId} does not match the published commitment.`);
   }
-  return reserveFloor;
+  return s;
+}
+
+// The venue merges duplicate claims, keeps only codes its own room can cause, and caps each.
+function venuePressure(room, knockOnCosts) {
+  const perCode = new Map();
+  for (const k of Array.isArray(knockOnCosts) ? knockOnCosts : []) {
+    if (!k || perCode.has(k.code)) continue;
+    const amount = Math.max(0, Math.min(MAX_KNOCK_ON_USD, Math.round(Number(k.amountUsd) || 0)));
+    if (k.code === "NO_KITCHEN_HOTBOX" && room.coupling?.hasCommercialKitchen === false) perCode.set(k.code, amount);
+    if (k.code === "HIGH_REVERB_ACOUSTIC_PACK" && room.coupling?.acousticTreatmentNeeded === true) perCode.set(k.code, amount);
+  }
+  return [...perCode.values()].reduce((s, v) => s + v, 0);
 }
 
 // role: "venue" | "catering" | "av". quotes: this vendor's own committed quotes for the
-// request's date and headcount. secrets: { items: {itemId: {reserveFloor, salt}}, policy: {knockOnShare}, tokenKey }.
+// request's date and headcount. secrets: { items: {itemId: {reserveFloor, salt, chainSeedLow,
+// chainSeedUp}}, policy: {knockOnShare, maxRoomShare}, tokenKey }.
 export async function answerKnockOnCost({ role, vendorId, quotes, secrets, request }) {
   const invalid = validateCounterRequest(request);
   if (invalid) return { ok: false, reason: invalid };
   const share = Number(secrets?.policy?.knockOnShare);
-  if (!(share > 0 && share <= 1)) throw new Error("Vendor desk policy is missing.");
+  const maxRoomShare = Number(secrets?.policy?.maxRoomShare);
+  if (!(share > 0 && share <= 1) || !(maxRoomShare > 0 && maxRoomShare < 1)) throw new Error("Vendor desk policy is missing.");
   const mandate = { date: request.date, headcount: Number(request.headcount) };
 
   let targets = [];
-  let pressureUsd = 0;
+  let pressureFor = () => 0;
   let basis = "";
   if (role === "venue") {
     const room = quotes.find((q) => q.itemId === request.venueItemId);
     if (!room) return { ok: false, reason: `Unknown room id "${request.venueItemId}".` };
-    // The venue only accepts knock-on claims its own room's features can cause, each capped.
-    for (const k of Array.isArray(request.knockOnCosts) ? request.knockOnCosts : []) {
-      const amount = Math.max(0, Math.min(MAX_KNOCK_ON_USD, Math.round(Number(k?.amountUsd) || 0)));
-      if (k?.code === "NO_KITCHEN_HOTBOX" && room.coupling?.hasCommercialKitchen === false) pressureUsd += amount;
-      if (k?.code === "HIGH_REVERB_ACOUSTIC_PACK" && room.coupling?.acousticTreatmentNeeded === true) pressureUsd += amount;
-    }
+    const pressure = venuePressure(room, request.knockOnCosts);
     targets = [room];
-    basis = `${room.itemName} causes $${pressureUsd} at the other vendors`;
+    pressureFor = () => pressure;
+    basis = `${room.itemName} adds $${pressure} at the other vendors`;
   } else {
-    const code = Object.keys(KNOCK_ON_CODES).find((c) => KNOCK_ON_CODES[c].role === role);
-    const rule = KNOCK_ON_CODES[code];
+    const rule = Object.values(KNOCK_ON_CODES).find((r) => r.role === role);
     if (!rule) return { ok: false, reason: `Unknown vendor role "${role}".` };
     if (request[rule.flag] !== rule.triggersWhen) {
       return { ok: true, counters: [], note: "That room adds no extra cost on our side, so our posted prices stand." };
     }
     targets = quotes;
+    pressureFor = (quote) => Math.round(Number(quote.coupling?.[rule.surchargeField] || 0));
     basis = "our own surcharge for that room";
   }
 
   const counters = [];
   for (const quote of targets) {
-    const floor = await assertCommitmentMatches(vendorId, quote, secrets);
+    const s = await checkedFloor(vendorId, quote, secrets);
     const posted = priceQuote(quote, mandate).negotiatedPrice;
-    let pressure = pressureUsd;
-    if (role !== "venue") {
-      const field = Object.values(KNOCK_ON_CODES).find((r) => r.role === role).surchargeField;
-      pressure = Math.round(Number(quote.coupling?.[field] || 0));
-    }
-    const room = Math.max(0, posted - floor);
-    const concession = Math.min(room, Math.round(share * pressure));
+    // Room is measured from the lowest posted price this item can have, so it does not move
+    // with the date or guest count, and the vendor never gives more than a private share of it.
+    const lowestPosted = quote.listPrice - Number(quote.maxConcessionUsd || 0);
+    const room = Math.max(0, lowestPosted - s.reserveFloor);
+    const concession = Math.min(Math.floor(maxRoomShare * room), Math.round(share * pressureFor(quote)));
     if (concession <= 0) continue;
     const counterPriceUsd = posted - concession;
-    const tokenFields = {
-      vendorId,
-      itemId: quote.itemId,
-      date: request.date,
-      headcount: Number(request.headcount),
-      contextVenueItemId: request.venueItemId,
-      counterPriceUsd,
-    };
+    const gap = counterPriceUsd - s.reserveFloor; // > 0 by construction
+    const floorAtLeast = Math.max(0, counterPriceUsd - Math.ceil(gap / PROOF_BUCKET_USD) * PROOF_BUCKET_USD);
     counters.push({
       itemId: quote.itemId,
       itemName: quote.itemName,
@@ -242,21 +260,33 @@ export async function answerKnockOnCost({ role, vendorId, quotes, secrets, reque
       counterPriceUsd,
       concessionUsd: concession,
       reason: `One-time counter for this combination, based on ${basis}.`,
-      counterToken: await hmacHex(secrets.tokenKey, counterTokenBody(tokenFields)),
+      proof: {
+        floorAtLeast,
+        atLeastWitness: await proveFloorAtLeast({ vendorId, itemId: quote.itemId, reserveFloor: s.reserveFloor, seedLow: s.seedLow, bound: floorAtLeast }),
+        atMostWitness: await proveFloorAtMost({ vendorId, itemId: quote.itemId, reserveFloor: s.reserveFloor, cap: quote.floorChain.cap, seedUp: s.seedUp, bound: counterPriceUsd }),
+      },
+      counterToken: await hmacHex(secrets.tokenKey, counterTokenBody({
+        vendorId,
+        itemId: quote.itemId,
+        date: request.date,
+        headcount: Number(request.headcount),
+        contextVenueItemId: request.venueItemId,
+        counterPriceUsd,
+      })),
     });
   }
   return {
     ok: true,
     counters,
     note: counters.length
-      ? "One round only: asking again returns the same counter. The floor stays sealed until you confirm a hold."
+      ? `One round. Each counter comes with a proof that our floor is within $${PROOF_BUCKET_USD}-step of it; the floor itself is never sent.`
       : "No room to move on that combination; our posted prices stand.",
   };
 }
 
-// Called from the vendor's own hold window after the visitor confirms. Reveals the floor
-// only for a price the vendor accepts: its posted price, or a counter it signed.
-export async function awardAndReveal({ vendorId, quotes, secrets, request }) {
+// Called from the vendor's own hold window after the visitor confirms. Accepts exactly the
+// posted price or a counter this desk signed, and proves the floor is at or below it.
+export async function awardWithProof({ vendorId, quotes, secrets, request }) {
   const quote = quotes.find((q) => q.itemId === request?.itemId);
   if (!quote) return { ok: false, reason: `Unknown item id "${request?.itemId}".` };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(request.date || ""))) return { ok: false, reason: "Provide a valid YYYY-MM-DD event date." };
@@ -264,7 +294,7 @@ export async function awardAndReveal({ vendorId, quotes, secrets, request }) {
   const agreed = Number(request.agreedPriceUsd);
   if (!Number.isInteger(agreed) || agreed <= 0) return { ok: false, reason: "agreedPriceUsd must be a whole dollar amount." };
 
-  const floor = await assertCommitmentMatches(vendorId, quote, secrets);
+  const s = await checkedFloor(vendorId, quote, secrets);
   const posted = priceQuote(quote, { date: request.date, headcount }).negotiatedPrice;
   let basis = "posted";
   if (request.counterToken) {
@@ -280,17 +310,18 @@ export async function awardAndReveal({ vendorId, quotes, secrets, request }) {
       return { ok: false, reason: "That counter-offer token is not one we issued for this price, date and room." };
     }
     basis = "counter";
-  } else if (agreed < posted) {
-    return { ok: false, reason: `$${agreed} is below our posted $${posted} for this date. Ask for a counter-offer first.` };
+  } else if (agreed !== posted) {
+    return { ok: false, reason: `Our price for this date is $${posted}; a different price needs a counter-offer token.` };
   }
-  if (agreed < floor) {
+  if (agreed <= s.reserveFloor) {
     return { ok: false, reason: `We cannot accept $${agreed} for ${quote.itemName}.` };
   }
-  const { salt } = itemFloor(secrets, quote.itemId);
   return {
     ok: true,
     basis,
     agreedPriceUsd: agreed,
-    reveal: { vendorId, itemId: quote.itemId, reserveFloor: floor, salt, reserveCommitment: quote.reserveFloorHash },
+    proof: {
+      atMostWitness: await proveFloorAtMost({ vendorId, itemId: quote.itemId, reserveFloor: s.reserveFloor, cap: quote.floorChain.cap, seedUp: s.seedUp, bound: agreed }),
+    },
   };
 }

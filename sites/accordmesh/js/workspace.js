@@ -15,7 +15,7 @@ import {
   signCoalitionReceipt,
   verifyAgentFacts,
   verifyCoalitionReceipt,
-  verifyRevealedFloor,
+  verifyAwardProof,
 } from "../vendor/pareto-arbiter/index.js";
 import { PEER_KEY_PINS } from "./peer-key-pins.js";
 import { loadRuntimeForProbes, runSpecProbes } from "./spec-probes.js";
@@ -94,7 +94,7 @@ export function describeCounterRound({ before, after, counters = [], venueItemId
     const range = Math.min(...cuts) === Math.max(...cuts) ? usd(cuts[0]) : `${usd(Math.min(...cuts))}–${usd(Math.max(...cuts))}`;
     return `${name} cut ${range}${list.length > 1 ? ` on each of ${list.length} items` : ` on ${list[0].itemName}`}`;
   });
-  let text = `One round: ${parts.join("; ")}.`;
+  let text = `One round: ${parts.join("; ")}. Each counter came with a proof of how close it is to that vendor's sealed floor.`;
   if (roomBefore && roomAfter) {
     text += ` ${venueItemName}'s cheapest event went from ${usd(roomBefore.totalCost)} to ${usd(roomAfter.totalCost)}`;
     if (rivalAfter) {
@@ -112,7 +112,7 @@ export function describeCounterRound({ before, after, counters = [], venueItemId
     const changed = before.recommended && before.recommended.bundleId !== rec.bundleId;
     text += ` Under your priorities the pick ${changed ? "is now" : "is still"} ${recRoom} (${usd(rec.totalCost)}, ${rec.minFreeCancelDays}-day free cancellation).`;
     if (!changed && roomAfter && roomAfter.totalCost < rec.totalCost) {
-      text += ` ${venueItemName} is now the lowest-cost option on the chart, but its counter-offers leave the vendors almost nothing above their floors (by this page's estimate), and the pick favours a deal every side can live with; it also allows only ${roomAfter.minFreeCancelDays} days of free cancellation.`;
+      text += ` ${venueItemName} is now marked Lowest Cost. The pick is a fair-deal score that also counts what each vendor keeps, so a deal that pushes all three vendors hard ranks lower, and the loft allows only ${roomAfter.minFreeCancelDays} days of free cancellation. Choose its card if price is all that matters.`;
     }
   }
   return text;
@@ -292,7 +292,7 @@ export class AccordWorkspace {
         }
         : (this.paretoResult ? { request: planCounterRound(this.baselineResult || this.paretoResult, this.mandate)?.request || null, acceptedCounters: [] } : null),
       holdArguments: this.holdArgumentsForSelected(),
-      floorReveals: Object.fromEntries(Object.entries(this.floorReveals).map(([k, v]) => [k, { valid: v.valid, floor: v.floor ?? null, reason: v.reason || null }])),
+      floorProofs: Object.fromEntries(Object.entries(this.floorReveals).map(([k, v]) => [k, { valid: v.valid, agreedPriceUsd: v.agreedPriceUsd ?? null, reason: v.reason || null }])),
       lockedReceiptDigest: this.lockedReceipt ? this.lockedReceipt.rootDigest : null,
       holdReferences: this.holdReferences,
       policies: {
@@ -722,13 +722,13 @@ export class AccordWorkspace {
 
   // Keeps a vendor's counter only if it lowers the price this page computed from that
   // vendor's own public quote. Used by the no-key run and by the assistant path.
-  applyCounterAnswer(peerKey, answer, plan) {
+  async applyCounterAnswer(peerKey, answer, plan) {
     const peer = this.peers.find((p) => p.key === peerKey);
     if (!answer?.ok) {
       this.logXray("COUNTER_REFUSED", peer?.origin || peerKey, `${peer?.label || peerKey}: ${answer?.reason || "no answer"}`);
       return { kept: [], rejected: [] };
     }
-    const result = acceptCounterOffers({ answer, quotes: this.quotesByVendor[peerKey], plan, mandate: this.mandate });
+    const result = await acceptCounterOffers({ answer, quotes: this.quotesByVendor[peerKey], plan, mandate: this.mandate });
     const round = this.counterRound;
     round.answers[peerKey] = { note: answer.note || "", kept: result.kept.length };
     round.counters = round.counters.filter((c) => c.vendorId !== answer.vendor?.vendorId).concat(result.kept);
@@ -737,7 +737,7 @@ export class AccordWorkspace {
       "COUNTER_OFFER",
       peer?.origin || peerKey,
       result.kept.length
-        ? `${peer?.label || peerKey} answered once: ${result.kept.map((c) => `${c.itemName} $${c.postedPriceUsd} → $${c.counterPriceUsd}`).join(", ")}. Priced on its own server; floor still sealed.`
+        ? `${peer?.label || peerKey} answered once: ${result.kept.map((c) => `${c.itemName} $${c.postedPriceUsd} → $${c.counterPriceUsd} (floor proven ≥ $${c.floorAtLeastUsd})`).join(", ")}. Priced on its own server; proofs checked against its published chain; floor never sent.`
         : `${peer?.label || peerKey}: ${answer.note || "no counter."}`,
     );
     for (const r of result.rejected) {
@@ -806,7 +806,7 @@ export class AccordWorkspace {
       }
       const planned = entry.registry.prepare({ kind: "action", action: action.ref, arguments: { ...plan.request } });
       const receipts = await entry.registry.execute(planned, async () => true, `${this.sessionId}-counter-${peer.key}`);
-      this.applyCounterAnswer(peer.key, receipts?.[0]?.result, plan);
+      await this.applyCounterAnswer(peer.key, receipts?.[0]?.result, plan);
     }
     this.counterRound.done = true;
     const out = this.finishCounterRound("counter_offer_round");
@@ -820,9 +820,14 @@ export class AccordWorkspace {
   }
 
   // Assistant path: a vendor agent called answer_knock_on_cost through the runtime.
-  ingestCounterAnswerFromRuntime(vendorHint, answer) {
+  async ingestCounterAnswerFromRuntime(vendorHint, answer) {
     const peerKey = this.peerKeyFromHint(vendorHint);
     if (!peerKey || !this.hasAllVendorQuotes()) return { ok: false, reason: "Quotes from all three vendors come first." };
+    // One round: a vendor's second answer, or any answer after the round closed, is ignored.
+    if (this.counterRound?.done || this.counterRound?.answers?.[peerKey]) {
+      this.logXray("COUNTER_IGNORED", peerKey, "One round only: this vendor already answered.");
+      return { ok: false, reason: "One round only." };
+    }
     const request = answer?.request;
     const plan = planCounterRound(this.baselineResult || this.paretoResult, this.mandate);
     if (!plan) return { ok: false, reason: "No knock-on cost to negotiate." };
@@ -830,7 +835,7 @@ export class AccordWorkspace {
     if (request && request.venueItemId && request.venueItemId !== plan.request.venueItemId) {
       return { ok: false, reason: "Counter is for a different room." };
     }
-    this.applyCounterAnswer(peerKey, answer, this.counterRound.plan);
+    await this.applyCounterAnswer(peerKey, answer, this.counterRound.plan);
     this.counterRound.done = Object.keys(this.counterRound.answers).length >= 3;
     return this.finishCounterRound("assistant_counter_offer");
   }
@@ -843,36 +848,38 @@ export class AccordWorkspace {
     return null;
   }
 
-  // On hold, the vendor's own server revealed its floor. Check it against the commitment
-  // that came with the vendor's quote, before any hold, and against the agreed price.
+  // On hold, the vendor's own server proves its floor is at or below the agreed price, using
+  // the hash chain it published with its quote before any request. The floor is never sent.
   async verifyHoldReveal(peerKey, holdResult) {
     const quote = this.quotesByVendor[peerKey]?.find((q) => q.itemId === holdResult?.itemId);
     const award = holdResult?.award;
     if (!award) {
-      this.floorReveals[peerKey] = { valid: false, reason: "The vendor returned no floor with this hold." };
+      this.floorReveals[peerKey] = { valid: false, reason: "The vendor returned no proof with this hold." };
       return this.floorReveals[peerKey];
     }
-    const check = await verifyRevealedFloor({ quote, reveal: award.reveal, agreedPriceUsd: award.agreedPriceUsd });
+    const check = await verifyAwardProof({ quote, award });
+    const counter = this.counterRound?.counters?.find((c) => c.vendorId === quote?.vendorId && c.itemId === quote?.itemId && c.counterPriceUsd === award.agreedPriceUsd);
     this.floorReveals[peerKey] = {
       ...check,
       itemName: quote?.itemName || holdResult.itemName,
       vendorName: quote?.vendorName || holdResult.vendorName,
       agreedPriceUsd: award.agreedPriceUsd,
       basis: award.basis,
-      commitment: quote?.reserveFloorHash || "",
+      floorAtLeastUsd: counter?.floorAtLeastUsd ?? null,
+      commitment: quote?.floorChain?.up || "",
     };
     this.logXray(
-      check.valid ? "FLOOR_REVEALED" : "FLOOR_MISMATCH",
+      check.valid ? "FLOOR_PROVEN" : "FLOOR_PROOF_FAILED",
       quote?.vendorOrigin || peerKey,
       check.valid
-        ? `${quote.vendorName} revealed its floor for ${quote.itemName}: $${check.floor}. It hashes to the commitment it sent before you asked (${quote.reserveFloorHash.slice(0, 12)}…), and your $${award.agreedPriceUsd} is $${check.marginUsd} above it.`
+        ? `${quote.vendorName} proved its floor for ${quote.itemName} is at most your $${award.agreedPriceUsd} (${award.basis === "counter" ? "its counter-offer" : "its posted price"}), against the chain it published before you asked (${quote.floorChain.up.slice(0, 12)}…). The floor itself was not sent.`
         : `${holdResult.vendorName || peerKey}: ${check.reason}`,
     );
     await appendReceiptEvent(this.chain, {
-      type: check.valid ? "FLOOR_REVEALED" : "FLOOR_MISMATCH",
+      type: check.valid ? "FLOOR_PROVEN" : "FLOOR_PROOF_FAILED",
       origin: quote?.vendorOrigin || peerKey,
-      summary: check.valid ? `Floor $${check.floor} for ${quote.itemName} matches commitment; agreed $${award.agreedPriceUsd} (${award.basis}).` : check.reason,
-      payload: { itemId: holdResult.itemId, agreedPriceUsd: award.agreedPriceUsd, floor: check.floor ?? null, commitment: quote?.reserveFloorHash || null },
+      summary: check.valid ? `${quote.itemName}: floor proven at or below agreed $${award.agreedPriceUsd} (${award.basis}).` : check.reason,
+      payload: { itemId: holdResult.itemId, agreedPriceUsd: award.agreedPriceUsd, chain: quote?.floorChain?.up || null },
     });
     this.renderAll();
     return this.floorReveals[peerKey];
@@ -917,6 +924,7 @@ export class AccordWorkspace {
       payload: { probes: probes.map(({ id, passed }) => ({ id, passed })) },
     });
     this.renderAll();
+    if (typeof document !== "undefined") document.getElementById("spec-heading")?.scrollIntoView({ block: "start", behavior: "smooth" });
     return { ok: passed, probes };
   }
 
@@ -1367,7 +1375,7 @@ export class AccordWorkspace {
     }
     for (const c of this.counterRound.counters) {
       const li = document.createElement("li");
-      li.textContent = `${c.vendorName} · ${c.itemName}: $${c.postedPriceUsd.toLocaleString()} → $${c.counterPriceUsd.toLocaleString()} (only with ${this.counterRound.plan.venueItemName}; floor sealed until hold)`;
+      li.textContent = `${c.vendorName} · ${c.itemName}: $${c.postedPriceUsd.toLocaleString()} → $${c.counterPriceUsd.toLocaleString()} (only with ${this.counterRound.plan.venueItemName}). Proven: its floor is between $${c.floorAtLeastUsd.toLocaleString()} and $${c.counterPriceUsd.toLocaleString()}, so at most $${(c.counterPriceUsd - c.floorAtLeastUsd).toLocaleString()} more was possible.`;
       list.append(li);
     }
     for (const r of this.counterRound.rejected) {
@@ -1392,7 +1400,7 @@ export class AccordWorkspace {
     box.replaceChildren();
     const lines = [
       `Selected Coalition: ${bundle.label}`,
-      `Total Negotiated Cost: $${bundle.totalCost.toLocaleString()} (List $${bundle.listTotal.toLocaleString()} − Concessions $${bundle.negotiatedDiscount.toLocaleString()} + Coupling $${bundle.couplingSurcharge.toLocaleString()})`,
+      `Total: $${bundle.totalCost.toLocaleString()} (list $${bundle.listTotal.toLocaleString()} − posted discounts${Object.values(bundle.components).some((c) => c.counter) ? " and counter-offers" : ""} $${bundle.negotiatedDiscount.toLocaleString()} + costs the vendors add for each other $${bundle.couplingSurcharge.toLocaleString()})`,
       ...["venue", "catering", "av"].map((k) => {
         const c = bundle.components[k];
         const label = { venue: "Venue", catering: "Catering", av: "AV" }[k];
@@ -1416,8 +1424,8 @@ export class AccordWorkspace {
         const li = document.createElement("li");
         li.className = r.valid ? "" : "bad";
         li.textContent = r.valid
-          ? `${r.vendorName} · ${r.itemName}: floor revealed $${r.floor.toLocaleString()}, matches commitment ${r.commitment.slice(0, 12)}…; you agreed $${r.agreedPriceUsd.toLocaleString()} (${r.basis === "counter" ? "its counter-offer" : "its posted price"}), $${r.marginUsd.toLocaleString()} above the floor.`
-          : `${r.vendorName || "Vendor"}: floor check FAILED (${r.reason})`;
+          ? `${r.vendorName} · ${r.itemName}: proved its floor is at most your $${r.agreedPriceUsd.toLocaleString()} (${r.basis === "counter" ? "its counter-offer" : "its posted price"})${r.floorAtLeastUsd !== null ? ` and at least $${r.floorAtLeastUsd.toLocaleString()}` : ""}, checked against chain ${r.commitment.slice(0, 12)}…. The floor itself was never sent.`
+          : `${r.vendorName || "Vendor"}: floor proof FAILED (${r.reason})`;
         revealList.append(li);
       }
     }
