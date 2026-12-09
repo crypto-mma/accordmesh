@@ -1,6 +1,7 @@
 // HarborHall Loft vendor-owned confirmation window for cross-origin conditional holds.
 // Visitor enters personal contact details directly on HarborHall's origin; caller agent receives only holdReference.
 import { VENDOR_META, VenueStore } from "../js/store.js";
+import { callVendorDesk } from "../vendor/pareto-arbiter/vendor-desk.js";
 
 export class WriteWindow {
   static CALLERS = [
@@ -32,6 +33,9 @@ export class WriteWindow {
           date: { type: "string", format: "date", description: "Event date in YYYY-MM-DD format." },
           headcount: { type: "integer", minimum: 5, maximum: 120, description: "Guest count." },
           coalitionSessionId: { type: "string", minLength: 1, maxLength: 80, description: "Optional AccordMesh coalition reference." },
+          agreedPriceUsd: { type: "integer", minimum: 1, maximum: 100000, description: "Price agreed in the comparison: the posted price, or a counter-offer this vendor signed." },
+          contextVenueItemId: { type: "string", minLength: 1, maxLength: 80, description: "Room the counter-offer was made for (only with counterToken)." },
+          counterToken: { type: "string", minLength: 64, maxLength: 64, description: "Token this vendor returned with its counter-offer." },
         },
       },
       execute: WriteWindow.start,
@@ -47,7 +51,9 @@ export class WriteWindow {
     const state = {
       store,
       request: args,
-      summaryLines: check.summaryLines,
+      summaryLines: args.agreedPriceUsd
+        ? [...check.summaryLines, `Agreed price: $${Number(args.agreedPriceUsd).toLocaleString()} (${args.counterToken ? "our one-time counter-offer" : "our posted price"}). We check it before the hold is placed.`]
+        : check.summaryLines,
       caller: WriteWindow.hostOf(context?.callerOrigin),
       done: false,
     };
@@ -131,14 +137,35 @@ export class WriteWindow {
     actions.append(submitBtn, cancelBtn);
     form.append(actions);
 
-    form.addEventListener("submit", (event) => {
+    form.addEventListener("submit", async (event) => {
       event.preventDefault();
-      if (state.done) return;
+      if (state.done || state.pending) return;
       const details = { name: inputs.name.value, email: inputs.email.value };
       const errs = state.store.detailErrors(state.request, details);
       if (Object.keys(errs).length) {
         errBox.textContent = Object.values(errs).join(" ");
         return;
+      }
+      // Award: our own server checks the agreed price against the sealed floor and, if it
+      // accepts, reveals the floor so the caller can check it against our commitment.
+      let award = null;
+      if (state.request.agreedPriceUsd) {
+        state.pending = true;
+        submitBtn.disabled = true;
+        const r = state.request;
+        award = await callVendorDesk("award", {
+          itemId: r.itemId,
+          date: r.date,
+          headcount: r.headcount,
+          agreedPriceUsd: r.agreedPriceUsd,
+          ...(r.counterToken ? { counterToken: r.counterToken, contextVenueItemId: r.contextVenueItemId || "" } : {}),
+        }).catch((error) => ({ ok: false, reason: error.message }));
+        state.pending = false;
+        submitBtn.disabled = false;
+        if (!award.ok) {
+          errBox.textContent = `Price not accepted: ${award.reason}`;
+          return;
+        }
       }
       const done = state.store.placeHold(state.request, details);
       state.done = true;
@@ -150,10 +177,17 @@ export class WriteWindow {
       const rp = document.createElement("p");
       rp.textContent = `${done.itemName} held for ${done.holdExpiresHours} hours. Returning reference (zero PII) to ${state.caller}.`;
       receipt.append(rh, rp);
+      if (award?.reveal) {
+        const fp = document.createElement("p");
+        fp.className = "floor-reveal";
+        fp.textContent = `Our sealed floor for ${done.itemName} was $${award.reveal.reserveFloor.toLocaleString()}. You agreed $${award.agreedPriceUsd.toLocaleString()}, $${(award.agreedPriceUsd - award.reveal.reserveFloor).toLocaleString()} above it. The floor and its salt go back with the reference so the caller can check them against the commitment we published with the quote.`;
+        receipt.append(fp);
+      }
       main.append(receipt);
       // Explicitly omit visitor PII from the cross-origin response.
       state.resolve({
         ok: true,
+        ...(award ? { award: { basis: award.basis, agreedPriceUsd: award.agreedPriceUsd, reveal: award.reveal } } : {}),
         holdReference: done.holdReference,
         vendorId: done.vendorId,
         vendorName: done.vendorName,

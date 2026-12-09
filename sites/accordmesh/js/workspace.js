@@ -2,16 +2,20 @@
 // deterministic 4-objective Pareto Arbiter, NANDA AgentFacts offline verification, and ECDSA P-256 hash-chained receipts.
 
 import {
+  acceptCounterOffers,
   appendReceiptEvent,
   buildSafePublicBrief,
+  describeCounterRequest,
   createReceiptChain,
   generateSigningKeyPair,
   inspectEgressMessage,
   normalizeWeights,
+  planCounterRound,
   runParetoArbiter,
   signCoalitionReceipt,
   verifyAgentFacts,
   verifyCoalitionReceipt,
+  verifyRevealedFloor,
 } from "../vendor/pareto-arbiter/index.js";
 import { PEER_KEY_PINS } from "./peer-key-pins.js";
 import { loadRuntimeForProbes, runSpecProbes } from "./spec-probes.js";
@@ -66,6 +70,54 @@ export function describeCouplingInsight(bundles = [], totalEvaluated = 0) {
     + `(${bestWithCheap.minFreeCancelDays} vs ${cheapestEvent.minFreeCancelDays} days). No single vendor's site could show you this.`;
 }
 
+// What one counter-offer round changed, from the before and after results. Every number
+// comes from the evaluated bundles and the accepted counters.
+export function describeCounterRound({ before, after, counters = [], venueItemId, venueItemName }) {
+  const usd = (n) => `$${Math.round(n).toLocaleString("en-US")}`;
+  if (!before || !after) return "";
+  if (!counters.length) {
+    return `No vendor moved: every posted price for ${venueItemName} combinations stands.`;
+  }
+  const cheapest = (result, pred) => result.allBundles.filter((b) => b.feasible && pred(b)).sort((a, b) => a.totalCost - b.totalCost)[0];
+  const withRoom = (b) => b.components.venue.itemId === venueItemId;
+  const roomBefore = cheapest(before, withRoom);
+  const roomAfter = cheapest(after, withRoom);
+  const rivalAfter = cheapest(after, (b) => !withRoom(b));
+  const byVendor = new Map();
+  for (const c of counters) {
+    const list = byVendor.get(c.vendorName) || [];
+    list.push(c);
+    byVendor.set(c.vendorName, list);
+  }
+  const parts = [...byVendor.entries()].map(([name, list]) => {
+    const cuts = list.map((c) => c.concessionUsd);
+    const range = Math.min(...cuts) === Math.max(...cuts) ? usd(cuts[0]) : `${usd(Math.min(...cuts))}–${usd(Math.max(...cuts))}`;
+    return `${name} cut ${range}${list.length > 1 ? ` on each of ${list.length} items` : ` on ${list[0].itemName}`}`;
+  });
+  let text = `One round: ${parts.join("; ")}.`;
+  if (roomBefore && roomAfter) {
+    text += ` ${venueItemName}'s cheapest event went from ${usd(roomBefore.totalCost)} to ${usd(roomAfter.totalCost)}`;
+    if (rivalAfter) {
+      const gap = roomAfter.totalCost - rivalAfter.totalCost;
+      text += gap < 0
+        ? `, now ${usd(-gap)} less than the best without it (${usd(rivalAfter.totalCost)}).`
+        : `, still ${usd(gap)} more than the best without it (${usd(rivalAfter.totalCost)}).`;
+    } else {
+      text += ".";
+    }
+  }
+  const rec = after.recommended;
+  if (rec) {
+    const recRoom = rec.components.venue.itemName;
+    const changed = before.recommended && before.recommended.bundleId !== rec.bundleId;
+    text += ` Under your priorities the pick ${changed ? "is now" : "is still"} ${recRoom} (${usd(rec.totalCost)}, ${rec.minFreeCancelDays}-day free cancellation).`;
+    if (!changed && roomAfter && roomAfter.totalCost < rec.totalCost) {
+      text += ` ${venueItemName} is now the lowest-cost option on the chart, but its counter-offers leave the vendors almost nothing above their floors (by this page's estimate), and the pick favours a deal every side can live with; it also allows only ${roomAfter.minFreeCancelDays} days of free cancellation.`;
+    }
+  }
+  return text;
+}
+
 export class AccordWorkspace {
   constructor() {
     this.stateVersion = 1;
@@ -99,6 +151,9 @@ export class AccordWorkspace {
     this.nandaFactsResults = {};
     this.remoteRegistries = new Map();
     this.paretoResult = null;
+    this.baselineResult = null; // same comparison without counter-offers
+    this.counterRound = null; // { plan, answers, counters, rejected }
+    this.floorReveals = {}; // peerKey -> verification of the floor revealed on hold
     this.selectedBundleId = null;
     this.userSelectedBundle = false;
     this.lockedReceipt = null;
@@ -230,6 +285,14 @@ export class AccordWorkspace {
         objectives: b.objectives,
       })),
       selectedBundleId: this.selectedBundleId,
+      counterRound: this.counterRound
+        ? {
+          request: this.counterRound.plan.request,
+          acceptedCounters: this.counterRound.counters.map(({ vendorName, itemId, postedPriceUsd, counterPriceUsd }) => ({ vendorName, itemId, postedPriceUsd, counterPriceUsd })),
+        }
+        : (this.paretoResult ? { request: planCounterRound(this.baselineResult || this.paretoResult, this.mandate)?.request || null, acceptedCounters: [] } : null),
+      holdArguments: this.holdArgumentsForSelected(),
+      floorReveals: Object.fromEntries(Object.entries(this.floorReveals).map(([k, v]) => [k, { valid: v.valid, floor: v.floor ?? null, reason: v.reason || null }])),
       lockedReceiptDigest: this.lockedReceipt ? this.lockedReceipt.rootDigest : null,
       holdReferences: this.holdReferences,
       policies: {
@@ -349,7 +412,7 @@ export class AccordWorkspace {
       };
     }
     const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
-    this.paretoResult = runParetoArbiter({
+    const arbiterInput = {
       venues: this.quotesByVendor.venue,
       caterers: this.quotesByVendor.catering,
       avProviders: this.quotesByVendor.av,
@@ -358,7 +421,10 @@ export class AccordWorkspace {
         maxBudget: this.privateVault.maxBudget,
         weights: this.privateVault.weights,
       },
-    });
+    };
+    const counters = this.counterRound?.counters || [];
+    this.baselineResult = runParetoArbiter(arbiterInput);
+    this.paretoResult = counters.length ? runParetoArbiter({ ...arbiterInput, counterOffers: counters }) : this.baselineResult;
     const elapsedMs = Math.max(0.1, Math.round(((typeof performance !== "undefined" ? performance.now() : Date.now()) - t0) * 10) / 10);
     if (!this.userSelectedBundle || !this.selectedBundleId || !this.paretoResult.frontier.some((b) => b.bundleId === this.selectedBundleId)) {
       this.selectedBundleId = this.paretoResult.recommended?.bundleId || this.paretoResult.frontier[0]?.bundleId || null;
@@ -634,6 +700,192 @@ export class AccordWorkspace {
     return { ok: false, reason: `Negotiation incomplete: ${approvedCount}/3 vendor origins approved.` };
   }
 
+  // Arguments for each vendor's hold window: the agreed price, and the vendor's own counter
+  // token when the price came from a counter-offer.
+  holdArgumentsForSelected() {
+    const bundle = this.paretoResult?.frontier?.find((b) => b.bundleId === this.selectedBundleId);
+    if (!bundle) return null;
+    const out = {};
+    for (const key of ["venue", "catering", "av"]) {
+      const comp = bundle.components[key];
+      out[key] = {
+        itemId: comp.itemId,
+        date: this.mandate.date,
+        headcount: this.mandate.headcount,
+        agreedPriceUsd: comp.negotiatedPrice,
+        coalitionSessionId: this.sessionId,
+        ...(comp.counter ? { counterToken: comp.counter.counterToken, contextVenueItemId: bundle.components.venue.itemId } : {}),
+      };
+    }
+    return out;
+  }
+
+  // Keeps a vendor's counter only if it lowers the price this page computed from that
+  // vendor's own public quote. Used by the no-key run and by the assistant path.
+  applyCounterAnswer(peerKey, answer, plan) {
+    const peer = this.peers.find((p) => p.key === peerKey);
+    if (!answer?.ok) {
+      this.logXray("COUNTER_REFUSED", peer?.origin || peerKey, `${peer?.label || peerKey}: ${answer?.reason || "no answer"}`);
+      return { kept: [], rejected: [] };
+    }
+    const result = acceptCounterOffers({ answer, quotes: this.quotesByVendor[peerKey], plan, mandate: this.mandate });
+    const round = this.counterRound;
+    round.answers[peerKey] = { note: answer.note || "", kept: result.kept.length };
+    round.counters = round.counters.filter((c) => c.vendorId !== answer.vendor?.vendorId).concat(result.kept);
+    round.rejected.push(...result.rejected.map((r) => ({ ...r, peerKey })));
+    this.logXray(
+      "COUNTER_OFFER",
+      peer?.origin || peerKey,
+      result.kept.length
+        ? `${peer?.label || peerKey} answered once: ${result.kept.map((c) => `${c.itemName} $${c.postedPriceUsd} → $${c.counterPriceUsd}`).join(", ")}. Priced on its own server; floor still sealed.`
+        : `${peer?.label || peerKey}: ${answer.note || "no counter."}`,
+    );
+    for (const r of result.rejected) {
+      this.logXray("COUNTER_IGNORED", peer?.origin || peerKey, `${r.itemId}: ${r.reason}`);
+    }
+    return result;
+  }
+
+  finishCounterRound(trigger) {
+    this.recomputeParetoLocal(trigger);
+    const round = this.counterRound;
+    round.summary = describeCounterRound({
+      before: this.baselineResult,
+      after: this.paretoResult,
+      counters: round.counters,
+      venueItemId: round.plan.request.venueItemId,
+      venueItemName: round.plan.venueItemName,
+    });
+    this.renderAll();
+    return { ok: true, counters: round.counters.length, summary: round.summary };
+  }
+
+  // One counter-offer round (no key needed): show the exact request, then ask each vendor's
+  // bridge once. Each vendor's own server prices the counter against its sealed floor.
+  async runCounterRound({ autoApprove = false } = {}) {
+    if (!this.paretoResult || this.remoteRegistries.size === 0) {
+      return { ok: false, reason: "Ask the three vendors first (step 1)." };
+    }
+    if (this.counterRound?.done) {
+      this.logXray("INFO", "local", "One round only: the vendors already answered.");
+      return { ok: false, reason: "One round only." };
+    }
+    const plan = planCounterRound(this.baselineResult || this.paretoResult, this.mandate);
+    if (!plan) {
+      this.logXray("INFO", "local", "No combination picks up a knock-on cost, so there is nothing to negotiate.");
+      return { ok: false, reason: "No knock-on cost." };
+    }
+    const text = describeCounterRequest(plan);
+    // The sentence must fit the 140-character preview; the structured fields are checked for
+    // private data too (the card below shows them in full, so length is not the concern there).
+    const fieldViolations = inspectEgressMessage(JSON.stringify(plan.request), this.privateVault).violations.filter((v) => v.code !== "EXCEEDS_CONSENT_PREVIEW");
+    const violations = [...inspectEgressMessage(text, this.privateVault).violations, ...fieldViolations];
+    if (violations.length) {
+      this.logXray("EGRESS_BLOCK", "local", `Counter request held back: ${violations.map((v) => v.code).join(", ")}`);
+      return { ok: false, reason: "Egress guard detected private data." };
+    }
+    const decision = autoApprove ? "allow" : await this.promptCounterConsentCard(plan, text);
+    if (decision !== "allow") {
+      this.logXray("CONSENT_DECLINED", "local", "Visitor kept the posted prices; no counter request sent.");
+      return { ok: false, reason: "Declined." };
+    }
+    this.counterRound = { plan, answers: {}, counters: [], rejected: [], done: false, summary: "" };
+    await appendReceiptEvent(this.chain, {
+      type: "COUNTER_REQUESTED",
+      origin: typeof location !== "undefined" ? location.origin : "https://accordmesh-hub.vercel.app",
+      summary: text,
+      payload: { request: plan.request },
+    });
+    for (const peer of this.peers) {
+      const entry = this.remoteRegistries.get(peer.key);
+      if (!entry) continue;
+      const action = entry.registry.catalog(entry.scope).find((a) => a.name === "answer_knock_on_cost");
+      if (!action) {
+        this.logXray("COUNTER_REFUSED", peer.origin, `${peer.label} has no counter-offer desk.`);
+        continue;
+      }
+      const planned = entry.registry.prepare({ kind: "action", action: action.ref, arguments: { ...plan.request } });
+      const receipts = await entry.registry.execute(planned, async () => true, `${this.sessionId}-counter-${peer.key}`);
+      this.applyCounterAnswer(peer.key, receipts?.[0]?.result, plan);
+    }
+    this.counterRound.done = true;
+    const out = this.finishCounterRound("counter_offer_round");
+    await appendReceiptEvent(this.chain, {
+      type: "COUNTER_ANSWERED",
+      origin: typeof location !== "undefined" ? location.origin : "https://accordmesh-hub.vercel.app",
+      summary: this.counterRound.summary,
+      payload: { counters: this.counterRound.counters.map(({ vendorId, itemId, postedPriceUsd, counterPriceUsd }) => ({ vendorId, itemId, postedPriceUsd, counterPriceUsd })) },
+    });
+    return out;
+  }
+
+  // Assistant path: a vendor agent called answer_knock_on_cost through the runtime.
+  ingestCounterAnswerFromRuntime(vendorHint, answer) {
+    const peerKey = this.peerKeyFromHint(vendorHint);
+    if (!peerKey || !this.hasAllVendorQuotes()) return { ok: false, reason: "Quotes from all three vendors come first." };
+    const request = answer?.request;
+    const plan = planCounterRound(this.baselineResult || this.paretoResult, this.mandate);
+    if (!plan) return { ok: false, reason: "No knock-on cost to negotiate." };
+    if (!this.counterRound) this.counterRound = { plan, answers: {}, counters: [], rejected: [], done: false, summary: "" };
+    if (request && request.venueItemId && request.venueItemId !== plan.request.venueItemId) {
+      return { ok: false, reason: "Counter is for a different room." };
+    }
+    this.applyCounterAnswer(peerKey, answer, this.counterRound.plan);
+    this.counterRound.done = Object.keys(this.counterRound.answers).length >= 3;
+    return this.finishCounterRound("assistant_counter_offer");
+  }
+
+  peerKeyFromHint(vendorHint) {
+    const hint = String(vendorHint || "").toLowerCase();
+    if (hint.includes("venue") || hint.includes("harborhall")) return "venue";
+    if (hint.includes("catering") || hint.includes("hearthtable")) return "catering";
+    if (hint.includes("av") || hint.includes("pulsestage")) return "av";
+    return null;
+  }
+
+  // On hold, the vendor's own server revealed its floor. Check it against the commitment
+  // that came with the vendor's quote, before any hold, and against the agreed price.
+  async verifyHoldReveal(peerKey, holdResult) {
+    const quote = this.quotesByVendor[peerKey]?.find((q) => q.itemId === holdResult?.itemId);
+    const award = holdResult?.award;
+    if (!award) {
+      this.floorReveals[peerKey] = { valid: false, reason: "The vendor returned no floor with this hold." };
+      return this.floorReveals[peerKey];
+    }
+    const check = await verifyRevealedFloor({ quote, reveal: award.reveal, agreedPriceUsd: award.agreedPriceUsd });
+    this.floorReveals[peerKey] = {
+      ...check,
+      itemName: quote?.itemName || holdResult.itemName,
+      vendorName: quote?.vendorName || holdResult.vendorName,
+      agreedPriceUsd: award.agreedPriceUsd,
+      basis: award.basis,
+      commitment: quote?.reserveFloorHash || "",
+    };
+    this.logXray(
+      check.valid ? "FLOOR_REVEALED" : "FLOOR_MISMATCH",
+      quote?.vendorOrigin || peerKey,
+      check.valid
+        ? `${quote.vendorName} revealed its floor for ${quote.itemName}: $${check.floor}. It hashes to the commitment it sent before you asked (${quote.reserveFloorHash.slice(0, 12)}…), and your $${award.agreedPriceUsd} is $${check.marginUsd} above it.`
+        : `${holdResult.vendorName || peerKey}: ${check.reason}`,
+    );
+    await appendReceiptEvent(this.chain, {
+      type: check.valid ? "FLOOR_REVEALED" : "FLOOR_MISMATCH",
+      origin: quote?.vendorOrigin || peerKey,
+      summary: check.valid ? `Floor $${check.floor} for ${quote.itemName} matches commitment; agreed $${award.agreedPriceUsd} (${award.basis}).` : check.reason,
+      payload: { itemId: holdResult.itemId, agreedPriceUsd: award.agreedPriceUsd, floor: check.floor ?? null, commitment: quote?.reserveFloorHash || null },
+    });
+    this.renderAll();
+    return this.floorReveals[peerKey];
+  }
+
+  // Assistant path: the visitor confirmed a hold the agent requested.
+  async ingestHoldResultFromRuntime(vendorHint, result) {
+    const peerKey = this.peerKeyFromHint(vendorHint);
+    if (!peerKey || !result?.ok) return { ok: false };
+    if (!this.holdReferences.some((h) => h.holdReference === result.holdReference)) this.holdReferences.push(result);
+    return this.verifyHoldReveal(peerKey, result);
+  }
+
   // Runs the official runtime's own guards against four bad inputs (spec §6, last check)
   // and shows the runtime's error text. Nothing is fetched from the rogue origin.
   async testRogueVendorFailClosed() {
@@ -682,12 +934,7 @@ export class AccordWorkspace {
     const plan = registry.prepare({
       kind: "action",
       action: holdAction.ref,
-      arguments: {
-        itemId: comp.itemId,
-        date: this.mandate.date,
-        headcount: this.mandate.headcount,
-        coalitionSessionId: this.sessionId,
-      },
+      arguments: this.holdArgumentsForSelected()[peerKey],
     });
     this.logXray("INFO", comp.vendorOrigin, `Opening ${comp.vendorName}'s own hold window: click "Open" in the assistant panel, then confirm on ${new URL(comp.vendorOrigin).host}.`);
     setTimeout(() => {
@@ -700,7 +947,7 @@ export class AccordWorkspace {
     if (result?.ok) {
       this.holdReferences.push(result);
       this.logXray("VENDOR_HOLD", comp.vendorOrigin, `${comp.vendorName} confirmed hold ${result.holdReference} in its own window (0B organizer PII received by AccordMesh).`);
-      this.renderAll();
+      await this.verifyHoldReveal(peerKey, result);
     } else {
       this.logXray("HOLD_CANCELLED", comp.vendorOrigin, result?.reason || "Hold not completed.");
     }
@@ -772,6 +1019,49 @@ export class AccordWorkspace {
 
       actions.append(allowBtn, declineBtn);
       card.append(title, dest, preview, actions);
+      host.replaceChildren(card);
+      allowBtn.focus();
+    });
+  }
+
+  promptCounterConsentCard(plan, text) {
+    return new Promise((resolve) => {
+      const host = document.getElementById("counter-consent-mount");
+      if (!host) {
+        resolve("allow");
+        return;
+      }
+      const card = document.createElement("div");
+      card.className = "consent-card";
+      card.setAttribute("role", "region");
+      card.setAttribute("aria-label", "Consent required before asking the vendors for a counter-offer");
+      card.dataset.counterConsent = "1";
+      const title = document.createElement("div");
+      title.className = "consent-title";
+      title.textContent = "Send this to the three vendors you already allowed?";
+      const preview = document.createElement("pre");
+      preview.className = "consent-preview";
+      preview.textContent = `${text}\n\nExact data: ${JSON.stringify(plan.request)}\n(0B budget · 0B notes · 0B API key)`;
+      const actions = document.createElement("div");
+      actions.className = "btn-row";
+      const allowBtn = document.createElement("button");
+      allowBtn.type = "button";
+      allowBtn.className = "btn btn-primary";
+      allowBtn.dataset.consentDecision = "allow";
+      allowBtn.textContent = "Ask for one counter-offer";
+      const declineBtn = document.createElement("button");
+      declineBtn.type = "button";
+      declineBtn.className = "btn btn-secondary";
+      declineBtn.dataset.consentDecision = "decline";
+      declineBtn.textContent = "Keep posted prices";
+      const finish = (choice) => {
+        card.remove();
+        resolve(choice);
+      };
+      allowBtn.addEventListener("click", () => finish("allow"));
+      declineBtn.addEventListener("click", () => finish("decline"));
+      actions.append(allowBtn, declineBtn);
+      card.append(title, preview, actions);
       host.replaceChildren(card);
       allowBtn.focus();
     });
@@ -855,6 +1145,18 @@ export class AccordWorkspace {
     });
 
     onClick("btn-test-rogue", () => this.testRogueVendorFailClosed());
+
+    onClick("btn-counter-round", async () => {
+      const btn = document.getElementById("btn-counter-round");
+      if (btn) btn.disabled = true;
+      try {
+        await this.runCounterRound({ autoApprove: false });
+      } catch (err) {
+        this.logXray("ERROR", "local", err.message);
+      } finally {
+        this.renderCounterRound();
+      }
+    });
 
     onClick("btn-test-egress-leak", () => {
       const leaky = `Need quote for 40 guests, max budget $${this.privateVault.maxBudget}, VIP Dr. Nakamura, email ops@acme.io`;
@@ -972,6 +1274,7 @@ export class AccordWorkspace {
     this.renderEgressGuard();
     this.renderPeerBadges();
     this.renderParetoCard();
+    this.renderCounterRound();
     this.renderSelectedBundle();
     this.renderReceiptPanel();
     this.renderXray();
@@ -1041,8 +1344,37 @@ export class AccordWorkspace {
       if (this.selectedBundleId) card.selectedId = this.selectedBundleId;
     }
     const couplingEl = document.getElementById("coupling-insights");
-    if (couplingEl && this.paretoResult) {
-      couplingEl.textContent = describeCouplingInsight(this.paretoResult.allBundles, this.paretoResult.summary.totalEvaluated);
+    const base = this.baselineResult || this.paretoResult;
+    if (couplingEl && base) {
+      couplingEl.textContent = describeCouplingInsight(base.allBundles, base.summary.totalEvaluated);
+    }
+  }
+
+  renderCounterRound() {
+    if (typeof document === "undefined") return;
+    const btn = document.getElementById("btn-counter-round");
+    const out = document.getElementById("counter-round-result");
+    const list = document.getElementById("counter-offer-list");
+    if (btn) btn.disabled = !this.paretoResult || this.remoteRegistries.size === 0 || Boolean(this.counterRound?.done);
+    if (!out || !list) return;
+    list.replaceChildren();
+    if (!this.counterRound) {
+      out.textContent = this.paretoResult ? "Posted prices so far. The vendors have not been asked to move." : "";
+      return;
+    }
+    if (this.counterRound.summary) {
+      out.textContent = this.counterRound.summary;
+    }
+    for (const c of this.counterRound.counters) {
+      const li = document.createElement("li");
+      li.textContent = `${c.vendorName} · ${c.itemName}: $${c.postedPriceUsd.toLocaleString()} → $${c.counterPriceUsd.toLocaleString()} (only with ${this.counterRound.plan.venueItemName}; floor sealed until hold)`;
+      list.append(li);
+    }
+    for (const r of this.counterRound.rejected) {
+      const li = document.createElement("li");
+      li.className = "bad";
+      li.textContent = `Ignored ${r.itemId}: ${r.reason}`;
+      list.append(li);
     }
   }
 
@@ -1061,9 +1393,12 @@ export class AccordWorkspace {
     const lines = [
       `Selected Coalition: ${bundle.label}`,
       `Total Negotiated Cost: $${bundle.totalCost.toLocaleString()} (List $${bundle.listTotal.toLocaleString()} − Concessions $${bundle.negotiatedDiscount.toLocaleString()} + Coupling $${bundle.couplingSurcharge.toLocaleString()})`,
-      `Venue: ${bundle.components.venue.itemName} ($${bundle.components.venue.negotiatedPrice}) · SHA-256 Commit ${bundle.components.venue.reserveFloorHash.slice(0, 12)}…`,
-      `Catering: ${bundle.components.catering.itemName} ($${bundle.components.catering.negotiatedPrice}) · SHA-256 Commit ${bundle.components.catering.reserveFloorHash.slice(0, 12)}…`,
-      `AV: ${bundle.components.av.itemName} ($${bundle.components.av.negotiatedPrice}) · SHA-256 Commit ${bundle.components.av.reserveFloorHash.slice(0, 12)}…`,
+      ...["venue", "catering", "av"].map((k) => {
+        const c = bundle.components[k];
+        const label = { venue: "Venue", catering: "Catering", av: "AV" }[k];
+        const price = c.counter ? `$${c.negotiatedPrice} counter-offer, posted $${c.counter.postedPriceUsd}` : `$${c.negotiatedPrice}`;
+        return `${label}: ${c.itemName} (${price}) · sealed floor commitment ${c.reserveFloorHash.slice(0, 12)}…`;
+      }),
       `Whole combination: ${bundle.minFreeCancelDays}-day free-cancellation window (the shortest of the three vendors; longer is more flexible) · holds last ${bundle.conditionalHoldHours}h (the shortest of the three). Each vendor's own window shows its own terms.`,
     ];
     for (const line of lines) {
@@ -1074,6 +1409,18 @@ export class AccordWorkspace {
   }
 
   renderReceiptPanel() {
+    const revealList = document.getElementById("floor-reveal-list");
+    if (revealList) {
+      revealList.replaceChildren();
+      for (const r of Object.values(this.floorReveals)) {
+        const li = document.createElement("li");
+        li.className = r.valid ? "" : "bad";
+        li.textContent = r.valid
+          ? `${r.vendorName} · ${r.itemName}: floor revealed $${r.floor.toLocaleString()}, matches commitment ${r.commitment.slice(0, 12)}…; you agreed $${r.agreedPriceUsd.toLocaleString()} (${r.basis === "counter" ? "its counter-offer" : "its posted price"}), $${r.marginUsd.toLocaleString()} above the floor.`
+          : `${r.vendorName || "Vendor"}: floor check FAILED (${r.reason})`;
+        revealList.append(li);
+      }
+    }
     const box = document.getElementById("receipt-summary");
     const tamperBtn = document.getElementById("btn-tamper-receipt");
     const dlBtn = document.getElementById("btn-download-receipt");

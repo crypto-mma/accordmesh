@@ -99,6 +99,14 @@ export class AssistantMount {
             const vendorHint = receipt.result.vendor?.category || receipt.result.vendor?.vendorId || receipt.action;
             page.ingestPeerQuotesFromRuntime(vendorHint, receipt.result.quotes);
           }
+          if (receipt?.status === "succeeded" && typeof receipt.action === "string" && receipt.result) {
+            const hint = receipt.result.vendor?.vendorId || receipt.result.vendorId || receipt.action;
+            if (receipt.action.endsWith("#answer_knock_on_cost")) {
+              page.ingestCounterAnswerFromRuntime(hint, receipt.result);
+            } else if (receipt.action.endsWith("#place_conditional_hold") && receipt.result.ok === true) {
+              page.ingestHoldResultFromRuntime(hint, receipt.result);
+            }
+          }
         }
       }
       return receipts;

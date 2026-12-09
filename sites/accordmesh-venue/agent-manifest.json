@@ -74,6 +74,7 @@
     "agentTools": [
       "get_catalog_and_rules",
       "issue_sealed_quote",
+      "answer_knock_on_cost",
       "place_conditional_hold"
     ]
   }

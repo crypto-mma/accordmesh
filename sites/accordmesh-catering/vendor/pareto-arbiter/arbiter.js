@@ -1,7 +1,8 @@
 // Deterministic 4-objective Pareto Frontier + Nash Bargaining + Multi-Vendor Coupled Constraints Engine.
 // Zero LLM arithmetic: all pricing, constraints, dominance filtering, and bargaining run in pure JS.
 
-import { applyConcessionTerms } from "./sealed-bid.js";
+import { surplusRatioAt } from "./sealed-bid.js";
+import { priceQuote, scaleQuoteForHeadcount } from "./pricing.js";
 
 export const DEFAULT_COUPLING_RULES = Object.freeze({
   noKitchenHotboxSurcharge: 180,
@@ -43,14 +44,6 @@ function round4(value) {
 
 function clamp01(value) {
   return Math.max(0, Math.min(1, value));
-}
-
-function isWeekdayIsoDate(dateStr) {
-  if (typeof dateStr !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
-    return true;
-  }
-  const day = new Date(`${dateStr}T12:00:00Z`).getUTCDay();
-  return day >= 1 && day <= 5;
 }
 
 function computeDietaryScore(cateringAttrs, venueAttrs, avAttrs, mandate) {
@@ -100,23 +93,28 @@ export function evaluateCoupledBundle({
   av,
   mandate = {},
   rules = DEFAULT_COUPLING_RULES,
+  counterOffers = [],
 }) {
   const headcount = Math.max(1, Number(mandate.headcount || 40));
   const maxBudget = Number.isFinite(Number(mandate.maxBudget)) ? Number(mandate.maxBudget) : Infinity;
-  const terms = {
-    isWeekday: mandate.isWeekday !== undefined ? Boolean(mandate.isWeekday) : isWeekdayIsoDate(mandate.date),
-    earlyCommit: mandate.earlyCommit !== false,
-    coalitionBundle: true,
-    ecoOptIn: mandate.ecoOptIn !== false,
-  };
 
-  const venuePricing = applyConcessionTerms(venue, terms);
-  const cateringPerPerson = Number(catering.attributes?.pricePerPerson || 0);
-  const cateringAdjustedQuote = cateringPerPerson > 0 && catering.attributes?.headcountScaled !== true
-    ? { ...catering, listPrice: Math.round(catering.listPrice + cateringPerPerson * Math.max(0, headcount - (catering.attributes?.baseHeadcount || headcount))) }
-    : catering;
-  const cateringPricing = applyConcessionTerms(cateringAdjustedQuote, terms);
-  const avPricing = applyConcessionTerms(av, terms);
+  // Posted price first; then a vendor's accepted counter for this exact room replaces it.
+  const priceWithCounter = (quote) => {
+    const posted = priceQuote(quote, mandate);
+    const counter = counterOffers.find((c) => c.vendorId === quote.vendorId && c.itemId === quote.itemId && c.contextVenueItemId === venue.itemId);
+    if (!counter || !(counter.counterPriceUsd < posted.negotiatedPrice)) return { ...posted, counter: null };
+    const scaled = scaleQuoteForHeadcount(quote, headcount);
+    return {
+      ...posted,
+      discountUsd: posted.discountUsd + (posted.negotiatedPrice - counter.counterPriceUsd),
+      negotiatedPrice: counter.counterPriceUsd,
+      vendorSurplusRatio: surplusRatioAt(scaled, counter.counterPriceUsd),
+      counter: { postedPriceUsd: posted.negotiatedPrice, counterPriceUsd: counter.counterPriceUsd, counterToken: counter.counterToken },
+    };
+  };
+  const venuePricing = priceWithCounter(venue);
+  const cateringPricing = priceWithCounter(catering);
+  const avPricing = priceWithCounter(av);
 
   const couplingAdjustments = [];
   let couplingSurcharge = 0;
@@ -250,6 +248,7 @@ export function evaluateCoupledBundle({
         negotiatedPrice: venuePricing.negotiatedPrice,
         discountUsd: venuePricing.discountUsd,
         reserveFloorHash: venue.reserveFloorHash,
+        counter: venuePricing.counter,
         freeCancelDays: venue.attributes?.freeCancelDays ?? 0,
       },
       catering: {
@@ -262,6 +261,7 @@ export function evaluateCoupledBundle({
         negotiatedPrice: cateringPricing.negotiatedPrice,
         discountUsd: cateringPricing.discountUsd,
         reserveFloorHash: catering.reserveFloorHash,
+        counter: cateringPricing.counter,
         freeCancelDays: catering.attributes?.freeCancelDays ?? 0,
       },
       av: {
@@ -274,6 +274,7 @@ export function evaluateCoupledBundle({
         negotiatedPrice: avPricing.negotiatedPrice,
         discountUsd: avPricing.discountUsd,
         reserveFloorHash: av.reserveFloorHash,
+        counter: avPricing.counter,
         freeCancelDays: av.attributes?.freeCancelDays ?? 0,
       },
     },
@@ -386,12 +387,12 @@ export function solveNashBargaining(frontier, weights = DEFAULT_WEIGHTS, { disag
   };
 }
 
-export function runParetoArbiter({ venues = [], caterers = [], avProviders = [], mandate = {}, rules = DEFAULT_COUPLING_RULES }) {
+export function runParetoArbiter({ venues = [], caterers = [], avProviders = [], mandate = {}, rules = DEFAULT_COUPLING_RULES, counterOffers = [] }) {
   const allBundles = [];
   for (const venue of venues) {
     for (const catering of caterers) {
       for (const av of avProviders) {
-        allBundles.push(evaluateCoupledBundle({ venue, catering, av, mandate, rules }));
+        allBundles.push(evaluateCoupledBundle({ venue, catering, av, mandate, rules, counterOffers }));
       }
     }
   }
@@ -407,6 +408,7 @@ export function runParetoArbiter({ venues = [], caterers = [], avProviders = [],
       dominatedCount: dominated.length,
       infeasibleCount: infeasible.length,
       couplingPenaltiesTriggered: allBundles.filter((b) => b.couplingSurcharge > 0).length,
+      counterOffersApplied: counterOffers.length,
       recommendedBundleId: nash.winner ? nash.winner.bundleId : null,
       recommendedTotalCost: nash.winner ? nash.winner.totalCost : null,
     },

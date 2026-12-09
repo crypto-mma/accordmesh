@@ -333,3 +333,9 @@ body {
 @media (max-width: 480px) {
   accord-pareto-card { min-height: 360px; }
 }
+
+.counter-round { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border, #e2e8f0); }
+.counter-round h3 { margin: 0 0 6px; font-size: 1rem; }
+.counter-list { margin: 8px 0 0; padding-left: 18px; font-size: 0.9rem; }
+.counter-list li { margin: 3px 0; }
+.counter-list .bad { color: #b91c1c; }

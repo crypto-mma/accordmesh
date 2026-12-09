@@ -279,3 +279,63 @@ test("accordmesh: AI path cannot leak — model never sees the budget figure and
     AssistantMount.defaultConsent = saved;
   }
 });
+
+test("accordmesh: one counter-offer round against the three vendor desks, then a floor reveal the hub checks", async () => {
+  const { existsSync } = await import("node:fs");
+  const secretsUrl = new URL("../../../.vendor-secrets.json", import.meta.url);
+  if (!existsSync(secretsUrl)) {
+    // Floors live only on each vendor's server and in the builder's gitignored file.
+    return;
+  }
+  const { deskSecretsFor } = await import("../../../scripts/seal-vendor-terms.mjs");
+  const { describeCounterRound } = await import("../js/workspace.js");
+  const all = JSON.parse(await readFile(secretsUrl, "utf8"));
+  const page = App.page;
+  const vendors = [
+    ["venue", "accordmesh-venue", "harborhall"],
+    ["catering", "accordmesh-catering", "hearthtable"],
+    ["av", "accordmesh-av", "pulsestage"],
+  ];
+  const desks = {};
+  for (const [key, dir, vendorId] of vendors) {
+    const { desk } = await import(`../../${dir}/api/negotiate.js`);
+    desks[key] = { desk, secrets: deskSecretsFor(all, vendorId) };
+    const quoted = await desk.handle({ op: "counter", args: {} }, desks[key].secrets);
+    assert.equal(quoted.json.ok, false, "a counter request without a date is refused");
+    const store = await import(`../../${dir}/js/store.js`);
+    const Store = Object.values(store).find((x) => typeof x === "function" && x.itemIds);
+    page.quotesByVendor[key] = (await new Store().issueSealedQuotes({ date: page.mandate.date, headcount: page.mandate.headcount })).quotes;
+  }
+  page.counterRound = null;
+  page.recomputeParetoLocal("test");
+  const { planCounterRound } = await import("../vendor/pareto-arbiter/index.js");
+  const plan = planCounterRound(page.baselineResult, page.mandate);
+  assert.equal(plan.request.venueItemId, "timber-loft");
+  page.counterRound = { plan, answers: {}, counters: [], rejected: [], done: false, summary: "" };
+  for (const [key] of vendors) {
+    const out = await desks[key].desk.handle({ op: "counter", args: plan.request }, desks[key].secrets);
+    page.applyCounterAnswer(key, out.json, plan);
+  }
+  const result = page.finishCounterRound("test_counter");
+  assert.ok(result.counters >= 3);
+  for (const c of page.counterRound.counters) {
+    const floor = all[c.vendorId][c.itemId].reserveFloor;
+    assert.ok(c.counterPriceUsd >= floor, `${c.itemId} counter stays at or above its floor`);
+    assert.ok(c.counterPriceUsd < c.postedPriceUsd);
+  }
+  const summary = describeCounterRound({ before: page.baselineResult, after: page.paretoResult, counters: page.counterRound.counters, venueItemId: "timber-loft", venueItemName: "Timber Loft" });
+  assert.match(summary, /^One round: HarborHall Loft cut \$\d+ on Timber Loft/);
+  assert.match(summary, /Timber Loft's cheapest event went from \$3,030 to \$/);
+  assert.match(summary, /Under your priorities the pick is (still|now) /);
+
+  // Award on the loft at its counter: the venue's desk reveals the floor; the hub checks it.
+  const loftCounter = page.counterRound.counters.find((c) => c.itemId === "timber-loft");
+  const award = await desks.venue.desk.handle({ op: "award", args: { itemId: "timber-loft", date: page.mandate.date, headcount: page.mandate.headcount, agreedPriceUsd: loftCounter.counterPriceUsd, counterToken: loftCounter.counterToken, contextVenueItemId: "timber-loft" } }, desks.venue.secrets);
+  assert.equal(award.json.ok, true);
+  const verdict = await page.verifyHoldReveal("venue", { ok: true, itemId: "timber-loft", itemName: "Timber Loft", vendorName: "HarborHall Loft", award: award.json });
+  assert.equal(verdict.valid, true);
+  const tampered = await page.verifyHoldReveal("venue", { ok: true, itemId: "timber-loft", award: { ...award.json, reveal: { ...award.json.reveal, reserveFloor: award.json.reveal.reserveFloor + 1 } } });
+  assert.equal(tampered.valid, false);
+  page.counterRound = null;
+  page.floorReveals = {};
+});

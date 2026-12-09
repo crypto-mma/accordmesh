@@ -28,11 +28,12 @@
         <div>
           <h1>The cheapest venue isn't the cheapest event.</h1>
           <p>Booking a venue, a caterer and an AV crew from three independent businesses? The cheap loft has no kitchen, so the caterer must bring a <strong>$180 hotbox rig</strong>. Its brick walls echo, so the AV crew adds a <strong>$240 mic pack</strong>. No single vendor's website can tell you that, and a booking marketplace would charge a commission to work it out.</p>
-          <p>AccordMesh asks each vendor's own agent, on the vendor's own site, only after you allow it. It adds up how their terms interact and ranks all 27 combinations by what matters to you. Your budget and private notes never leave this page.</p>
+          <p>AccordMesh asks each vendor's own agent, on the vendor's own site, only after you allow it. It adds up how their terms interact and ranks all 27 combinations by what matters to you. Then it shows each vendor the knock-on cost and asks for <strong>one counter-offer</strong>. Each vendor prices it on its own server against a floor it sealed in advance. That floor is revealed only when you confirm a hold, so you can check nobody bluffed. Your budget and private notes never leave this page.</p>
           <ol class="how-steps">
             <li><strong>Describe the event.</strong> Your spending limit and notes stay in this browser.</li>
             <li><strong>Ask the three vendors.</strong> One consent card per vendor site shows exactly what is sent.</li>
-            <li><strong>Compare and hold.</strong> Each hold is confirmed on the vendor's own site, so your name and email never pass through AccordMesh.</li>
+            <li><strong>Ask for one counter-offer.</strong> Each vendor sees what the cheap room costs at the others and answers once.</li>
+            <li><strong>Compare and hold.</strong> Each hold is confirmed on the vendor's own site, which then reveals its sealed floor for you to check. Your name and email never pass through AccordMesh.</li>
           </ol>
         </div>
         <div class="btn-row">
@@ -114,11 +115,19 @@
             </h2>
             <p id="coupling-insights" class="subcopy">Ask the three vendors to see all 27 venue × catering × AV combinations, including the costs one vendor's choice adds to another's.</p>
             <accord-pareto-card id="pareto-card" data-title="Best trade-offs (cost × easy to cancel × fit × local)"></accord-pareto-card>
+            <div class="counter-round">
+              <h3>One counter-offer round</h3>
+              <p class="subcopy">Shows each vendor the knock-on cost of the cheapest room and asks once for a better price. Each vendor's own server answers. It never goes below the floor that vendor sealed before you asked, and that floor is revealed when you confirm a hold.</p>
+              <button id="btn-counter-round" type="button" class="btn btn-primary" disabled>Ask each vendor for one counter-offer</button>
+              <div id="counter-consent-mount"></div>
+              <p id="counter-round-result" class="subcopy" role="status"></p>
+              <ul id="counter-offer-list" class="counter-list"></ul>
+            </div>
           </section>
 
           <section class="panel" aria-labelledby="lock-heading">
             <h2 id="lock-heading">
-              <span>3. Hold your pick</span>
+              <span>3. Hold your pick (the vendor reveals its floor)</span>
               <span class="pill pill-warn">Asks you first · no card charged</span>
             </h2>
             <div id="selected-bundle-details" class="selected-box"></div>
@@ -129,6 +138,7 @@
             </div>
             <p id="receipt-summary" class="subcopy" style="margin-top: 12px;"></p>
             <p id="receipt-verify-status" class="subcopy" role="status"></p>
+            <ul id="floor-reveal-list" class="counter-list"></ul>
             <div id="vendor-hold-buttons" hidden style="margin-top: 10px;">
               <p class="subcopy">Confirm each hold on the vendor's own site. You type your name and email there, so AccordMesh never sees them:</p>
               <div class="btn-row">
