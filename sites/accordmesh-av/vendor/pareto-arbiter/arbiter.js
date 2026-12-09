@@ -94,6 +94,7 @@ export function evaluateCoupledBundle({
   mandate = {},
   rules = DEFAULT_COUPLING_RULES,
   counterOffers = [],
+  facilityDeals = [],
 }) {
   const headcount = Math.max(1, Number(mandate.headcount || 40));
   const maxBudget = Number.isFinite(Number(mandate.maxBudget)) ? Number(mandate.maxBudget) : Infinity;
@@ -121,7 +122,25 @@ export function evaluateCoupledBundle({
   let cateringLoadIn = Number(catering.coupling?.loadInMinutes ?? 45);
   let avLoadIn = Number(av.coupling?.loadInMinutes ?? 45);
 
-  if (venue.coupling?.hasCommercialKitchen === false) {
+  // A facility deal replaces a knock-on charge: the partner drops (part of) its charge and the
+  // venue's facility fee is paid instead. Only for the exact venue room and partner vendor.
+  const dealFor = (code, partner) => facilityDeals.find((d) => d.code === code && d.venueVendorId === venue.vendorId && d.venueItemId === venue.itemId && d.partnerVendorId === partner.vendorId);
+  const applyDeal = (deal, fullFee, partner) => {
+    const left = Math.max(0, fullFee - deal.waivedUsd);
+    couplingSurcharge += deal.facilityFeeUsd + left;
+    couplingAdjustments.push({
+      code: "FACILITY_SWAP",
+      replaces: deal.code,
+      between: [venue.vendorId, partner.vendorId],
+      amountUsd: deal.facilityFeeUsd + left,
+      extraLoadInMinutes: 0,
+      reason: `${venue.vendorName || venue.vendorId} provides ${deal.facilityName} (+$${deal.facilityFeeUsd}), so ${partner.vendorName} drops its $${deal.waivedUsd} charge.`,
+    });
+  };
+
+  const hotboxDeal = venue.coupling?.hasCommercialKitchen === false ? dealFor("NO_KITCHEN_HOTBOX", catering) : null;
+  if (hotboxDeal) applyDeal(hotboxDeal, Number(catering.coupling?.noKitchenHotboxSurcharge ?? rules.noKitchenHotboxSurcharge), catering);
+  if (venue.coupling?.hasCommercialKitchen === false && !hotboxDeal) {
     const fee = Number(catering.coupling?.noKitchenHotboxSurcharge ?? rules.noKitchenHotboxSurcharge);
     const extraMinutes = Number(catering.coupling?.noKitchenSetupPenaltyMinutes ?? rules.noKitchenSetupPenaltyMinutes);
     couplingSurcharge += fee;
@@ -135,7 +154,9 @@ export function evaluateCoupledBundle({
     });
   }
 
-  if (venue.coupling?.acousticTreatmentNeeded === true) {
+  const reverbDeal = venue.coupling?.acousticTreatmentNeeded === true ? dealFor("HIGH_REVERB_ACOUSTIC_PACK", av) : null;
+  if (reverbDeal) applyDeal(reverbDeal, Number(av.coupling?.highReverbAcousticKitSurcharge ?? rules.highReverbAcousticKitSurcharge), av);
+  if (venue.coupling?.acousticTreatmentNeeded === true && !reverbDeal) {
     const fee = Number(av.coupling?.highReverbAcousticKitSurcharge ?? rules.highReverbAcousticKitSurcharge);
     const extraMinutes = Number(av.coupling?.highReverbSetupPenaltyMinutes ?? rules.highReverbSetupPenaltyMinutes);
     couplingSurcharge += fee;
@@ -330,9 +351,9 @@ export function computeParetoFrontier(bundles) {
     const pickMax = (fn) => frontier.reduce((best, item) => (fn(item) > fn(best) ? item : best), frontier[0]);
     const pickMin = (fn) => frontier.reduce((best, item) => (fn(item) < fn(best) ? item : best), frontier[0]);
     pickMin((b) => b.totalCost).tags.push("Lowest Cost");
-    pickMax((b) => b.objectives.flexibility).tags.push("Max Flexibility");
-    pickMax((b) => b.objectives.fit).tags.push("Best Fit");
-    pickMax((b) => b.objectives.eco).tags.push("Highest Eco");
+    pickMax((b) => b.objectives.flexibility).tags.push("Latest free cancel");
+    pickMax((b) => b.objectives.fit).tags.push("Best diet & access");
+    pickMax((b) => b.objectives.eco).tags.push("Most local");
   }
 
   return { frontier, dominated, infeasible };
@@ -376,8 +397,8 @@ export function solveNashBargaining(frontier, weights = DEFAULT_WEIGHTS, { disag
   });
 
   const winner = ranked[0];
-  if (!winner.tags.includes("Best fit (Nash bargaining)")) {
-    winner.tags = ["Best fit (Nash bargaining)", ...winner.tags];
+  if (!winner.tags.includes("Recommended")) {
+    winner.tags = ["Recommended", ...winner.tags];
   }
 
   return {
@@ -387,12 +408,12 @@ export function solveNashBargaining(frontier, weights = DEFAULT_WEIGHTS, { disag
   };
 }
 
-export function runParetoArbiter({ venues = [], caterers = [], avProviders = [], mandate = {}, rules = DEFAULT_COUPLING_RULES, counterOffers = [] }) {
+export function runParetoArbiter({ venues = [], caterers = [], avProviders = [], mandate = {}, rules = DEFAULT_COUPLING_RULES, counterOffers = [], facilityDeals = [] }) {
   const allBundles = [];
   for (const venue of venues) {
     for (const catering of caterers) {
       for (const av of avProviders) {
-        allBundles.push(evaluateCoupledBundle({ venue, catering, av, mandate, rules, counterOffers }));
+        allBundles.push(evaluateCoupledBundle({ venue, catering, av, mandate, rules, counterOffers, facilityDeals }));
       }
     }
   }
@@ -409,6 +430,7 @@ export function runParetoArbiter({ venues = [], caterers = [], avProviders = [],
       infeasibleCount: infeasible.length,
       couplingPenaltiesTriggered: allBundles.filter((b) => b.couplingSurcharge > 0).length,
       counterOffersApplied: counterOffers.length,
+      facilityDealsApplied: facilityDeals.length,
       recommendedBundleId: nash.winner ? nash.winner.bundleId : null,
       recommendedTotalCost: nash.winner ? nash.winner.totalCost : null,
     },

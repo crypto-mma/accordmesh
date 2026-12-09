@@ -33,7 +33,7 @@ export function deskSecretsFor(allSecrets, vendorId) {
   for (const [itemId, v] of Object.entries(own)) {
     if (!itemId.startsWith("_")) items[itemId] = { reserveFloor: v.reserveFloor, salt: v.salt, chainSeedLow: v.chainSeedLow, chainSeedUp: v.chainSeedUp };
   }
-  return { items, policy: own._policy, tokenKey: own._tokenKey };
+  return { items, policy: own._policy, tokenKey: own._tokenKey, facilities: own._facilities || {}, facilityNeeds: own._facilityNeeds || {} };
 }
 
 async function loadCatalog(vendor) {
@@ -91,6 +91,23 @@ async function main() {
       secrets[meta.vendorId]._policy.maxRoomShare = randomInt(60, 86) / 100;
       secretsChanged = true;
     }
+    if (!checkOnly && !secrets[meta.vendorId]._facilities && !secrets[meta.vendorId]._facilityNeeds) {
+      // Private, non-price terms: what a venue can lend a room, and what a partner needs before
+      // it drops a knock-on charge. Only this vendor's desk ever sees them.
+      if (vendor.dir === "accordmesh-venue") {
+        secrets[meta.vendorId]._facilities = {
+          "timber-loft": {
+            NO_KITCHEN_HOTBOX: { facilityId: "loft-prep-room", name: "the loft's prep room (2 warming cabinets, sink, 120 min early access)", spec: { warmingCabinets: 2, sink: true, accessMinutes: 120 }, feeUsd: randomInt(45, 76), closedWeekdays: [0] },
+            HIGH_REVERB_ACOUSTIC_PACK: { facilityId: "loft-drapes", name: "acoustic drapes on the loft's brick wall", spec: { reverbReductionPct: 30 }, feeUsd: randomInt(30, 51) },
+          },
+        };
+      } else if (vendor.dir === "accordmesh-catering") {
+        secrets[meta.vendorId]._facilityNeeds = { NO_KITCHEN_HOTBOX: { minWarmingCabinets: randomInt(1, 3), needsSink: true, minAccessMinutes: randomInt(75, 106) } };
+      } else if (vendor.dir === "accordmesh-av") {
+        secrets[meta.vendorId]._facilityNeeds = { HIGH_REVERB_ACOUSTIC_PACK: { minReverbReductionPct: randomInt(40, 56) } };
+      }
+      secretsChanged = true;
+    }
     if (!checkOnly && !secrets[meta.vendorId]._tokenKey) {
       secrets[meta.vendorId]._tokenKey = randomBytes(32).toString("hex");
       secretsChanged = true;
@@ -124,7 +141,7 @@ async function main() {
     const shipped = existsSync(outPath) ? await readFile(outPath, "utf8") : "";
     const storeText = await readFile(path.join(ROOT, "sites", vendor.dir, "js", "store.js"), "utf8");
     for (const [label, text] of [["sealed-terms.js", shipped], ["store.js", storeText]]) {
-      if (/reserveFloor\s*:\s*\d|salt\s*:\s*["']|_tokenKey|chainSeed|knockOnShare\s*:\s*\d|maxRoomShare\s*:\s*\d/.test(text)) {
+      if (/reserveFloor\s*:\s*\d|salt\s*:\s*["']|_tokenKey|chainSeed|knockOnShare\s*:\s*\d|maxRoomShare\s*:\s*\d|_facilit|minReverbReductionPct|minWarmingCabinets/.test(text)) {
         errors.push(`${vendor.dir}/js/${label}: contains a reserve floor or salt literal.`);
       }
     }

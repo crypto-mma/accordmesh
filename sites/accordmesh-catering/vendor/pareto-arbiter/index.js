@@ -66,4 +66,15 @@ export {
   jwkThumbprint,
 } from "./agent-facts.js";
 
-export { DESK_PATH, createVendorDesk, callVendorDesk } from "./vendor-desk.js";
+export { DESK_PATH, createVendorDesk, callVendorDesk, venueOfferFetcher } from "./vendor-desk.js";
+
+export {
+  planFacilityRound,
+  describeFacilityRequest,
+  acceptFacilityDeals,
+  facilityOfferHash,
+  offerFacilities,
+  considerFacilityOffer,
+  checkFacilityToken,
+  checkWaiverToken,
+} from "./facility-swap.js";

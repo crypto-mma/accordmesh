@@ -275,6 +275,12 @@ export class AccordParetoCard extends BaseElement {
         font-size: 11px;
         color: #b45309;
       }
+      @media (max-width: 560px) {
+        .bundles { gap: 6px; }
+        .bundle-btn { padding: 8px 10px; }
+        .b-metrics { display: none; }
+        .b-tags { margin: 4px 0; }
+      }
       .empty {
         padding: 24px 16px;
         text-align: center;
@@ -487,7 +493,7 @@ export class AccordParetoCard extends BaseElement {
       tags.className = "b-tags";
       for (const tagText of bundle.tags || []) {
         const tag = document.createElement("span");
-        tag.className = tagText.includes("Nash") ? "tag nash" : "tag";
+        tag.className = tagText === "Recommended" ? "tag nash" : "tag";
         tag.textContent = tagText;
         tags.append(tag);
       }

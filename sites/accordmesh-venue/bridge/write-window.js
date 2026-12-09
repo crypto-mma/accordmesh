@@ -36,6 +36,12 @@ export class WriteWindow {
           agreedPriceUsd: { type: "integer", minimum: 1, maximum: 100000, description: "Price agreed in the comparison: the posted price, or a counter-offer this vendor signed." },
           contextVenueItemId: { type: "string", minLength: 1, maxLength: 80, description: "Room the counter-offer was made for (only with counterToken)." },
           counterToken: { type: "string", minLength: 64, maxLength: 64, description: "Token this vendor returned with its counter-offer." },
+          facilityId: { type: "string", minLength: 1, maxLength: 80, description: "Venue only: facility this venue offered in a facility deal." },
+          facilityFeeUsd: { type: "integer", minimum: 0, maximum: 5000, description: "Venue only: the fee this venue quoted for that facility." },
+          facilityToken: { type: "string", minLength: 64, maxLength: 64, description: "Venue only: token returned with the facility offer." },
+          waivedCode: { type: "string", enum: ["NO_KITCHEN_HOTBOX", "HIGH_REVERB_ACOUSTIC_PACK"], description: "Partner only: the charge this vendor agreed to drop." },
+          offerHash: { type: "string", minLength: 64, maxLength: 64, description: "Partner only: the venue offer the waiver depends on." },
+          waiverToken: { type: "string", minLength: 64, maxLength: 64, description: "Partner only: token returned with the waiver." },
         },
       },
       execute: WriteWindow.start,
@@ -52,7 +58,12 @@ export class WriteWindow {
       store,
       request: args,
       summaryLines: args.agreedPriceUsd
-        ? [...check.summaryLines, `Agreed price: $${Number(args.agreedPriceUsd).toLocaleString()} (${args.counterToken ? "our one-time counter-offer" : "our posted price"}). We check it before the hold is placed.`]
+        ? [
+          ...check.summaryLines,
+          `Agreed price: $${Number(args.agreedPriceUsd).toLocaleString()} (${args.counterToken ? "our one-time counter-offer" : "our posted price"}). We check it before the hold is placed.`,
+          ...(args.facilityToken ? [`Plus ${args.facilityId} for $${Number(args.facilityFeeUsd).toLocaleString()}, the facility we offered so the caterer's charge is dropped.`] : []),
+          ...(args.waiverToken ? [`Our ${args.waivedCode === "NO_KITCHEN_HOTBOX" ? "hotbox" : "mic pack"} charge is dropped, as we agreed, because the venue provides its facility.`] : []),
+        ]
         : check.summaryLines,
       caller: WriteWindow.hostOf(context?.callerOrigin),
       done: false,
@@ -159,6 +170,8 @@ export class WriteWindow {
           headcount: r.headcount,
           agreedPriceUsd: r.agreedPriceUsd,
           ...(r.counterToken ? { counterToken: r.counterToken, contextVenueItemId: r.contextVenueItemId || "" } : {}),
+          ...(r.facilityToken ? { facilityId: r.facilityId, facilityFeeUsd: r.facilityFeeUsd, facilityToken: r.facilityToken } : {}),
+          ...(r.waiverToken ? { waivedCode: r.waivedCode, offerHash: r.offerHash, waiverToken: r.waiverToken, contextVenueItemId: r.contextVenueItemId || "" } : {}),
         }).catch((error) => ({ ok: false, reason: error.message }));
         state.pending = false;
         submitBtn.disabled = false;
@@ -187,7 +200,7 @@ export class WriteWindow {
       // Explicitly omit visitor PII from the cross-origin response.
       state.resolve({
         ok: true,
-        ...(award ? { award: { basis: award.basis, agreedPriceUsd: award.agreedPriceUsd, proof: award.proof } } : {}),
+        ...(award ? { award: { basis: award.basis, agreedPriceUsd: award.agreedPriceUsd, proof: award.proof, ...(award.facility ? { facility: award.facility } : {}), ...(award.waiver ? { waiver: award.waiver } : {}) } } : {}),
         holdReference: done.holdReference,
         vendorId: done.vendorId,
         vendorName: done.vendorName,

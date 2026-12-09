@@ -37,6 +37,9 @@ const VENDOR_IDS = { venue: "harborhall", catering: "hearthtable", av: "pulsesta
 
 // Locally, each vendor's /api/negotiate runs in this process with that vendor's own secrets,
 // the way Vercel runs it with that project's VENDOR_SEALED_SECRETS.
+// Partner desks check facility offers with the venue's own desk; locally that is 127.0.0.1:4101.
+process.env.VENUE_DESK_ORIGIN = process.env.VENUE_DESK_ORIGIN || "http://127.0.0.1:4101";
+
 async function loadDesk(folder, key) {
   const file = path.join(folder, "api", "negotiate.js");
   const secretsPath = path.join(ROOT, ".vendor-secrets.json");
@@ -93,8 +96,10 @@ export async function startAllLocalServers({ logDir = null, rebuild = true } = {
     const server = http.createServer(async (req, res) => {
       const urlPath = new URL(req.url || "/", `http://${cfg.host}:${cfg.port}`).pathname;
       if (urlPath === "/api/negotiate" && desk) {
-        const out = req.method === "POST" ? await desk.desk.handle(await readJsonBody(req), desk.secrets) : { status: 405, json: { ok: false, reason: "POST only." } };
-        const entry = { ts: new Date().toISOString(), site: cfg.key, method: req.method, path: urlPath, status: out.status, origin: req.headers.origin || null, hasAuthorizationHeader: Boolean(req.headers.authorization), hasCookieHeader: Boolean(req.headers.cookie) };
+        const body = req.method === "POST" ? await readJsonBody(req) : null;
+        const out = body ? await desk.desk.handle(body, desk.secrets) : { status: 405, json: { ok: false, reason: "POST only." } };
+        // fromServer: another vendor's desk checking an offer server to server (no browser Origin).
+        const entry = { ts: new Date().toISOString(), site: cfg.key, method: req.method, path: urlPath, op: body?.op || null, fromServer: !req.headers.origin, status: out.status, origin: req.headers.origin || null, hasAuthorizationHeader: Boolean(req.headers.authorization), hasCookieHeader: Boolean(req.headers.cookie) };
         requestLog.push(entry);
         if (logFile) appendFileSync(logFile, `${JSON.stringify(entry)}\n`);
         res.writeHead(out.status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
