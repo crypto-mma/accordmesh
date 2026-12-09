@@ -16,6 +16,7 @@ import {
   verifyAgentFacts,
   verifyCoalitionReceipt,
   verifyAwardProof,
+  priceQuote,
 } from "../vendor/pareto-arbiter/index.js";
 import { PEER_KEY_PINS } from "./peer-key-pins.js";
 import { loadRuntimeForProbes, runSpecProbes } from "./spec-probes.js";
@@ -725,6 +726,7 @@ export class AccordWorkspace {
   async applyCounterAnswer(peerKey, answer, plan) {
     const peer = this.peers.find((p) => p.key === peerKey);
     if (!answer?.ok) {
+      if (this.counterRound) this.counterRound.answers[peerKey] = { note: answer?.reason || "no answer", kept: 0, refused: true };
       this.logXray("COUNTER_REFUSED", peer?.origin || peerKey, `${peer?.label || peerKey}: ${answer?.reason || "no answer"}`);
       return { kept: [], rejected: [] };
     }
@@ -766,8 +768,8 @@ export class AccordWorkspace {
     if (!this.paretoResult || this.remoteRegistries.size === 0) {
       return { ok: false, reason: "Ask the three vendors first (step 1)." };
     }
-    if (this.counterRound?.done) {
-      this.logXray("INFO", "local", "One round only: the vendors already answered.");
+    if (this.counterRound) {
+      this.logXray("INFO", "local", "One round only: the vendors already answered or are answering.");
       return { ok: false, reason: "One round only." };
     }
     const plan = planCounterRound(this.baselineResult || this.paretoResult, this.mandate);
@@ -857,7 +859,13 @@ export class AccordWorkspace {
       this.floorReveals[peerKey] = { valid: false, reason: "The vendor returned no proof with this hold." };
       return this.floorReveals[peerKey];
     }
-    const check = await verifyAwardProof({ quote, award });
+    // The price must be one this page agreed: the posted price it computed itself, or a counter
+    // it accepted. A proof alone is not enough (any price at or above list proves trivially).
+    const posted = quote ? priceQuote(quote, this.mandate).negotiatedPrice : null;
+    const agreedCounter = this.counterRound?.counters?.some((c) => c.vendorId === quote?.vendorId && c.itemId === quote?.itemId && c.counterPriceUsd === award.agreedPriceUsd);
+    const check = award.agreedPriceUsd !== posted && !agreedCounter
+      ? { valid: false, reason: `The vendor returned $${award.agreedPriceUsd}, which is not a price this page agreed.` }
+      : await verifyAwardProof({ quote, award });
     const counter = this.counterRound?.counters?.find((c) => c.vendorId === quote?.vendorId && c.itemId === quote?.itemId && c.counterPriceUsd === award.agreedPriceUsd);
     this.floorReveals[peerKey] = {
       ...check,
@@ -1354,7 +1362,8 @@ export class AccordWorkspace {
     const couplingEl = document.getElementById("coupling-insights");
     const base = this.baselineResult || this.paretoResult;
     if (couplingEl && base) {
-      couplingEl.textContent = describeCouplingInsight(base.allBundles, base.summary.totalEvaluated);
+      const insight = describeCouplingInsight(base.allBundles, base.summary.totalEvaluated);
+      couplingEl.textContent = this.counterRound?.done && insight ? `Before counter-offers: ${insight} (After the counter round, see below.)` : insight;
     }
   }
 

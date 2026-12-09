@@ -250,8 +250,9 @@ export async function answerKnockOnCost({ role, vendorId, quotes, secrets, reque
     const concession = Math.min(Math.floor(maxRoomShare * room), Math.round(share * pressureFor(quote)));
     if (concession <= 0) continue;
     const counterPriceUsd = posted - concession;
-    const gap = counterPriceUsd - s.reserveFloor; // > 0 by construction
-    const floorAtLeast = Math.max(0, counterPriceUsd - Math.ceil(gap / PROOF_BUCKET_USD) * PROOF_BUCKET_USD);
+    // The lower bound is the floor rounded down to a fixed $100 grid line, the same for every
+    // answer about this item, so changing the claims between asks cannot narrow it further.
+    const floorAtLeast = Math.floor(s.reserveFloor / PROOF_BUCKET_USD) * PROOF_BUCKET_USD;
     counters.push({
       itemId: quote.itemId,
       itemName: quote.itemName,
@@ -279,7 +280,7 @@ export async function answerKnockOnCost({ role, vendorId, quotes, secrets, reque
     ok: true,
     counters,
     note: counters.length
-      ? `One round. Each counter comes with a proof that our floor is within $${PROOF_BUCKET_USD}-step of it; the floor itself is never sent.`
+      ? `One round. Each counter comes with a proof that our floor is at most the counter and at least a fixed $${PROOF_BUCKET_USD} grid line below; the floor itself is never sent.`
       : "No room to move on that combination; our posted prices stand.",
   };
 }
