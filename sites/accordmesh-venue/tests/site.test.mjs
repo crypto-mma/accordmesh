@@ -7,7 +7,7 @@ import { registerActions as registerBridge } from "../bridge/bridge-actions.js";
 import { VenueStore } from "../js/store.js";
 import { verifyAgentFacts } from "../vendor/pareto-arbiter/index.js";
 
-test("accordmesh-venue: network, NANDA AgentFacts, sealed quotes, anti-probing, and write-window callerOrigins verify cleanly", async () => {
+test("accordmesh-venue: network, NANDA AgentFacts, sealed quotes (no floor shipped), and write-window callerOrigins verify cleanly", async () => {
   const manifestText = await readFile(new URL("../agent-manifest.json", import.meta.url), "utf8");
   const networkText = await readFile(new URL("../harborhall_venue.network.json", import.meta.url), "utf8");
   const factsDoc = JSON.parse(await readFile(new URL("../.well-known/agent-facts.json", import.meta.url), "utf8"));
@@ -24,10 +24,19 @@ test("accordmesh-venue: network, NANDA AgentFacts, sealed quotes, anti-probing, 
   assert.equal(q1.quotes.find((q) => q.itemId === "timber-loft").coupling.hasCommercialKitchen, false);
   assert.equal(q1.quotes.find((q) => q.itemId === "timber-loft").coupling.acousticTreatmentNeeded, true);
 
-  await store.issueSealedQuotes({ date: "2027-01-21", headcount: 40, sessionId: "probe-sess" });
-  const q3 = await store.issueSealedQuotes({ date: "2027-01-21", headcount: 40, sessionId: "probe-sess" });
-  assert.equal(q3.ok, false);
-  assert.equal(q3.blocked, true);
+  // Same question, same answer: asking again (any session) returns identical prices, so there is
+  // nothing to probe. The quote carries only the floor's commitment, never the floor or salt.
+  const q2 = await store.issueSealedQuotes({ date: "2027-01-21", headcount: 40, sessionId: "another-session" });
+  assert.equal(q2.ok, true);
+  assert.deepEqual(q2.quotes.map((q) => [q.listPrice, q.maxConcessionUsd, q.reserveFloorHash]), q1.quotes.map((q) => [q.listPrice, q.maxConcessionUsd, q.reserveFloorHash]));
+  for (const q of q1.quotes) {
+    assert.equal(q.reserveFloorHash.length, 64);
+    assert.equal("reserveFloor" in q, false);
+    assert.equal("salt" in q, false);
+  }
+  const storeSource = await readFile(new URL("../js/store.js", import.meta.url), "utf8");
+  const termsSource = await readFile(new URL("../js/sealed-terms.js", import.meta.url), "utf8");
+  assert.doesNotMatch(storeSource + termsSource, /reserveFloor\s*:\s*\d|salt\s*:/);
 
   // Bridge policy: read actions allow "*", irreversible write-window restricts exact caller origin only!
   const registry = new ActionRegistry();

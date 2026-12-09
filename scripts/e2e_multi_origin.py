@@ -103,9 +103,9 @@ def main():
         page.wait_for_selector("#agent-app")
         page.wait_for_selector("#spec-checklist li")
         initial_specs = page.locator("#spec-checklist li").all_inner_texts()
-        assert_true(initial_specs[1].startswith("PENDING"), f"§6.2 should be PENDING without a BYOK key, got: {initial_specs[1]}")
+        assert_true(initial_specs[1].startswith("NOT YET"), f"§6.2 should be NOT YET without a BYOK key, got: {initial_specs[1]}")
         assert_true(initial_specs[2].startswith("PASS"), f"§6.3 should be PASS after local actions register, got: {initial_specs[2]}")
-        print("[E2E] PASS: §6.2 honestly reports PENDING without a BYOK key; §6.3 reports PASS from real ActionRegistry.")
+        print("[E2E] PASS: §6.2 honestly reports NOT YET without a BYOK key; §6.3 reports PASS from real ActionRegistry.")
 
         # 1b. Save a real-format BYOK profile (localStorage + localhost loopback cookie) via official runtime/byok.js and reload.
         page.evaluate(
@@ -172,7 +172,7 @@ def main():
         page.wait_for_function(
             """() => {
                 const items = [...document.querySelectorAll('#peer-status-list .peer-row')];
-                return items.length === 3 && items.every(el => el.textContent.includes('NANDA ECDSA OK'));
+                return items.length === 3 && items.every(el => el.textContent.includes('signer matches pinned key'));
             }""",
             timeout=20000,
         )
@@ -187,16 +187,19 @@ def main():
         )
         assert_true(frontier_info["count"] >= 3, f"Expected >=3 Pareto frontier cards, got {frontier_info['count']}")
         joined_names = " | ".join(frontier_info["names"])
-        for venue_name in ["Atrium Main Hall", "Timber Loft", "Courtyard Studio"]:
-            assert_true(venue_name in joined_names, f"Expected all 3 venues on Pareto frontier; missing {venue_name}")
+        for venue_name in ["Atrium Main Hall", "Courtyard Studio"]:
+            assert_true(venue_name in joined_names, f"Expected {venue_name} on the frontier")
+        # The cheapest room loses once the other vendors' knock-on costs are added: every
+        # Timber Loft combination is beaten on every count, so none is on the frontier.
+        assert_true("Timber Loft" not in joined_names, f"Timber Loft should be dominated after coupling costs: {joined_names}")
         assert_true(
             frontier_info["winner"].startswith("atrium-main__"),
             f"Expected default Nash Winner on Atrium Main Hall, got {frontier_info['winner']}",
         )
         assert_true(frontier_info["selected"] == frontier_info["winner"], "Default selected bundle should track Nash Winner")
         coupling_text = page.locator("#coupling-insights").inner_text()
-        assert_true("+$180" in coupling_text and "+$240" in coupling_text, f"Missing coupling insights: {coupling_text}")
-        print(f"[E2E] PASS: All 3 venues on Pareto frontier ({frontier_info['count']} bundles), default Nash Winner = {frontier_info['winner']}.")
+        assert_true("Timber Loft is the cheapest room" in coupling_text and "$420" in coupling_text, f"Missing coupling insight: {coupling_text}")
+        print(f"[E2E] PASS: Cheapest room (Timber Loft) correctly loses after +$420 knock-on costs; frontier ({frontier_info['count']} bundles), default Nash Winner = {frontier_info['winner']}.")
 
         # Capture Desktop Screenshot #1 (Default Pareto Frontier, Nash Winner = Atrium Main Hall $3,250)
         page.locator("#pareto-card").scroll_into_view_if_needed()
@@ -235,25 +238,20 @@ def main():
         # Capture Desktop Screenshot #2 (Post-Slider-Flip, Nash Winner = Courtyard Studio $3,550)
         page.screenshot(path=str(SCREENSHOT_DIR / f"{SCREENSHOT_PREFIX}desktop-slider-flipped.png"), full_page=True)
 
-        # 7. Test Rogue Vendor (Fail-Closed) + Indirect Prompt-Injection Guard (with deduplicated violation codes!)
+        # 7. Runtime safety stops: the official runtime must refuse an invalid network, a cycle,
+        #    an over-budget request and the denied rogue origin, with its own error text.
         page.click("#btn-test-rogue")
         page.wait_for_function(
-            """() => document.querySelector('#xray-log')?.textContent.includes('BLOCKED BEFORE FETCH')""",
+            """() => (document.querySelector('#xray-log')?.textContent.match(/RUNTIME_REFUSED/g) || []).length >= 4""",
             timeout=10000,
         )
-        fail_closed_line = page.locator("#xray-log li").first.inner_text()
-        assert_true(fail_closed_line.count("PRIVATE_VIP_NOTE_LEAK") == 1, f"Expected deduplicated PRIVATE_VIP_NOTE_LEAK in X-Ray: {fail_closed_line}")
+        xray_now = page.locator("#xray-log").inner_text()
+        for needle in ["composition cycle detected", "allowed_peers; refusing to contact it", "references missing tool", "third-party calls was reached"]:
+            assert_true(needle in xray_now, f"Missing runtime refusal text '{needle}' in X-Ray")
+        assert_true("PROBE_FAILED" not in xray_now, "A runtime safety probe was not refused")
         rogue_logs = peer_logs("rogue")
         assert_true(len(rogue_logs) == 0, f"Rogue origin received {len(rogue_logs)} requests — must be 0!")
-        print("[E2E] PASS: Unlisted rogue origin blocked Fail-Closed BEFORE any fetch (0 requests) with deduplicated violation codes.")
-
-        # 8. Test Vendor Anti-Probing Lock across HarborHall's live cross-origin bridge
-        page.click("#btn-test-probe")
-        page.wait_for_function(
-            """() => document.querySelector('#xray-log')?.textContent.includes('Anti-probing lock triggered')""",
-            timeout=15000,
-        )
-        print("[E2E] PASS: HarborHall live cross-origin bridge enforced Anti-Probing Lock.")
+        print("[E2E] PASS: Official runtime refused invalid network, cycle, over-budget request and denied rogue origin (0 rogue requests).")
 
         # 9. Lock Coalition Holds (irreversible confirmation dialog) -> Seal ECDSA Receipt -> 1-Byte Tamper Test
         page.click("#btn-lock-bundle")
@@ -294,12 +292,18 @@ def main():
         assert_true("jordan@workshop.example" not in xray_text and "Jordan Patel" not in xray_text, "PII leaked into AccordMesh X-Ray!")
         print(f"[E2E] PASS: Cross-origin vendor write-window confirmed hold on HarborHall's origin ({ORIGINS['venue']}) and returned HH-* reference with 0B PII.")
 
-        # 11. Assert ALL 7 MVP Spec §6 checks in the live Verification Drawer are PASS!
+        # 11. Spec drawer: 6 checks PASS from live evidence; §6.5 needs a real key and a runtime peer
+        #     turn, so it must stay NOT YET here (step 12's header audit is the offline evidence).
         spec_items = page.locator("#spec-checklist li").all_inner_texts()
-        assert_true(len(spec_items) == 7, f"Expected 7 spec checks, got {len(spec_items)}")
-        for item in spec_items:
-            assert_true(item.startswith("PASS"), f"Spec §6 check not PASS: {item}")
-        print("[E2E] PASS: All 7/7 MVP Spec §6 Verification Drawer checks report PASS.")
+        assert_true(len(spec_items) == 11, f"Expected 7 checks + 4 runtime probes, got {len(spec_items)}")
+        for i, item in enumerate(spec_items[:7]):
+            if i == 4:
+                assert_true(item.startswith("NOT YET"), f"§6.5 must not claim PASS without a runtime peer turn: {item}")
+            else:
+                assert_true(item.startswith("PASS"), f"Spec §6 check not PASS: {item}")
+        for item in spec_items[7:]:
+            assert_true(item.startswith("Refused"), f"Runtime probe not refused: {item}")
+        print("[E2E] PASS: Spec drawer shows 6/7 PASS from live evidence, §6.5 honestly NOT YET, 4/4 runtime refusals.")
 
         # 12. Audit ALL peer server logs for zero Authorization headers, zero Cookie leakage, and zero rogue traffic!
         total_peer_requests = 0

@@ -211,3 +211,52 @@ test("accordmesh: weight updates preserve 0..100 raw scale and BYOK runtime acti
   assert.equal(App.page.quotesByVendor.av.length, 1);
   assert.ok(App.page.paretoResult?.recommended, "Pareto arbiter should automatically compute once all 3 BYOK peer quotes arrive");
 });
+
+test("accordmesh: §6.7 probes run the official runtime's own guards and all four refuse", async () => {
+  const { loadRuntimeForProbes, runSpecProbes } = await import("../js/spec-probes.js");
+  const manifest = JSON.parse(await readFile(new URL("../agent-manifest.json", import.meta.url), "utf8"));
+  const runtime = await loadRuntimeForProbes(new URL("../runtime/", import.meta.url));
+  const probes = await runSpecProbes({
+    runtime,
+    manifest,
+    callerFolder: "https://accordmesh-hub.vercel.app",
+    peerUrl: "https://accordmesh-venue.vercel.app/harborhall_venue",
+    rogueUrl: "https://accordmesh-rogue.vercel.app/shady_events",
+  });
+  assert.deepEqual(probes.map((p) => p.id), ["invalid_network", "composition_cycle", "over_budget", "denied_origin"]);
+  for (const p of probes) assert.equal(p.passed, true, `${p.id}: ${p.runtimeMessage}`);
+  assert.match(probes[1].runtimeMessage, /composition cycle detected/);
+  assert.match(probes[3].runtimeMessage, /not in accord_steward's allowed_peers/);
+});
+
+test("accordmesh: spec drawer starts with no passes and peer AgentFacts verify only with the pinned key", async () => {
+  const { App } = await import("../js/workspace.js");
+  const { PEER_KEY_PINS } = await import("../js/peer-key-pins.js");
+  const fresh = new App.page.constructor();
+  assert.equal(fresh.specChecks.zeroKeyLeakVerified, false);
+  assert.equal(fresh.specChecks.slyDataIsolated, false);
+  const venueFacts = JSON.parse(await readFile(new URL("../../accordmesh-venue/.well-known/agent-facts.json", import.meta.url), "utf8"));
+  const pin = PEER_KEY_PINS["https://accordmesh-venue.vercel.app"];
+  assert.equal(pin.length, 64);
+  assert.equal((await verifyAgentFacts(venueFacts, null, { pinnedThumbprint: pin })).valid, true);
+  const wrongPin = (await verifyAgentFacts(venueFacts, null, { pinnedThumbprint: "0".repeat(64) }));
+  assert.equal(wrongPin.valid, false);
+  assert.match(wrongPin.reason, /pinned/);
+});
+
+test("accordmesh: coupling insight names the cheapest room and why it is not the cheapest event", async () => {
+  const { describeCouplingInsight } = await import("../js/workspace.js");
+  const bundle = (venue, price, total, surcharge, cancel) => ({
+    totalCost: total,
+    couplingSurcharge: surcharge,
+    minFreeCancelDays: cancel,
+    components: { venue: { itemId: venue, itemName: venue === "loft" ? "Timber Loft" : "Atrium Main Hall", negotiatedPrice: price } },
+  });
+  const text = describeCouplingInsight([bundle("loft", 820, 2830, 420, 3), bundle("atrium", 1220, 2810, 0, 5)], 2);
+  assert.match(text, /Timber Loft is the cheapest room \(\$820, \$400 less than Atrium Main Hall\)/);
+  assert.match(text, /add \$420/);
+  assert.match(text, /\$20 more than Atrium Main Hall's \$2,810/);
+  // When the cheap room still wins, the page must not claim otherwise.
+  const plain = describeCouplingInsight([bundle("loft", 820, 2700, 420, 3), bundle("atrium", 1220, 2810, 0, 5)], 2);
+  assert.doesNotMatch(plain, /cheapest room/);
+});

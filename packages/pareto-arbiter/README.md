@@ -4,11 +4,11 @@ Zero-dependency browser & Node.js 22+ ESM library for deterministic multi-vendor
 
 ## Modules
 
-- **`arbiter.js`** — Coupled cross-vendor constraints (e.g., venue without kitchen → catering hotbox `+$180`, venue high reverb → AV acoustic pack `+$240`), 4-objective Pareto frontier dominance filtering (Cost, Cancellation Flexibility, Dietary/Accessibility Fit, Sustainability), and Nash Bargaining compromise solver. Zero LLM arithmetic.
-- **`sealed-bid.js`** — SHA-256 reserve-floor commitments and an `AntiProbingLedger` that blocks $1-increment reserve-floor probing attacks.
+- **`arbiter.js`** — Coupled cross-vendor constraints (e.g., venue without kitchen → catering hotbox `+$180`, venue high reverb → AV acoustic pack `+$240`), 4-objective Pareto frontier dominance filtering (Cost, Cancellation Flexibility, Dietary/Accessibility Fit, Sustainability), and a weighted Nash bargaining pick (the buyer's weighted score times each vendor's surplus over its committed floor estimate). Zero LLM arithmetic.
+- **`sealed-bid.js`** — Salted SHA-256 reserve-floor commitments. `commitReserveTerms` runs where the floor is kept (a build step or a server) and returns only the commitment and the concession cap; `createCommittedQuote` builds quotes in public pages without ever seeing the floor. (`AntiProbingLedger` is a per-session request counter kept for server use; in a browser it is advisory only, since the caller picks the session ID.)
 - **`receipt.js`** — WebCrypto ECDSA P-256 + SHA-256 hash-chained negotiation receipts with offline 1-byte tamper detection.
 - **`egress-guard.js`** — 140-character Consent Card preview & `sly_data` PII/budget/API-key egress guard.
-- **`agent-facts.js`** — MIT NANDA `/.well-known/agent-facts.json` WebCrypto ECDSA P-256 signer and offline artifact digest verifier.
+- **`agent-facts.js`** — `/.well-known/agent-facts.json` (NANDA-style) ECDSA P-256 signer and verifier with artifact digests. Pass `{ pinnedThumbprint }` to `verifyAgentFacts` to require a signing key the caller already trusts; without a pin a valid signature only shows the document is self-consistent.
 
 ## Quick Start
 

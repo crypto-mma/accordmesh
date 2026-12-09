@@ -2,12 +2,12 @@
 import { App } from "./js/workspace.js";
 
 export class AssistantMount {
-  static GREETING = "Welcome to AccordMesh. Your budget ceiling stays sealed in browser-local sly_data while I coordinate HarborHall Loft, HearthTable Kitchen, and PulseStage AV and compute the deterministic 4-objective Pareto frontier.";
+  static GREETING = "Hi! Tell me about your event: date, number of guests, diet or access needs, and what matters most. I'll ask HarborHall Loft, HearthTable Kitchen and PulseStage AV (you approve each one first) and show you which combination really costs least once their terms interact. Your spending limit stays on this page.";
 
   static DIALOGS = {
     lock_coalition_bundle: {
       title: "Seal this coalition agreement receipt?",
-      sentence: "AccordMesh will sign an ECDSA P-256 hash-chained receipt for the bundle below with zero upfront credit-card charge.",
+      sentence: "AccordMesh will record and sign a receipt for this combination. No card is charged; each vendor confirms its own hold on its own site.",
       confirm: "Seal coalition receipt",
       decline: "Keep comparing bundles",
     },
@@ -62,8 +62,8 @@ export class AssistantMount {
 
       if (status) {
         status.textContent = !hasKey
-          ? "BYOK AI chat ready: click Connect with Otari or add a key below — or use Guided Protocol Mode on the left with zero API key."
-          : "AccordMesh 3-Agent Neuro SAN runtime connected with your active BYOK model.";
+          ? "To plan in your own words, connect a model below: OpenRouter (free models available), Otari, or any OpenAI-compatible key. No key? Use \"Ask the 3 vendors now\" on the left."
+          : "Assistant ready on your own model. Your key is sent only to the provider you chose.";
       }
       if (hasKey) {
         AssistantMount.greet();
@@ -71,7 +71,7 @@ export class AssistantMount {
       return booted.engine;
     } catch (error) {
       if (status) {
-        status.textContent = "AI chat could not load; Guided Protocol Mode and the Pareto Workspace remain fully usable.";
+        status.textContent = "The assistant could not load. You can still ask the three vendors and compare combinations on the left.";
       }
       console.error("AccordMesh runtime boot failed", error);
       return null;
@@ -178,7 +178,7 @@ export class AssistantMount {
         "Total Negotiated Cost": `$${b.totalCost.toLocaleString()}`,
         "Coupling Surcharges": b.couplingSurcharge > 0 ? `+$${b.couplingSurcharge}` : "$0",
         "Free Cancellation": `${b.minFreeCancelDays} days before event`,
-        "Private Data Leaked": "0 bytes (sly_data stays local)",
+        "Private data sent": "None (your limit and notes stay on this page)",
       };
     }
     return {};

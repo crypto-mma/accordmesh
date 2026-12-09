@@ -10,3 +10,7 @@ scripts/demo-video/caps/
 scripts/demo-video/*.aiff
 scripts/demo-video/record.json
 scripts/demo-video/*.txt
+.vendor-secrets.json
+.playwright-mcp/
+docs/WIN_STRATEGY.md
+.claude/

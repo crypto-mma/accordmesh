@@ -13,7 +13,7 @@ class CateringSiteActions {
 
     actions.register({
       name: "issue_sealed_quote",
-      description: "Generate SHA-256 sealed-bid catering quotes with dietary metadata, hotbox rules, and anti-probing protection.",
+      description: "Generate SHA-256 sealed-bid catering quotes with dietary metadata, hotbox rules,. The floor is sealed at build time and never ships.",
       effect: "read",
       inputSchema: {
         type: "object",
@@ -23,7 +23,7 @@ class CateringSiteActions {
           date: { type: "string", format: "date", description: "Event date in YYYY-MM-DD format." },
           headcount: { type: "integer", minimum: 10, maximum: 150, description: "Guest count." },
           itemId: { type: "string", enum: App.page.catalogIds(), description: "Optional menu ID." },
-          sessionId: { type: "string", minLength: 1, maxLength: 80, description: "Session ID for anti-probing ledger." },
+          sessionId: { type: "string", minLength: 1, maxLength: 80, description: "Optional caller session ID (not used for pricing)." },
         },
       },
       execute: (args) => App.page.issueSealedQuote(args),

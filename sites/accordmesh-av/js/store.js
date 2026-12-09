@@ -1,9 +1,9 @@
-// PulseStage AV business rules, rig catalog, SHA-256 sealed quotes, anti-probing ledger, and conditional holds.
+// PulseStage AV business rules, rig catalog, SHA-256 committed quotes (floors sealed at build time; same question, same answer), and conditional holds.
 import {
-  AntiProbingLedger,
-  createSealedQuote,
+  createCommittedQuote,
   fingerprintQuery,
 } from "../vendor/pareto-arbiter/index.js";
+import { SEALED_TERMS } from "./sealed-terms.js";
 
 export const VENDOR_META = Object.freeze({
   vendorId: "pulsestage",
@@ -15,12 +15,6 @@ export const VENDOR_META = Object.freeze({
   contactEmail: "booking@pulsestage.example",
   websiteUrl: "https://accordmesh-av.vercel.app/",
 });
-
-const RIG_SECRETS = new Map([
-  ["clarity-pro", { reserveFloor: 760, salt: "ps-clarity-2027-sealed-k21" }],
-  ["core-pa", { reserveFloor: 520, salt: "ps-core-2027-sealed-m55" }],
-  ["broadcast-suite", { reserveFloor: 1080, salt: "ps-broadcast-2027-sealed-p89" }],
-]);
 
 export const RIG_CATALOG = Object.freeze([
   {
@@ -93,7 +87,6 @@ export class AvStore {
   constructor() {
     this.stateVersion = 1;
     this.holds = [];
-    this.probingLedger = new AntiProbingLedger({ maxAttemptsPerFingerprint: 2, storageKey: "accordmesh_av_probe_ledger_v1" });
   }
 
   static itemIds() {
@@ -125,10 +118,6 @@ export class AvStore {
     }
 
     const fp = await fingerprintQuery({ vendorId: VENDOR_META.vendorId, date, headcount: guests, tier: itemId || "all" });
-    const probeCheck = this.probingLedger.recordAttempt({ sessionId, queryFingerprint: fp });
-    if (!probeCheck.ok) {
-      return { ok: false, blocked: true, reason: probeCheck.reason, field: "sessionId" };
-    }
 
     const targets = itemId ? RIG_CATALOG.filter((r) => r.itemId === itemId) : RIG_CATALOG;
     if (!targets.length) {
@@ -137,16 +126,16 @@ export class AvStore {
 
     const quotes = [];
     for (const rig of targets) {
-      const secret = RIG_SECRETS.get(rig.itemId);
-      const quote = await createSealedQuote({
+      const sealed = SEALED_TERMS[rig.itemId];
+      const quote = createCommittedQuote({
         vendorId: VENDOR_META.vendorId,
         vendorName: VENDOR_META.vendorName,
         vendorOrigin: VENDOR_META.vendorOrigin,
         itemId: rig.itemId,
         itemName: rig.itemName,
         listPrice: rig.listPrice,
-        reserveFloor: secret.reserveFloor,
-        salt: secret.salt,
+        reserveCommitment: sealed.reserveCommitment,
+        maxConcessionUsd: sealed.maxConcessionUsd,
         concessionTiers: rig.concessionTiers,
         coupling: rig.coupling,
         attributes: rig.attributes,
@@ -161,7 +150,6 @@ export class AvStore {
       date,
       headcount: guests,
       quotes,
-      probeAttempt: probeCheck.attempt,
     };
   }
 

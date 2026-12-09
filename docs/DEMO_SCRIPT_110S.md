@@ -1,39 +1,27 @@
-# AccordMesh — Official Demo Video Script (Strictly 1m 50s / 110 Seconds)
+# AccordMesh — demo video script (1:50, entrant's own voice)
 
-> **Official Rule Compliance (Devpost Rules §4 & Forum Confirmations)**:
-> - **Hard Length Cap**: Strictly **< 2:00** (**1:50 target**, 10-second safety margin so judges watch 100% of the story).
-> - **Visuals**: 100% **real Chrome browser screen capture** of the live deployed HTTPS multi-origin sites (no AI-generated fake website footage).
-> - **Audio**: Clear English narration (participant voice or permitted TTS voiceover) + crisp burned-in English captions. **Zero copyrighted background music or third-party trademarks**.
-> - **YouTube Setting**: Public, un-age-restricted, English title & description with all 4 live URLs + MIT GitHub link.
+Rules to respect:
+- **Under 2:00.** The target is 1:50.
+- **The entrant explains the project in their own voice.** The Devpost overview says the video "must include the Entrant explaining the Project (not AI generated)". Record your own voice; a short face-cam clip at the start is a bonus.
+- **Real browser footage** of the live `*.vercel.app` sites. No keys on screen, no copyrighted music, no third-party logos.
+- **Upload to YouTube as Public** and put the link in the Devpost form.
 
----
+Before recording: Chrome at 1920×1080, zoom 110%, a clean profile. Open `https://accordmesh-hub.vercel.app/` in a fresh tab so the state is empty. If you show the agent turn (shot 4), connect OpenRouter or Otari beforehand, and never show the key.
 
-## Pre-Recording Browser Setup (30 Seconds Before Hit Record)
+| Time | Screen | Say (about 250 words; read it in your own words) |
+|---|---|---|
+| 0:00–0:15 | Hub hero: "The cheapest venue isn't the cheapest event." | "I'm planning a 40-person workshop: a room, food, and a sound setup, from three small local businesses. Each has its own website. None of them can see the others, and their prices depend on each other." |
+| 0:15–0:30 | Point at the venue, caterer and AV sites briefly (three tabs), then back to the hub. Show "Exactly what the vendors will see". | "AccordMesh is an open agentic website. It asks each business's own agent, on the business's own site. My spending limit and private notes stay in my browser. This box is the only thing that gets sent." |
+| 0:30–0:50 | Click **Ask the 3 vendors now** and allow the three consent cards. | "Before anything leaves the page, I approve each vendor's site and see the exact request. Each vendor answers with its offers and its rules about the others: no kitchen means the caterer brings a hotbox, an echoey room means the AV crew adds mics." |
+| 0:50–1:15 | Zoom on the sentence above the chart: "Timber Loft is the cheapest room… its cheapest event costs $2,830: $20 more…". Then move **Easy to cancel** and watch the suggestion change. | "Here's the point. The Timber Loft is four hundred dollars cheaper, but once the caterer and AV crew add their costs, the whole event costs twenty dollars more and is harder to cancel. No single vendor's site could tell me that. The arithmetic is plain code, not the AI, and it re-ranks instantly when I change what matters to me." |
+| 1:15–1:30 | Optional (with a key connected): type a one-line request in the assistant and show the reply naming the vendors. Without a key: show the assistant panel's "Connect with OpenRouter" button. | "With my own model connected, I just describe the event in plain words, and the three agents ask the vendors and explain the trade-offs. Visitors bring their own key, and it only goes to the provider they pick." |
+| 1:30–1:42 | Click **Hold this combination** → confirm; click **Hold at HarborHall Loft** → **Open** → the vendor's own window. | "When I hold a combination, each vendor confirms on its own site. I type my name there, so AccordMesh never sees it." |
+| 1:42–1:50 | Click **Check the runtime's safety stops**; show the drawer with the runtime's refusals. End on the GitHub URL. | "And the official runtime refuses broken networks, loops, runaway requests and unlisted sites. Everything is MIT licensed so other sites can reuse it." |
 
-1. Open Chrome (1920×1080, 110% zoom, clean profile without personal bookmarks).
-2. Open `https://accordmesh-hub.vercel.app/` and ensure **Mozilla Otari** (`alibaba/qwen3.8-flash`) is connected (or show the `⚙ AI model settings` badge briefly without revealing the API key string!).
-3. Open DevTools Network tab docked bottom/mini (filtered to `accordmesh-` peer domains) for the 0:25–0:35 key-isolation proof, then collapse for clean viewing.
-4. Keep the default preloaded workshop scenario (`40 guests`, `2027-01-21`, private ceiling `$3,800`, VIP note `Dr. Nakamura`).
+After recording:
+- [ ] Length 1:45–1:55.
+- [ ] No key, email or personal data visible.
+- [ ] Captions checked (YouTube auto-captions, then corrected).
+- [ ] YouTube set to Public; link pasted into Devpost and the README.
 
----
-
-## Shot-by-Shot Script (~245 Words · 110 Seconds Total)
-
-| Time | Duration | On-Screen Action (Real Chrome Capture) | English Narration |
-|---|---|---|---|
-| **0:00 – 0:15** | 15s | Full screen on `https://accordmesh-hub.vercel.app`. Highlight the top bar (`MVP Profile 0.3 · 5 Independent Origins · sly_data Sealed`) and the 3 independent SMB vendor cards. | "Booking an independent venue, caterer, and AV crew breaks plain websites—constraints couple across vendors, nobody wants to reveal price limits, and platforms take 25%. Meet **AccordMesh**: a browser-native coalition negotiator on the Open Agentic Web." |
-| **0:15 – 0:35** | 20s | Focus on **Section 1: Private Mandate Vault (`sly_data`)** showing `$3,800` sealed ceiling, VIP note, and the green `CLEAN · 0 bytes leaked` 140-char Egress Guard badge. Briefly click `Simulate Budget/PII Leak Attempt` to show instant block. Pan right to the official Neuro SAN assistant with `Connect with Otari` (`alibaba/qwen3.8-flash`). | "My true budget ceiling and VIP allergy notes stay sealed inside browser-local `sly_data`. My 3-agent Neuro SAN network runs right in my browser on my own Mozilla Otari key—so small businesses pay zero inference cost, and no vendor ever sees my key or ceiling." |
-| **0:35 – 1:00** | 25s | Click **Run Live 3-Origin Negotiation**. Show **Consent Card #1** (`accordmesh-venue.vercel.app` + ≤140-char request preview + `0B sly_data · 0B API key`) → click `Allow`. Repeat quickly for **Consent Card #2** (`accordmesh-catering.vercel.app`) and **Consent Card #3** (`accordmesh-av.vercel.app`). Point to **NANDA ECDSA OK** badges and **Origin Consent & Privacy X-Ray**. | "Before any network call, explicit Consent Cards show the exact destination origin and full request. Once approved, each independent vendor's origin verifies via ECDSA P-256 NANDA AgentFacts and returns coupled rules—like a $180 hotbox fee when a loft lacks a kitchen—plus SHA-256 sealed offers with anti-probing locks." |
-| **1:00 – 1:25** | 25s | Focus on **Section 2: `<accord-pareto-card>` 4-Objective Pareto Frontier**. Show the SVG scatter plot, coupled constraint callout (`+$180 hotbox`, `+$240 acoustic pack`), and 27 evaluated combinations filtered to the Pareto frontier. Drag the **Cancellation Flexibility** slider up and watch the **Nash Bargaining Winner** switch in under 1 millisecond. | "LLMs coordinate, but deterministic code decides. Our MIT open-source `@accordmesh/pareto-arbiter` computes the exact 4-objective Pareto frontier—Cost, Cancellation Flexibility, Dietary Fit, and Eco Score—and updates the Nash Bargaining compromise in one millisecond as I shift priorities." |
-| **1:25 – 1:42** | 17s | (1) Click **Test Rogue Vendor (Fail-Closed)** → X-Ray shows `BLOCKED BEFORE FETCH (0B sent)` for `accordmesh-rogue.vercel.app`. (2) Click **Lock Coalition Holds** → show `irreversible` confirmation dialog → click **Seal Coalition Receipt** → click **Verify & 1-Byte Tamper Test** showing `VALID` vs `REJECTED` → click **HarborHall Hold Window** briefly showing vendor's own origin popup. | "Unlisted rogue vendors fail closed before contact. When I confirm a coalition, AccordMesh seals an ECDSA P-256 hash-chained receipt that catches one-byte tampering, and each hold opens on the vendor's own origin window so my personal details never touch the caller agent." |
-| **1:42 – 1:50** | 8s | Expand **MVP Spec §6 Live Verification Drawer** (all 7/7 `PASS`) and show the 2-line `<accord-pareto-card>` embed snippet + GitHub MIT repo card. | "AccordMesh ships `@accordmesh/pareto-arbiter` and `<accord-pareto-card>` under MIT so any Open Agentic Website can negotiate beyond price. Try it live today." |
-
----
-
-## Final Pre-Upload Check
-
-- [ ] Total runtime verified **≤ 1:55** (target **1:50**).
-- [ ] Real Chrome screen recording of live HTTPS `*.vercel.app` URLs (zero localhost URLs in final video).
-- [ ] Zero API keys visible anywhere on screen.
-- [ ] English captions verified readable at 1080p.
-- [ ] Public YouTube URL added to Devpost submission form.
+The earlier 1:50 cut (`docs/media/accordmesh-demo-1080p.mp4`) uses a synthetic voice and the old interface. Keep it only as a fallback.

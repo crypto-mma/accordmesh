@@ -13,7 +13,7 @@ export class WriteWindow {
   ];
 
   static SITE_NAME = VENDOR_META.vendorName;
-  static CONFIRM_LABEL = "Confirm Free 48h Hold";
+  static CONFIRM_LABEL = "Confirm free hold";
 
   static definition() {
     return {

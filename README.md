@@ -1,122 +1,105 @@
-# AccordMesh — Open Multi-Attribute Coalition Negotiator & Pareto Arbiter
+# AccordMesh — the cheapest venue isn't the cheapest event
 
-> **Open Agentic Web Challenge (Cognizant AI Lab · Mozilla Otari · MIT NANDA · AWS)**  
-> **Specification**: Open Agentic Web Minimum Viable Specification — **MVP Profile 0.3**  
-> **License**: MIT (Open-Source Community SDK + 5 Independent Static Origins)
+> An open agentic website for the Open Agentic Web Challenge (Cognizant AI Lab · Mozilla · MIT NANDA · AWS).
+> Conforms to the Open Agentic Web minimum viable specification, MVP Profile 0.3. MIT licensed.
 
-**AccordMesh** lets organizers negotiate a multi-vendor event coalition (independent **Venue + Caterer + AV Crew**) directly inside their own browser with **0% aggregator commission**, **deterministic 4-objective Pareto optimization**, and **two-sided privacy** (the visitor's budget ceiling and VIP notes stay sealed in browser-local `sly_data`, while each vendor's reserve floor stays protected behind SHA-256 commitments and an Anti-Probing Lock).
+Planning a 30–80 person workshop with an independent venue, caterer and AV crew means three websites that cannot see each other. Their terms interact, and nobody adds them up for you:
 
-## Live Demo (5 Independent HTTPS Origins on Vercel)
+- **HarborHall's Timber Loft** is the cheapest room. It has no kitchen, so **HearthTable Kitchen** must bring an insulated hotbox rig (**+$180**, 30 extra minutes to load in).
+- Its brick walls echo, so **PulseStage AV** adds a directional mic and dampening pack (**+$240**, 20 more minutes).
+- In the demo data, the Timber Loft is **$400 cheaper** than the Atrium Main Hall, but its cheapest whole event costs **$20 more** ($2,830 vs $2,810) and is harder to cancel. You would only find out after three separate quotes.
 
-- **Caller workspace (start here)**: <https://accordmesh-hub.vercel.app/> · network `https://accordmesh-hub.vercel.app/accord_steward`
-- Venue (HarborHall Loft): <https://accordmesh-venue.vercel.app/> · `https://accordmesh-venue.vercel.app/harborhall_venue`
-- Catering (HearthTable Kitchen): <https://accordmesh-catering.vercel.app/> · `https://accordmesh-catering.vercel.app/hearthtable_catering`
-- AV (PulseStage AV): <https://accordmesh-av.vercel.app/> · `https://accordmesh-av.vercel.app/pulsestage_av`
-- Red-team unlisted peer (ShadyDeals Events): <https://accordmesh-rogue.vercel.app/> · `https://accordmesh-rogue.vercel.app/shady_events`
+A booking marketplace could work this out, but it takes a commission and owns the customer. **AccordMesh** does it in your browser instead. It asks each vendor's own agent on the vendor's own site, only after you approve each one. Code (not the AI) then adds up the knock-on costs and ranks all 27 combinations by what you care about. Your spending limit and private notes never leave the page.
 
-Live verification against the deployed origins: official `check_partner.mjs` **7/7 OK** (4 networks callable from any origin + 3 vendor networks callable from `https://accordmesh-hub.vercel.app`), and the real-Chromium 5-origin E2E (`ACCORDMESH_E2E_LIVE=1 python3 scripts/e2e_multi_origin.py`) passes every step, including 3 Consent Cards with 0 pre-consent peer requests, rogue origin blocked with 0 requests, the HarborHall write-window on its own origin, 7/7 §6 checks, and 0 `Authorization`/`Cookie` headers across ~170 cross-origin peer requests.
+## Try it
 
-## Demo Video (1:50)
+**Start here: <https://accordmesh-hub.vercel.app/>**
 
-- Local file: [`docs/media/accordmesh-demo-1080p.mp4`](docs/media/accordmesh-demo-1080p.mp4) (1080p, English TTS voiceover + burned-in captions; captions also in [`.srt`](docs/media/accordmesh-demo-1080p.srt))
-- YouTube: _TBD (link will be added after upload)_
-- Thumbnail: [`docs/media/accordmesh-thumbnail-1280x720.png`](docs/media/accordmesh-thumbnail-1280x720.png) · pipeline: [`scripts/demo-video/`](scripts/demo-video/README.md)
-
----
-
-## Why Plain Websites Cannot Solve This
-
-1. **Cross-Vendor Coupled Constraints**: Independent local SMBs have interdependent physical constraints that no single-vendor storefront can price alone — e.g., choosing *HarborHall Timber Loft* (no commercial kitchen + high acoustic reverb) automatically adds *HearthTable Kitchen*'s **+$180 insulated hotbox rig (+30m load-in)** AND *PulseStage AV*'s **+$240 directional mic & acoustic dampening pack (+20m load-in)**.
-2. **Two-Sided Private Constraints**: Organizers will not reveal their true max budget (`$3,800`) or guest allergies/VIP notes to vendors; independent SMBs will not expose their minimum reserve floor to automated $1-increment LLM probing.
-3. **Zero Central Aggregator Tax**: Instead of paying 20–30% commissions to a centralized marketplace, each SMB publishes a static `agent-manifest.json` + `<network>.network.json` + `bridge/` and competes directly in the visitor's browser using the visitor's own BYOK inference key (Mozilla Otari / OpenRouter / custom OpenAI-compatible endpoint).
-
----
-
-## 5 Independent HTTPS Origins Architecture
-
-> **Critical Multi-Origin Rule**: Each site MUST be deployed on its **own distinct HTTPS origin** (never subpaths of a single domain) so browsers enforce real CORS, per-origin Consent Cards, and cookie isolation.
-
-| Origin / Project | Directory | Network Name | Agents | Role |
-|---|---|---|---|---|
-| `https://accordmesh-hub.vercel.app` | `sites/accordmesh/` | `accord_steward` | 3 (`coalition_concierge` → `mandate_steward`, `negotiation_broker`) | Caller Adaptive Pareto Workspace + Public Read-Only Pareto Bridge (`callerOrigins: ["*"]`) |
-| `https://accordmesh-venue.vercel.app` | `sites/accordmesh-venue/` | `harborhall_venue` | 2 (`venue_desk` → `venue_pricing_agent`) | Independent Venue SMB (*HarborHall Loft*) + `bridge-actions.js` + `write-window.js` |
-| `https://accordmesh-catering.vercel.app` | `sites/accordmesh-catering/` | `hearthtable_catering` | 2 (`catering_desk` → `dietary_quote_agent`) | Independent Catering SMB (*HearthTable Kitchen*) + `bridge-actions.js` + `write-window.js` |
-| `https://accordmesh-av.vercel.app` | `sites/accordmesh-av/` | `pulsestage_av` | 2 (`av_desk` → `rig_quote_agent`) | Independent AV SMB (*PulseStage AV*) + `bridge-actions.js` + `write-window.js` |
-| `https://accordmesh-rogue.vercel.app` | `sites/accordmesh-rogue/` | `shady_events` | 2 (`shady_desk` → `shady_promo_agent`) | Deliberately Unlisted Red-Team Peer (Fail-Closed & Indirect Prompt-Injection Proof) |
-
-All 5 sites bundle the **unmodified official Open Agentic Web browser `runtime/`** (`cognizant-ai-labs/agentic-web` commit `e648b7ec`, verified byte-for-byte by `scripts/sync-runtime.mjs --check`), `agent-manifest.json`, `<network>.network.json`, `links.json`, `agent-mcp.json`, `.well-known/nsdeploy.json`, `.well-known/nsdeploy-agent.json`, `.well-known/agent-card.json` (A2A), and ECDSA P-256 signed `.well-known/agent-facts.json` (MIT NANDA).
-
----
-
-## Reusable MIT Open-Source Community Assets
-
-### 1. `@accordmesh/pareto-arbiter` (`packages/pareto-arbiter/`)
-Zero-dependency ESM library (Browser WebCrypto & Node 22+):
-- **Coupled Constraints & 4D Pareto Frontier + Nash Bargaining (`arbiter.js`)**: Evaluates Cartesian vendor bundles deterministically across Cost, Cancellation Flexibility (weakest-link), Dietary/Accessibility Fit, and Sustainability — zero LLM arithmetic.
-- **SHA-256 Sealed-Bid & Anti-Probing Lock (`sealed-bid.js`)**: Commits vendor reserve floors via SHA-256 and blocks repeated reserve-probing attempts per `(sessionId, queryFingerprint)`.
-- **ECDSA P-256 Hash-Chained Coalition Receipt (`receipt.js`)**: Chains every negotiation step (`MANDATE_SEALED` → `CONSENT_GRANTED` → `SEALED_BID_VERIFIED` → `PARETO_COMPUTED` → `USER_CONFIRMED_HOLD`) and detects 1-byte tampering offline.
-- **140-Char `sly_data` Egress Guard (`egress-guard.js`)**: Prevents private budget ceilings, VIP notes, emails, phone numbers, and API keys from crossing origin boundaries.
-- **NANDA `AgentFacts` Signer & Verifier (`agent-facts.js`)**: Signs & verifies `/.well-known/agent-facts.json` and SHA-256 artifact digests offline.
-
-### 2. `<accord-pareto-card>` (`packages/accord-pareto-card/`)
-2-line drop-in Shadow DOM Web Component for any Open Agentic Website:
-
-```html
-<script type="module" src="https://accordmesh-hub.vercel.app/vendor/accord-pareto-card/accord-pareto-card.js"></script>
-<accord-pareto-card data-title="Coalition Pareto Frontier"></accord-pareto-card>
-```
-
-### 3. Public Cross-Origin Read-Only Pareto Bridge
-Any Open Agentic Website can invoke `evaluate_pareto_quotes` and `verify_coalition_receipt` on `https://accordmesh-hub.vercel.app/bridge/action-bridge.html` (`effect: "read"`, `callerOrigins: ["*"]`).
-
----
-
-## Local Multi-Origin Quickstart & Automated Verification
-
-Requirements: **Node.js 22+** (zero npm packages required for build/unit tests; Python Playwright + Chrome for browser E2E).
-
-```bash
-# 1. Build all 5 static production sites & sign NANDA AgentFacts
-npm run build
-
-# 2. Verify official build_network.mjs --check (0 errors, 0 warnings), runtime/ integrity, and NANDA signatures
-npm run build:check
-
-# 3. Run package & site unit/integration tests (100% PASS)
-npm test
-
-# 4. Run the full 4-gate verification suite (V-1 build check, V-2 check_partner.mjs, V-3 unit tests, V-4 real Chromium 5-origin E2E)
-npm run verify
-
-# 5. Start the 5-origin local dev cluster to explore interactively in Chrome
-#    Caller: http://localhost:4100/  |  Peers: http://127.0.0.1:4101..4104/
-npm run dev:multi-origin
-```
-
-> **Loopback Cookie Isolation**: Local dev intentionally serves Caller on `localhost:4100` and all 4 Peers on `127.0.0.1:4101..4104` so browser loopback BYOK cookies on `localhost` never reach any peer origin.
-
----
-
-## MVP Profile 0.3 §6 7-Point Interoperability Verification
-
-| §6 Check | Verification Mechanism | Status |
+| Site | What it is | Agent network |
 |---|---|---|
-| **1. ≥2-Agent Network + Manifest** | 3-agent Caller (`accord_steward`) + 2-agent Vendor Peers (`harborhall_venue`, `hearthtable_catering`, `pulsestage_av`); `build_network.mjs --check` = 0 errors, 0 warnings | Verified |
-| **2. Pluggable Inference / BYOK** | `llm_router.mock: false`, `alibaba/qwen3.8-flash` default, Connect with Otari (PKCE), OpenRouter, custom BYOK + transparent Zero-Key Guided Protocol Mode | Verified |
-| **3. Internal Delegation + Site Actions** | `coalition_concierge` → `mandate_steward` & `negotiation_broker` + 6 local actions with `irreversible` confirmation dialog & `{ok:false}` refusals | Verified |
-| **4. Cross-Origin Consent Before Contact** | Real Consent Card showing exact peer origin & ≤140-char preview before any fetch; E2E proves 0 peer requests before Allow | Verified |
-| **5. Zero API Key / Auth Header Leak** | E2E audits 173 real cross-origin peer HTTP requests: 0 `Authorization` headers, 0 `Cookie` headers | Verified |
-| **6. Deny-by-Default `sly_data` Isolation** | Budget ceiling (`$3,800`) & VIP notes stay strictly browser-local; Egress Guard enforces 0B private leakage; vendor `write-window.js` captures PII strictly on vendor origin | Verified |
-| **7. Fail-Closed Unlisted/Rogue Origin** | `accordmesh-rogue` (`shady_events`) blocked before any network call (`0` HTTP requests); indirect prompt-injection test proves 0B exfiltration | Verified |
+| <https://accordmesh-hub.vercel.app/> | AccordMesh: the planner's workspace (3 agents) | `https://accordmesh-hub.vercel.app/accord_steward` |
+| <https://accordmesh-venue.vercel.app/> | HarborHall Loft, a venue (2 agents) | `https://accordmesh-venue.vercel.app/harborhall_venue` |
+| <https://accordmesh-catering.vercel.app/> | HearthTable Kitchen, a caterer (2 agents) | `https://accordmesh-catering.vercel.app/hearthtable_catering` |
+| <https://accordmesh-av.vercel.app/> | PulseStage AV, an AV crew (2 agents) | `https://accordmesh-av.vercel.app/pulsestage_av` |
+| <https://accordmesh-rogue.vercel.app/> | A deliberately unlisted site the planner must refuse to contact | `https://accordmesh-rogue.vercel.app/shady_events` |
 
----
+The vendors are demo businesses with sample data. Each runs on its own origin, so the browser enforces real CORS, per-origin consent and storage isolation between them.
 
-## Production Deployment (5 Independent Vercel Projects)
+**Two ways to use it**
 
-Each site directory is its own Vercel project (`accordmesh-hub`, `accordmesh-venue`, `accordmesh-catering`, `accordmesh-av`, `accordmesh-rogue`), so every origin is a distinct HTTPS origin. Per-site `vercel.json` sets CORS (`Access-Control-Allow-Origin: *`) on `agent-manifest.json`, `*.network.json`, `links.json`, `agent-mcp.json`, `/.well-known/*` and `bridge/agent-manifest.json`.
+1. **With your own model (the real agent experience).** In the assistant panel, connect OpenRouter (it offers free models), Otari, or any OpenAI-compatible key. Then just describe the event, for example *"40-person workshop on 21 January, vegan and halal options, wheelchair access, and I'd rather be able to cancel late."* The concierge delegates to two narrow agents. They ask each vendor's network (a consent card appears for each origin), and the arbiter code does the arithmetic. Your key goes only to the provider you chose; vendor networks run on your router in your browser and never receive it.
+2. **No key at all.** Click **Ask the 3 vendors now**. It makes the same real cross-origin calls (consent cards, manifest and network fetches, signature checks, each vendor's action bridge) on a fixed script, without the AI. Use it to see the mechanics; use option 1 to see the agents.
+
+## What happens, step by step
+
+1. **Describe the event.** Guest count, date and needs form a short public request (at most 140 characters). Your budget limit and private note stay in the page's private context and are checked out of every outgoing request.
+2. **Ask the vendors.** For each vendor origin, a consent card shows the destination and the exact request before anything is sent. Each vendor's bridge answers with its rooms, menus or rigs, its published discounts and its **coupling rules** (what it needs from the other vendors).
+3. **Compare.** `@accordmesh/pareto-arbiter` applies the coupling rules to all 27 combinations, drops any that another beats on every count (cost, ease of cancelling, diet and access fit, local/low-waste), and suggests the best fit for your priority sliders. It is deterministic and runs in about a millisecond, so the sliders update live.
+4. **Hold.** Holding a combination asks for your confirmation, then records a signed receipt. Each vendor's hold opens **on that vendor's own site**: you type your name and email there, and AccordMesh only gets back a hold reference.
+
+## What is enforced, and by what
+
+Claims here are limited to what the code does. Each is covered by the tests or the browser E2E below.
+
+- **Consent before contact.** No request reaches a vendor before you allow its card (the E2E counts requests on each origin before and after).
+- **Your private context stays local.** The outgoing request is checked for the budget, the private note, emails, phone numbers and key-like strings before it leaves. Vendors never receive `sly_data`.
+- **Your key stays with your provider.** Peer networks run on the caller's router in the caller's browser (official runtime). In the E2E, 144 real cross-origin requests to vendors carried 0 `Authorization` headers and 0 cookies.
+- **Vendor floors are not shipped.** Each vendor's reserve floor and salt live in a gitignored file used only at build time (`scripts/seal-vendor-terms.mjs`). The sites ship a salted SHA-256 commitment and the largest discount each item allows. Quotes depend only on date, headcount and published rules, so asking twice gets the same answer and there is nothing to probe. (Earlier commits in this repository shipped demo floors in client JS; those values are retired.)
+- **Vendor identity is pinned.** Each vendor publishes a signed `/.well-known/agent-facts.json` covering its manifest and network. The planner checks the signature against a key thumbprint it pinned at build time (`js/peer-key-pins.js`), so a document re-signed with a different key fails.
+- **The runtime's own safety stops.** **Check the runtime's safety stops** feeds the unmodified official runtime four bad inputs: a network that references a missing agent, a composition cycle, a fifth third-party call in one query, and the unlisted rogue origin. The spec drawer shows the runtime's own error text for each. The rogue origin receives 0 requests.
+- **Receipts.** The receipt is a hash chain of each step, signed with a key generated in your browser for that session. It shows the record was not edited after signing. It is not a third-party notarisation.
+
+## Built to be reused (MIT)
+
+- **`@accordmesh/pareto-arbiter`** (`packages/pareto-arbiter/`): a zero-dependency ESM library for browsers and Node 22+. It covers coupled constraints across vendors, a 4-objective Pareto frontier, a weighted Nash bargaining pick, reserve commitments, the egress check, hash-chained receipts, and AgentFacts signing/verification with key pinning.
+- **`<accord-pareto-card>`** (`packages/accord-pareto-card/`): a Shadow-DOM web component that draws the trade-off chart. Two lines to embed:
+
+  ```html
+  <script type="module" src="https://accordmesh-hub.vercel.app/vendor/accord-pareto-card/accord-pareto-card.js"></script>
+  <accord-pareto-card data-title="Best trade-offs"></accord-pareto-card>
+  ```
+
+- **A public read-only bridge.** Any open agentic website can call `evaluate_pareto_quotes` and `verify_coalition_receipt` on `https://accordmesh-hub.vercel.app/bridge/action-bridge.html` (`effect: "read"`, `callerOrigins: ["*"]`).
+- **Spec probes** (`sites/accordmesh/js/spec-probes.js`): the four "stop with a visible error" checks from spec §6, written against the official runtime's exports so other sites can run them too.
+
+## Spec §6 checks
+
+| §6 check | How AccordMesh shows it |
+|---|---|
+| Two-agent network + manifest on HTTPS | 3-agent caller, 2-agent vendors; official `build_network.mjs --check`: 0 errors, 0 warnings on all 5 sites |
+| Default router, plus BYOK | Published default `alibaba/qwen3.8-flash` via Otari; OpenRouter, Otari or a custom key from the assistant settings |
+| Internal agent + grounded capability | `coalition_concierge` delegates to `mandate_steward` and `negotiation_broker`; 6 local site actions, the irreversible one confirmed by the visitor |
+| Approved load of an exact named network from a second origin | Consent card per vendor origin, then the exact network (e.g. `harborhall_venue`) runs locally |
+| Second site never receives the key | Peers run on the caller's router; E2E header audit: 0 `Authorization`, 0 cookies |
+| Private context absent at the peer | Outgoing request checked; `sly_data` never forwarded |
+| Stop an invalid network, a cycle, an over-budget request and a denied origin | Runtime's own refusals shown in the drawer (see above) |
+
+All five sites bundle the **unmodified official runtime** from `cognizant-ai-labs/agentic-web` (commit `349b0905`, checked byte for byte by `scripts/sync-runtime.mjs --check`). They also publish `agent-manifest.json`, `<network>.network.json`, `links.json`, `agent-mcp.json`, `.well-known/nsdeploy.json`, `.well-known/agent-card.json` (A2A) and `.well-known/agent-facts.json`.
+
+## Run and verify locally
+
+Requires Node.js 22+. No npm packages are needed for build and unit tests. Browser E2E needs Python Playwright and Chromium.
 
 ```bash
-./scripts/deploy-vercel.sh   # build --check, deploy 5 projects to production, run live check_partner 7/7
+npm run build          # build all 5 sites, seal vendor floors, sign AgentFacts, pin peer keys
+npm run build:check    # official build_network --check, runtime integrity, no floor/salt shipped, pins match
+npm test               # package and site tests
+npm run verify         # build check + check_partner.mjs (7) + unit tests + real-Chromium 5-origin E2E
+npm run dev:multi-origin   # caller on http://localhost:4100, peers on http://127.0.0.1:4101..4104
 ```
 
-See [docs/DEMO_SCRIPT_110S.md](docs/DEMO_SCRIPT_110S.md) and [docs/DEVPOST_SUBMISSION_DRAFT.md](docs/DEVPOST_SUBMISSION_DRAFT.md) for the 1m 50s (< 2:00) demo recording script and Devpost submission package.
+Local dev serves the caller on `localhost` and the peers on `127.0.0.1`, so a key cookie on `localhost` can never reach a peer.
+
+## Deploy
+
+Each site directory is its own Vercel project, so each site gets a distinct HTTPS origin. `./scripts/deploy-vercel.sh` runs the build check, deploys the five projects and re-runs `check_partner.mjs` against the live origins.
+
+## Limits, stated plainly
+
+- The vendors are demo businesses with sample prices. The coupling rules are the kind real venues, caterers and AV crews quote (kitchen access, load-in time, room acoustics), but these numbers are illustrative.
+- "Negotiation" here means asking each vendor for its published offers and discounts, then choosing across vendors. Vendors do not make counter-offers yet.
+- Without a key, the agents do not run; the no-key button replays the protocol steps.
+
+## Demo video
+
+The YouTube link (under 2 minutes, narrated by the entrant) is added at submission. `docs/media/accordmesh-demo-1080p.mp4` is an earlier cut of the previous interface, kept for reference.

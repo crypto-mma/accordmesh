@@ -1,9 +1,9 @@
-// HearthTable Kitchen business rules, menu catalog, SHA-256 sealed quotes, anti-probing ledger, and conditional holds.
+// HearthTable Kitchen business rules, menu catalog, SHA-256 committed quotes (floors sealed at build time; same question, same answer), and conditional holds.
 import {
-  AntiProbingLedger,
-  createSealedQuote,
+  createCommittedQuote,
   fingerprintQuery,
 } from "../vendor/pareto-arbiter/index.js";
+import { SEALED_TERMS } from "./sealed-terms.js";
 
 export const VENDOR_META = Object.freeze({
   vendorId: "hearthtable",
@@ -15,12 +15,6 @@ export const VENDOR_META = Object.freeze({
   contactEmail: "orders@hearthtable.example",
   websiteUrl: "https://accordmesh-catering.vercel.app/",
 });
-
-const MENU_SECRETS = new Map([
-  ["harvest-bistro", { reserveFloor: 1150, salt: "ht-harvest-2027-sealed-d18" }],
-  ["essential-boxes", { reserveFloor: 890, salt: "ht-bento-2027-sealed-e63" }],
-  ["chef-tasting", { reserveFloor: 1600, salt: "ht-chef-2027-sealed-f94" }],
-]);
 
 export const MENU_CATALOG = Object.freeze([
   {
@@ -99,7 +93,6 @@ export class CateringStore {
   constructor() {
     this.stateVersion = 1;
     this.holds = [];
-    this.probingLedger = new AntiProbingLedger({ maxAttemptsPerFingerprint: 2, storageKey: "accordmesh_catering_probe_ledger_v1" });
   }
 
   static itemIds() {
@@ -131,10 +124,6 @@ export class CateringStore {
     }
 
     const fp = await fingerprintQuery({ vendorId: VENDOR_META.vendorId, date, headcount: guests, tier: itemId || "all" });
-    const probeCheck = this.probingLedger.recordAttempt({ sessionId, queryFingerprint: fp });
-    if (!probeCheck.ok) {
-      return { ok: false, blocked: true, reason: probeCheck.reason, field: "sessionId" };
-    }
 
     const targets = itemId ? MENU_CATALOG.filter((m) => m.itemId === itemId) : MENU_CATALOG;
     if (!targets.length) {
@@ -143,19 +132,18 @@ export class CateringStore {
 
     const quotes = [];
     for (const menu of targets) {
-      const secret = MENU_SECRETS.get(menu.itemId);
+      const sealed = SEALED_TERMS[menu.itemId];
       const scaleDelta = Math.round((guests - menu.attributes.baseHeadcount) * menu.attributes.pricePerPerson);
       const scaledList = Math.max(400, menu.listPrice + scaleDelta);
-      const scaledReserve = Math.max(300, Math.min(scaledList - 50, secret.reserveFloor + Math.round(scaleDelta * 0.82)));
-      const quote = await createSealedQuote({
+      const quote = createCommittedQuote({
         vendorId: VENDOR_META.vendorId,
         vendorName: VENDOR_META.vendorName,
         vendorOrigin: VENDOR_META.vendorOrigin,
         itemId: menu.itemId,
         itemName: menu.itemName,
         listPrice: scaledList,
-        reserveFloor: scaledReserve,
-        salt: secret.salt,
+        reserveCommitment: sealed.reserveCommitment,
+        maxConcessionUsd: sealed.maxConcessionUsd,
         concessionTiers: menu.concessionTiers,
         coupling: menu.coupling,
         attributes: { ...menu.attributes, headcountScaled: true },
@@ -170,7 +158,6 @@ export class CateringStore {
       date,
       headcount: guests,
       quotes,
-      probeAttempt: probeCheck.attempt,
     };
   }
 

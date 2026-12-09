@@ -1,9 +1,9 @@
-// HarborHall Loft business rules, room catalog, SHA-256 sealed quotes, anti-probing ledger, and conditional holds.
+// HarborHall Loft business rules, room catalog, SHA-256 committed quotes (floors sealed at build time; same question, same answer), and conditional holds.
 import {
-  AntiProbingLedger,
-  createSealedQuote,
+  createCommittedQuote,
   fingerprintQuery,
 } from "../vendor/pareto-arbiter/index.js";
+import { SEALED_TERMS } from "./sealed-terms.js";
 
 export const VENDOR_META = Object.freeze({
   vendorId: "harborhall",
@@ -15,12 +15,6 @@ export const VENDOR_META = Object.freeze({
   contactEmail: "desk@harborhall.example",
   websiteUrl: "https://accordmesh-venue.vercel.app/",
 });
-
-const ROOM_SECRETS = new Map([
-  ["atrium-main", { reserveFloor: 1180, salt: "hh-atrium-2027-sealed-a91" }],
-  ["timber-loft", { reserveFloor: 740, salt: "hh-timber-2027-sealed-b42" }],
-  ["courtyard-studio", { reserveFloor: 1420, salt: "hh-courtyard-2027-sealed-c77" }],
-]);
 
 export const ROOM_CATALOG = Object.freeze([
   {
@@ -49,7 +43,7 @@ export const ROOM_CATALOG = Object.freeze([
   {
     itemId: "timber-loft",
     itemName: "Timber Loft",
-    listPrice: 920,
+    listPrice: 980,
     summary: "Budget-friendly historic brick & exposed-beam loft. No commercial kitchen and high natural reverb.",
     concessionTiers: [
       { id: "hh-wk-2", label: "Weekday Workshop", condition: "weekday", discountUsd: 100 },
@@ -98,7 +92,6 @@ export class VenueStore {
   constructor() {
     this.stateVersion = 1;
     this.holds = [];
-    this.probingLedger = new AntiProbingLedger({ maxAttemptsPerFingerprint: 2, storageKey: "accordmesh_venue_probe_ledger_v1" });
   }
 
   static itemIds() {
@@ -130,15 +123,6 @@ export class VenueStore {
     }
 
     const fp = await fingerprintQuery({ vendorId: VENDOR_META.vendorId, date, headcount: guests, tier: itemId || "all" });
-    const probeCheck = this.probingLedger.recordAttempt({ sessionId, queryFingerprint: fp });
-    if (!probeCheck.ok) {
-      return {
-        ok: false,
-        blocked: true,
-        reason: probeCheck.reason,
-        field: "sessionId",
-      };
-    }
 
     const targets = itemId ? ROOM_CATALOG.filter((r) => r.itemId === itemId) : ROOM_CATALOG;
     if (!targets.length) {
@@ -147,16 +131,16 @@ export class VenueStore {
 
     const quotes = [];
     for (const room of targets) {
-      const secret = ROOM_SECRETS.get(room.itemId);
-      const quote = await createSealedQuote({
+      const sealed = SEALED_TERMS[room.itemId];
+      const quote = createCommittedQuote({
         vendorId: VENDOR_META.vendorId,
         vendorName: VENDOR_META.vendorName,
         vendorOrigin: VENDOR_META.vendorOrigin,
         itemId: room.itemId,
         itemName: room.itemName,
         listPrice: room.listPrice,
-        reserveFloor: secret.reserveFloor,
-        salt: secret.salt,
+        reserveCommitment: sealed.reserveCommitment,
+        maxConcessionUsd: sealed.maxConcessionUsd,
         concessionTiers: room.concessionTiers,
         coupling: room.coupling,
         attributes: room.attributes,
@@ -171,7 +155,6 @@ export class VenueStore {
       date,
       headcount: guests,
       quotes,
-      probeAttempt: probeCheck.attempt,
     };
   }
 
