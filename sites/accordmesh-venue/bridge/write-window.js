@@ -146,8 +146,8 @@ export class WriteWindow {
         errBox.textContent = Object.values(errs).join(" ");
         return;
       }
-      // Award: our own server checks the agreed price against the sealed floor and, if it
-      // accepts, reveals the floor so the caller can check it against our commitment.
+      // Award: our own server accepts only its posted price or a counter it signed, and proves
+      // (against the hash chain published with the quote) that its floor is at or below it.
       let award = null;
       if (state.request.agreedPriceUsd) {
         state.pending = true;
@@ -177,17 +177,17 @@ export class WriteWindow {
       const rp = document.createElement("p");
       rp.textContent = `${done.itemName} held for ${done.holdExpiresHours} hours. Returning reference (zero PII) to ${state.caller}.`;
       receipt.append(rh, rp);
-      if (award?.reveal) {
+      if (award?.proof) {
         const fp = document.createElement("p");
         fp.className = "floor-reveal";
-        fp.textContent = `Our sealed floor for ${done.itemName} was $${award.reveal.reserveFloor.toLocaleString()}. You agreed $${award.agreedPriceUsd.toLocaleString()}, $${(award.agreedPriceUsd - award.reveal.reserveFloor).toLocaleString()} above it. The floor and its salt go back with the reference so the caller can check them against the commitment we published with the quote.`;
+        fp.textContent = `Price accepted: $${award.agreedPriceUsd.toLocaleString()} (${award.basis === "counter" ? "our counter-offer" : "our posted price"}). We send a proof that our floor is at or below it, checkable against the chain we published with the quote. The floor itself stays with us.`;
         receipt.append(fp);
       }
       main.append(receipt);
       // Explicitly omit visitor PII from the cross-origin response.
       state.resolve({
         ok: true,
-        ...(award ? { award: { basis: award.basis, agreedPriceUsd: award.agreedPriceUsd, reveal: award.reveal } } : {}),
+        ...(award ? { award: { basis: award.basis, agreedPriceUsd: award.agreedPriceUsd, proof: award.proof } } : {}),
         holdReference: done.holdReference,
         vendorId: done.vendorId,
         vendorName: done.vendorName,

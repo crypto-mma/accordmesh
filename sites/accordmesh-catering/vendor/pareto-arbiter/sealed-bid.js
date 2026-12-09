@@ -136,13 +136,17 @@ export class AntiProbingLedger {
 
 // Vendor-side helper for code that holds the floor (a build step or a server).
 // The floor and salt stay with the caller; only the commitment and the concession cap leave.
-export async function commitReserveTerms({ vendorId, itemId, listPrice, reserveFloor, salt, concessionTiers = [] }) {
+export async function commitReserveTerms({ vendorId, itemId, listPrice, reserveFloor, salt, concessionTiers = [], seedLow = null, seedUp = null }) {
   if (!Number.isFinite(listPrice) || !Number.isFinite(reserveFloor) || reserveFloor > listPrice) {
     throw new Error("Invalid sealed quote pricing: reserveFloor must be <= listPrice.");
   }
   const reserveCommitment = await computeReserveCommitment({ vendorId, itemId, reserveFloor, salt });
   const maxPublicDiscount = concessionTiers.reduce((sum, t) => sum + Math.max(0, Math.round(Number(t.discountUsd || 0))), 0);
   const maxConcessionUsd = Math.min(maxPublicDiscount, Math.max(0, Math.round(listPrice - reserveFloor)));
+  if (seedLow && seedUp) {
+    const floorChain = await commitFloorChains({ vendorId, itemId, reserveFloor, cap: Math.round(listPrice), seedLow, seedUp });
+    return { reserveCommitment, maxConcessionUsd, floorChain };
+  }
   return { reserveCommitment, maxConcessionUsd };
 }
 
@@ -157,6 +161,7 @@ export function createCommittedQuote({
   listPrice,
   reserveCommitment,
   maxConcessionUsd,
+  floorChain = null,
   concessionTiers = [],
   coupling = {},
   attributes = {},
@@ -181,6 +186,7 @@ export function createCommittedQuote({
     listPrice: Math.round(listPrice),
     reserveFloorHash: reserveCommitment,
     maxConcessionUsd: Math.max(0, Math.round(Number(maxConcessionUsd || 0))),
+    ...(floorChain ? { floorChain: { ...floorChain } } : {}),
     concessionTiers: normalizedTiers,
     coupling: { ...coupling },
     attributes: { ...attributes },
@@ -190,13 +196,15 @@ export function createCommittedQuote({
 }
 
 // Convenience for code that holds the floor itself (tests, servers).
-export async function createSealedQuote({ reserveFloor, salt, ...quote }) {
+export async function createSealedQuote({ reserveFloor, salt, seedLow = null, seedUp = null, ...quote }) {
   const terms = await commitReserveTerms({
     vendorId: quote.vendorId,
     itemId: quote.itemId,
     listPrice: quote.listPrice,
     reserveFloor,
     salt,
+    seedLow,
+    seedUp,
     concessionTiers: quote.concessionTiers,
   });
   return createCommittedQuote({ ...quote, ...terms });
@@ -234,4 +242,70 @@ export function surplusRatioAt(quote, price) {
   const marginRange = Math.max(1, quote.listPrice - floorEstimate);
   const ratio = Math.max(0.05, Math.min(1, (price - floorEstimate + marginRange * 0.15) / (marginRange * 1.15)));
   return Math.round(ratio * 10000) / 10000;
+}
+
+// ---------- Floor range proofs (hash chains) ----------
+// A vendor proves "my floor is at least L" or "at most P" without revealing it.
+// low = H^floor(startLow): showing w = H^(floor-L)(startLow) proves floor >= L, because
+//   H^L(w) = low and nobody can hash backwards.
+// up  = H^(cap-floor)(startUp): showing w = H^((cap-floor)-(cap-P))(startUp) proves floor <= P.
+// Only the bound is learned; w looks random.
+
+function hexToBytes(hex) {
+  return new Uint8Array(String(hex).match(/../g).map((h) => parseInt(h, 16)));
+}
+
+function bytesToHex(bytes) {
+  return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export async function hashChain(startHex, steps) {
+  if (!Number.isInteger(steps) || steps < 0 || steps > 100000) throw new Error("hashChain steps out of range.");
+  let bytes = hexToBytes(startHex);
+  for (let i = 0; i < steps; i += 1) {
+    bytes = new Uint8Array(await globalThis.crypto.subtle.digest("SHA-256", bytes));
+  }
+  return bytesToHex(bytes);
+}
+
+async function chainStart({ vendorId, itemId, side, seed }) {
+  return sha256Hex({ scheme: "accordmesh-floor-chain-v1", vendorId: String(vendorId), itemId: String(itemId), side, seed: String(seed) });
+}
+
+// Build-time / server only: needs the floor and both seeds.
+export async function commitFloorChains({ vendorId, itemId, reserveFloor, cap, seedLow, seedUp }) {
+  const floor = Math.round(reserveFloor);
+  if (!Number.isInteger(cap) || floor < 0 || floor > cap || !seedLow || !seedUp) {
+    throw new Error("commitFloorChains requires 0 <= floor <= cap and two seeds.");
+  }
+  return {
+    scheme: "accordmesh-floor-chain-v1",
+    cap,
+    low: await hashChain(await chainStart({ vendorId, itemId, side: "low", seed: seedLow }), floor),
+    up: await hashChain(await chainStart({ vendorId, itemId, side: "up", seed: seedUp }), cap - floor),
+  };
+}
+
+export async function proveFloorAtLeast({ vendorId, itemId, reserveFloor, seedLow, bound }) {
+  const floor = Math.round(reserveFloor);
+  if (!Number.isInteger(bound) || bound < 0 || bound > floor) throw new Error("Cannot prove a bound above the floor.");
+  return hashChain(await chainStart({ vendorId, itemId, side: "low", seed: seedLow }), floor - bound);
+}
+
+export async function proveFloorAtMost({ vendorId, itemId, reserveFloor, cap, seedUp, bound }) {
+  const floor = Math.round(reserveFloor);
+  if (!Number.isInteger(bound) || bound < floor) throw new Error("Cannot prove a bound below the floor.");
+  const t = Math.max(0, cap - bound);
+  return hashChain(await chainStart({ vendorId, itemId, side: "up", seed: seedUp }), (cap - floor) - t);
+}
+
+// Buyer side: chain is the public floorChain that came with the quote.
+export async function verifyFloorAtLeast(chain, bound, witness) {
+  if (!chain?.low || !Number.isInteger(bound) || bound < 0 || bound > chain.cap || typeof witness !== "string" || witness.length !== 64) return false;
+  return (await hashChain(witness, bound)) === chain.low;
+}
+
+export async function verifyFloorAtMost(chain, bound, witness) {
+  if (!chain?.up || !Number.isInteger(bound) || bound < 0 || typeof witness !== "string" || witness.length !== 64) return false;
+  return (await hashChain(witness, Math.max(0, chain.cap - bound))) === chain.up;
 }

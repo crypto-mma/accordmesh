@@ -21,6 +21,12 @@ export {
   commitReserveTerms,
   applyConcessionTerms,
   surplusRatioAt,
+  hashChain,
+  commitFloorChains,
+  proveFloorAtLeast,
+  proveFloorAtMost,
+  verifyFloorAtLeast,
+  verifyFloorAtMost,
 } from "./sealed-bid.js";
 
 export {
@@ -35,9 +41,9 @@ export {
   planCounterRound,
   describeCounterRequest,
   acceptCounterOffers,
-  verifyRevealedFloor,
+  verifyAwardProof,
   answerKnockOnCost,
-  awardAndReveal,
+  awardWithProof,
 } from "./counter-offer.js";
 
 export {

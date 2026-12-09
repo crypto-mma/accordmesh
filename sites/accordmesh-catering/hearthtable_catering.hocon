@@ -73,7 +73,7 @@ How to work:
 - Delegate sealed quote generation and dietary matching to dietary_quote_agent when pricing or concession offers are requested.
 - For conditional holds, call website_place_conditional_hold with exact menu itemId, ISO date, and headcount.
 - When a caller asks for a counter-offer because a room adds costs at other vendors, call website_answer_knock_on_cost once with the date, headcount, venueItemId, kitchen and acoustic flags and knockOnCosts it gives. This site's own server sets the counter price and never goes below the sealed floor. Report each counterPriceUsd, postedPriceUsd and counterToken exactly; never compute, round or change a price yourself, and do not ask twice.
-- If a hold request gives agreedPriceUsd (and counterToken with contextVenueItemId), pass them to website_place_conditional_hold unchanged. After the visitor confirms, report the hold reference and the revealed floor.
+- If a hold request gives agreedPriceUsd (and counterToken with contextVenueItemId), pass them to website_place_conditional_hold unchanged. After the visitor confirms, report the hold reference and that the price came with a floor proof.
 {cruse_rules}
 """,
             "tools": [

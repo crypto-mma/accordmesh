@@ -141,6 +141,7 @@ export class VenueStore {
         listPrice: room.listPrice,
         reserveCommitment: sealed.reserveCommitment,
         maxConcessionUsd: sealed.maxConcessionUsd,
+        floorChain: sealed.floorChain,
         concessionTiers: room.concessionTiers,
         coupling: room.coupling,
         attributes: room.attributes,

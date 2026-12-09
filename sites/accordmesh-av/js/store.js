@@ -136,6 +136,7 @@ export class AvStore {
         listPrice: rig.listPrice,
         reserveCommitment: sealed.reserveCommitment,
         maxConcessionUsd: sealed.maxConcessionUsd,
+        floorChain: sealed.floorChain,
         concessionTiers: rig.concessionTiers,
         coupling: rig.coupling,
         attributes: rig.attributes,

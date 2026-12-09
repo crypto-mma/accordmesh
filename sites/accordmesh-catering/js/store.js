@@ -144,6 +144,7 @@ export class CateringStore {
         listPrice: scaledList,
         reserveCommitment: sealed.reserveCommitment,
         maxConcessionUsd: sealed.maxConcessionUsd,
+        floorChain: sealed.floorChain,
         concessionTiers: menu.concessionTiers,
         coupling: menu.coupling,
         attributes: { ...menu.attributes, headcountScaled: true },
