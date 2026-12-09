@@ -53,7 +53,7 @@ class CateringApp {
       for (const line of [
         `Dietary: ${menu.attributes.dietaryOptions.join(", ")}`,
         `Coupling Rule: +$${menu.coupling.noKitchenHotboxSurcharge} hotbox & +${menu.coupling.noKitchenSetupPenaltyMinutes}m if venue lacks commercial kitchen`,
-        `Free Cancel: ${menu.attributes.freeCancelDays} days · Hold: ${menu.attributes.conditionalHoldHours}h · Eco: ${menu.attributes.ecoScore}/100`,
+        `Free-cancellation window: ${menu.attributes.freeCancelDays} days · Hold: ${menu.attributes.conditionalHoldHours}h · Eco: ${menu.attributes.ecoScore}/100`,
       ]) {
         const li = document.createElement("li");
         li.textContent = line;

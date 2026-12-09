@@ -260,3 +260,22 @@ test("accordmesh: coupling insight names the cheapest room and why it is not the
   const plain = describeCouplingInsight([bundle("loft", 820, 2700, 420, 3), bundle("atrium", 1220, 2810, 0, 5)], 2);
   assert.doesNotMatch(plain, /cheapest room/);
 });
+
+test("accordmesh: AI path cannot leak — model never sees the budget figure and the consent hook refuses leaky requests", async () => {
+  const { App } = await import("../js/workspace.js");
+  const { AssistantMount } = await import("../site.js");
+  const summary = App.page.getPrivateVaultSummary();
+  assert.equal(JSON.stringify(summary).includes(String(App.page.privateVault.maxBudget)), false);
+  assert.equal(summary.budgetSet, true);
+
+  let shown = 0;
+  const saved = AssistantMount.defaultConsent;
+  AssistantMount.defaultConsent = async () => { shown += 1; return "allow"; };
+  try {
+    const leaky = await AssistantMount.consent({ peerOrigin: "https://accordmesh-venue.vercel.app", requestText: `40 guests on 2027-01-21, our max is $${App.page.privateVault.maxBudget}` });
+    assert.equal(leaky, "decline");
+    assert.equal(shown, 0, "a leaky request must be refused before the card is shown");
+  } finally {
+    AssistantMount.defaultConsent = saved;
+  }
+});

@@ -25,7 +25,7 @@ A marketplace could add this up, but it charges a commission and becomes the mid
 
 AccordMesh is a planning workspace for events that need several independent vendors. It works with three demo businesses, each on its own website and origin: a venue (HarborHall Loft), a caterer (HearthTable Kitchen) and an AV crew (PulseStage AV).
 
-In the demo data, the cheapest room (Timber Loft, $400 less than the Atrium Main Hall) produces an event that costs $20 more ($2,830 vs $2,810) and is harder to cancel, once the caterer's and AV crew's knock-on costs are added. AccordMesh says so in one sentence above the chart.
+In the demo data, the cheapest room (Timber Loft, $200 less than the Atrium Main Hall) produces an event that costs $220 more ($3,030 vs $2,810) and has a shorter free-cancellation window, once the caterer's and AV crew's knock-on costs are added. AccordMesh says so in one sentence above the chart.
 
 1. **You describe the event.** Date, guests, diet and access needs go into a short public request. Your spending limit and private notes stay in your browser.
 2. **It asks each vendor's own agent.** Before any request leaves the page, a consent card names the vendor's site and shows exactly what will be sent. Each vendor answers from its own site with its offers, its published discounts and its *coupling rules*: what it needs from the other vendors ("no kitchen → +$180 hotbox", "echoey room → +$240 mic pack").
@@ -46,8 +46,8 @@ With your own model connected (OpenRouter has free models; Otari or any OpenAI-c
 - **Agent networks:** the planner's 3 agents (`coalition_concierge` → `mandate_steward`, `negotiation_broker`) and 2 agents per vendor. Each agent has a few tools and short instructions, so small open-weight models can run them.
 - **Cross-site calls** use the runtime's consent cards, exact named networks from the second origin, and each vendor's action bridge (read-only quotes for any site; holds only from the planner's origin, confirmed in the vendor's own window).
 - **Trust between sites:** each vendor signs `/.well-known/agent-facts.json` over its manifest and network. The planner checks the signature against a key it pinned at build time. Vendor floors are sealed at build time and never shipped.
-- **Spec §6 drawer:** the page shows each interoperability check with live evidence. **"Check the runtime's safety stops"** feeds the official runtime a broken network, a cycle, an over-budget request and the unlisted origin, and shows the runtime's own refusal text for each.
-- **Verification:** unit tests, the official `check_partner.mjs` (7/7 live), and a real-Chromium E2E across all five origins. The E2E checks 0 requests before consent, 0 `Authorization` headers and 0 cookies across 144 cross-origin requests, 0 requests to the rogue site, no personal data in the planner after a vendor hold, and a clean 390 px mobile layout.
+- **Spec §6 drawer:** the page shows each interoperability check with live evidence. **"Check the runtime's safety stops"** calls the official runtime's own guards with a broken network, a cycle, an over-budget request and the unlisted origin, and shows the runtime's refusal text for each. A vendor whose signed identity doesn't verify is skipped entirely. On the AI path, the consent step refuses any request the model wrote that contains the budget or personal data.
+- **Verification:** unit tests, the official `check_partner.mjs` (7/7 live), and a real-Chromium E2E across all five origins. The E2E checks 0 requests before consent, 0 `Authorization` headers and 0 cookies on every request to the vendors (about 140 per run, on the no-key path), 0 requests to the rogue site, no personal data in the planner after a vendor hold, and a clean 390 px mobile layout.
 
 ## Built for others to reuse (MIT)
 
@@ -78,7 +78,7 @@ The agent is most useful where the work crosses websites. Inside one site, a for
 1. Open https://accordmesh-hub.vercel.app/ (optionally DevTools → Network).
 2. Look at **"Exactly what the vendors will see"**: your $3,800 limit and private note are not in it. **"Try sending my budget anyway"** shows the check blocking it.
 3. Click **Ask the 3 vendors now**. Allow each of the three consent cards. Nothing is sent to a vendor before you allow its card.
-4. In **"Every combination"**, find the Timber Loft combinations: their +$180 and +$240 knock-on costs. Move **"Easy to cancel"** up and watch the suggested combination change.
+4. In **"Every combination"**, find the sentence above the chart: the Timber Loft is the cheapest room, but the caterer's +$180 and the AV crew's +$240 make its cheapest event $220 dearer, so none of its combinations make the shortlist. Move **"Easy to cancel"** up and watch the suggested combination change.
 5. Click **Check the runtime's safety stops**. The drawer shows the official runtime refusing a broken network, a cycle, an over-budget request and the unlisted site, each in the runtime's own words. The unlisted site gets 0 requests.
 6. Click **Hold this combination** and confirm. Then click **Hold at HarborHall Loft**, then **Open** in the assistant panel. Type a made-up name on HarborHall's own site. AccordMesh receives only a hold reference.
 

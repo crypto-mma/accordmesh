@@ -183,7 +183,7 @@ export class CateringStore {
         `Menu: ${menu.itemName} (${VENDOR_META.vendorName})`,
         `Date: ${args.date} · Guests: ${guests}`,
         `Dietary Coverage: ${menu.attributes.dietaryOptions.join(", ")}`,
-        `Terms: ${menu.attributes.conditionalHoldHours}-hour free conditional hold · Free cancel up to ${menu.attributes.freeCancelDays} days prior`,
+        `Terms: ${menu.attributes.conditionalHoldHours}-hour free conditional hold · Free-cancellation window: ${menu.attributes.freeCancelDays} days (longer is more flexible) `,
       ],
     };
   }

@@ -13,7 +13,7 @@ class AccordMeshSiteActions {
 
     actions.register({
       name: "get_private_vault_summary",
-      description: "Read the visitor's browser-local sly_data private budget ceiling and 4-objective weights for LOCAL reasoning only. NEVER copy maxBudgetUsd into any external vendor request.",
+      description: "Read whether the visitor set a private budget (the figure itself stays with code and is never shown to you), how many combinations fit under it, and the 4 priority weights.",
       effect: "read",
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
       execute: () => App.page.getPrivateVaultSummary(),

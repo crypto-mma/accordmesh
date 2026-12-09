@@ -1,5 +1,6 @@
 // Boots the unmodified official Open Agentic Web runtime on AccordMesh and links confirmation + Consent Card telemetry.
 import { App } from "./js/workspace.js";
+import { inspectEgressMessage } from "./vendor/pareto-arbiter/index.js";
 
 export class AssistantMount {
   static GREETING = "Hi! Tell me about your event: date, number of guests, diet or access needs, and what matters most. I'll ask HarborHall Loft, HearthTable Kitchen and PulseStage AV (you approve each one first) and show you which combination really costs least once their terms interact. Your spending limit stays on this page.";
@@ -133,6 +134,14 @@ export class AssistantMount {
   }
 
   static async consent(info) {
+    // Deterministic privacy gate on the AI path: whatever the model wrote, a request that
+    // contains the budget, the private note, an email, a phone number or a key never leaves.
+    const audit = inspectEgressMessage(String(info?.requestText || ""), App.page.privateVault);
+    if (!audit.clean) {
+      const codes = [...new Set(audit.violations.map((v) => v.code))].join(", ");
+      App.page.logXray("EGRESS_BLOCK", info?.peerOrigin || "peer", `Blocked before the consent card: the assistant's request to ${info?.peerLabel || info?.peerOrigin} contained private data (${codes}). Nothing was sent.`);
+      return "decline";
+    }
     const answer = AssistantMount.defaultConsent(info);
     AssistantMount.focusConsentCard();
     const decision = await answer;
@@ -177,7 +186,7 @@ export class AssistantMount {
         Coalition: b.label,
         "Total Negotiated Cost": `$${b.totalCost.toLocaleString()}`,
         "Coupling Surcharges": b.couplingSurcharge > 0 ? `+$${b.couplingSurcharge}` : "$0",
-        "Free Cancellation": `${b.minFreeCancelDays} days before event`,
+        "Free-cancellation window": `${b.minFreeCancelDays} days (shortest of the three)`,
         "Private data sent": "None (your limit and notes stay on this page)",
       };
     }

@@ -62,7 +62,7 @@ export function describeCouplingInsight(bundles = [], totalEvaluated = 0) {
   const rival = roomPrice.get(cheapestEvent.components.venue.itemId);
   return `${cheap.name} is the cheapest room (${usd(cheap.price)}, ${usd(rival.price - cheap.price)} less than ${rival.name}). `
     + `But the other vendors add ${usd(bestWithCheap.couplingSurcharge)} for it, so its cheapest event costs ${usd(bestWithCheap.totalCost)}: `
-    + `${usd(bestWithCheap.totalCost - cheapestEvent.totalCost)} more than ${rival.name}'s ${usd(cheapestEvent.totalCost)}, and it is harder to cancel `
+    + `${usd(bestWithCheap.totalCost - cheapestEvent.totalCost)} more than ${rival.name}'s ${usd(cheapestEvent.totalCost)}, with a shorter free-cancellation window `
     + `(${bestWithCheap.minFreeCancelDays} vs ${cheapestEvent.minFreeCancelDays} days). No single vendor's site could show you this.`;
 }
 
@@ -240,11 +240,15 @@ export class AccordWorkspace {
     };
   }
 
+  // The model never sees the budget figure: code applies it, and the model gets only
+  // whether one is set and how many combinations fit under it.
   getPrivateVaultSummary() {
+    const all = this.paretoResult?.allBundles || [];
     return {
       scope: "browser-local-sly-data-only",
-      doNotTransmitExternally: true,
-      maxBudgetUsd: this.privateVault.maxBudget,
+      budgetSet: Number.isFinite(this.privateVault.maxBudget),
+      budgetAppliedByCode: true,
+      combinationsWithinBudget: all.length ? all.filter((b) => b.paretoStatus !== "infeasible").length : null,
       weights: normalizeWeights(this.privateVault.weights),
       hasVipNotes: Boolean(this.privateVault.vipNotes),
     };
@@ -412,7 +416,7 @@ export class AccordWorkspace {
     await appendReceiptEvent(this.chain, {
       type: "USER_CONFIRMED_HOLD",
       origin: typeof location !== "undefined" ? location.origin : "https://accordmesh-hub.vercel.app",
-      summary: `Visitor confirmed coalition bundle ${bundle.label} at $${bundle.totalCost} (${bundle.minFreeCancelDays}d free cancel).`,
+      summary: `Visitor confirmed coalition bundle ${bundle.label} at $${bundle.totalCost} (${bundle.minFreeCancelDays}-day free-cancellation window).`,
       payload: {
         bundleId: bundle.bundleId,
         totalCost: bundle.totalCost,
@@ -528,6 +532,7 @@ export class AccordWorkspace {
 
       this.logXray("CONSENT_ALLOW", peer.origin, `Approved ${peer.label}. Fetching manifest, network & NANDA AgentFacts (no Auth header)…`);
 
+      delete this.nandaFactsResults[peer.key];
       // Real cross-origin fetches with credentials omitted and zero Authorization headers.
       const manifestResp = await fetch(`${peer.origin}/agent-manifest.json`, { mode: "cors", credentials: "omit", cache: "no-store" });
       if (!manifestResp.ok) throw new Error(`${peer.label} manifest HTTP ${manifestResp.status}`);
@@ -557,6 +562,16 @@ export class AccordWorkspace {
             ? `${peer.label}: signature checked against the key AccordMesh pinned at build time; manifest and network digests match.`
             : `NANDA verification failed: ${factsCheck.reason}`,
         );
+      }
+
+      // Fail closed: no verified signer (missing document, wrong key, or edited artifacts) means
+      // this vendor's bridge is never called and none of its numbers are used.
+      if (!this.nandaFactsResults[peer.key]?.valid) {
+        if (!factsResp.ok) {
+          this.nandaFactsResults[peer.key] = { valid: false, reason: `agent-facts.json HTTP ${factsResp.status}` };
+        }
+        this.logXray("SIGNER_REJECTED", peer.origin, `${peer.label} skipped: its signed AgentFacts did not verify against the pinned key, so its quotes are not requested.`);
+        continue;
       }
 
       // Invoke vendor's real cross-origin Action Bridge (hidden iframe) using official runtime/action-transport.js!
@@ -896,16 +911,16 @@ export class AccordWorkspace {
       const dialog = document.createElement("dialog");
       dialog.className = "confirm-dialog";
       const h2 = document.createElement("h2");
-      h2.textContent = "Lock This Coalition Bundle & Seal Cryptographic Receipt?";
+      h2.textContent = "Hold this combination?";
       const p = document.createElement("p");
-      p.textContent = "Irreversible local seal: creates an ECDSA P-256 hash-chained agreement receipt and unlocks each vendor's own-origin hold window (zero card charge).";
+      p.textContent = "This records a signed receipt you can't edit later, then lets you confirm a free hold on each vendor's own site. No card is charged.";
       const dl = document.createElement("dl");
       for (const [k, v] of [
-        ["Coalition Bundle", bundle.label],
+        ["Combination", bundle.label],
         ["Total Cost", `$${bundle.totalCost.toLocaleString()} (saved $${bundle.savingsVsList.toLocaleString()} vs list)`],
-        ["Coupling Adjustments", bundle.couplingSurcharge > 0 ? `+$${bundle.couplingSurcharge}` : "$0 (no surcharges)"],
-        ["Weakest Free Cancel", `${bundle.minFreeCancelDays} days before ${this.mandate.date}`],
-        ["Private sly_data Leaked", "0 bytes"],
+        ["Added by other vendors", bundle.couplingSurcharge > 0 ? `+$${bundle.couplingSurcharge}` : "$0"],
+        ["Free-cancellation window", `${bundle.minFreeCancelDays} days (the shortest of the three vendors)`],
+        ["Your budget and notes", "Not sent to anyone"],
       ]) {
         const dt = document.createElement("dt");
         dt.textContent = k;
@@ -918,7 +933,7 @@ export class AccordWorkspace {
       const confirmBtn = document.createElement("button");
       confirmBtn.type = "button";
       confirmBtn.className = "btn btn-primary";
-      confirmBtn.textContent = "Seal Coalition Receipt";
+      confirmBtn.textContent = "Hold it";
       const declineBtn = document.createElement("button");
       declineBtn.type = "button";
       declineBtn.className = "btn btn-secondary";
@@ -1037,7 +1052,7 @@ export class AccordWorkspace {
     if (!box) return;
     const bundle = this.paretoResult?.frontier?.find((b) => b.bundleId === this.selectedBundleId);
     if (!bundle) {
-      box.textContent = "Run 3-Origin Negotiation to inspect Pareto-optimal coalition bundles.";
+      box.textContent = "Ask the three vendors (step 1) to see the combinations.";
       if (lockBtn) lockBtn.disabled = true;
       return;
     }
@@ -1049,7 +1064,7 @@ export class AccordWorkspace {
       `Venue: ${bundle.components.venue.itemName} ($${bundle.components.venue.negotiatedPrice}) · SHA-256 Commit ${bundle.components.venue.reserveFloorHash.slice(0, 12)}…`,
       `Catering: ${bundle.components.catering.itemName} ($${bundle.components.catering.negotiatedPrice}) · SHA-256 Commit ${bundle.components.catering.reserveFloorHash.slice(0, 12)}…`,
       `AV: ${bundle.components.av.itemName} ($${bundle.components.av.negotiatedPrice}) · SHA-256 Commit ${bundle.components.av.reserveFloorHash.slice(0, 12)}…`,
-      `Whole combination: free to cancel until ${bundle.minFreeCancelDays} days before (the strictest of the three vendors) · holds last ${bundle.conditionalHoldHours}h (the shortest of the three). Each vendor's own window shows its own terms.`,
+      `Whole combination: ${bundle.minFreeCancelDays}-day free-cancellation window (the shortest of the three vendors; longer is more flexible) · holds last ${bundle.conditionalHoldHours}h (the shortest of the three). Each vendor's own window shows its own terms.`,
     ];
     for (const line of lines) {
       const p = document.createElement("p");
@@ -1065,7 +1080,7 @@ export class AccordWorkspace {
     const holdWrap = document.getElementById("vendor-hold-buttons");
     if (!box) return;
     if (!this.lockedReceipt) {
-      box.textContent = "No coalition receipt sealed yet. Select a Pareto bundle and click Lock Coalition Holds.";
+      box.textContent = "Nothing held yet. Pick a combination above and click Hold this combination.";
       if (tamperBtn) tamperBtn.disabled = true;
       if (dlBtn) dlBtn.disabled = true;
       if (holdWrap) holdWrap.hidden = true;
@@ -1100,7 +1115,7 @@ export class AccordWorkspace {
     if (!ul) return;
     const rows = [
       ["§6.1 Two-agent networks published on HTTPS (3 caller agents, 2 per vendor)", this.specChecks.multiAgentLoaded, null],
-      ["§6.2 Runs on the site's default model, or yours", this.specChecks.byokConfigured, "Needs your key: connect OpenRouter (free models) or Otari in the assistant panel."],
+      ["§6.2 Your own model is connected (bring-your-own-key path)", this.specChecks.byokConfigured, "Connect OpenRouter (free models available) or Otari in the assistant panel. Without a key no agent runs; the no-key button replays the protocol steps."],
       ["§6.3 Internal agent + grounded site actions", this.specChecks.localActionsVerified, null],
       ["§6.4 Consent before contacting each vendor origin", this.specChecks.crossOriginConsentPassed, "Run step 1 and allow the three cards."],
       ["§6.5 Your key never reaches a vendor", this.specChecks.zeroKeyLeakVerified, "Needs your key and one assistant turn that asks a vendor."],
