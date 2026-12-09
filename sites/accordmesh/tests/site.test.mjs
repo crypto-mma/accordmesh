@@ -307,27 +307,64 @@ test("accordmesh: one counter-offer round against the three vendor desks, then a
     page.quotesByVendor[key] = (await new Store().issueSealedQuotes({ date: page.mandate.date, headcount: page.mandate.headcount })).quotes;
   }
   page.counterRound = null;
+  page.facilityRound = null;
   page.recomputeParetoLocal("test");
-  const { planCounterRound } = await import("../vendor/pareto-arbiter/index.js");
-  const plan = planCounterRound(page.baselineResult, page.mandate);
+  const { planCounterRound, planFacilityRound } = await import("../vendor/pareto-arbiter/index.js");
+
+  // Facility round first: the venue's desk offers what its private terms allow; each partner's
+  // desk decides on its own needs. The caterer drops its hotbox; the AV crew declines the drapes.
+  const fplan = planFacilityRound(page.baselineResult, page.mandate);
+  assert.equal(fplan.request.venueItemId, "timber-loft");
+  page.facilityRound = { plan: fplan, offers: [], answers: [], deals: [], declined: [], rejected: [], done: false };
+  const offered = await desks.venue.desk.handle({ op: "facility", args: fplan.request }, desks.venue.secrets);
+  page.ingestFacilityOffers(offered.json);
+  assert.equal(page.facilityRound.offers.length, 2);
+  for (const offer of page.facilityRound.offers) {
+    const key = offer.contingentOn.role === "catering" ? "catering" : "av";
+    const answer = await desks[key].desk.handle({ op: "consider", args: { offer } }, desks[key].secrets);
+    await page.ingestFacilityAnswer(key, answer.json);
+  }
+  await page.finishFacilityRound("test_facility");
+  assert.equal(page.facilityRound.deals.length, 1);
+  assert.equal(page.facilityRound.deals[0].partnerRole, "catering");
+  assert.equal(page.facilityRound.declined.length, 1);
+  const loftBase = page.baselineResult.allBundles.filter((b) => b.components.venue.itemId === "timber-loft").sort((a, b) => a.totalCost - b.totalCost)[0];
+  const loftDeal = page.dealResult.allBundles.filter((b) => b.components.venue.itemId === "timber-loft").sort((a, b) => a.totalCost - b.totalCost)[0];
+  assert.equal(loftBase.totalCost - loftDeal.totalCost, page.facilityRound.deals[0].netSavingUsd);
+
+  const plan = planCounterRound(page.dealResult, page.mandate);
   assert.equal(plan.request.venueItemId, "timber-loft");
+  assert.deepEqual(plan.request.knockOnCosts.map((k) => k.code), ["HIGH_REVERB_ACOUSTIC_PACK"]);
   page.counterRound = { plan, answers: {}, counters: [], rejected: [], done: false, summary: "" };
   for (const [key] of vendors) {
     const out = await desks[key].desk.handle({ op: "counter", args: plan.request }, desks[key].secrets);
     await page.applyCounterAnswer(key, out.json, plan);
   }
   const result = page.finishCounterRound("test_counter");
-  assert.ok(result.counters >= 3);
+  assert.ok(result.counters >= 2);
   for (const c of page.counterRound.counters) {
     const floor = all[c.vendorId][c.itemId].reserveFloor;
     assert.ok(c.counterPriceUsd > floor, `${c.itemId} counter stays above its floor`);
     assert.ok(c.floorAtLeastUsd <= floor && floor <= c.counterPriceUsd, `${c.itemId} proof brackets the floor`);
     assert.ok(c.counterPriceUsd < c.postedPriceUsd);
   }
-  const summary = describeCounterRound({ before: page.baselineResult, after: page.paretoResult, counters: page.counterRound.counters, venueItemId: "timber-loft", venueItemName: "Timber Loft" });
-  assert.match(summary, /^One round: HarborHall Loft cut \$\d+ on Timber Loft/);
-  assert.match(summary, /Timber Loft's cheapest event went from \$3,030 to \$/);
-  assert.match(summary, /Under your priorities the pick is (still|now) /);
+  const summary = page.counterRound.summary;
+  assert.match(summary, /lends .*prep room.* so the caterer drops its \$180 charge/);
+  assert.match(summary, /Declined: .*echo/);
+  assert.match(summary, /One counter-offer round on what was left: HarborHall Loft −\$\d+/);
+  assert.match(summary, /Timber Loft's cheapest event: \$3,030 → \$/);
+  assert.equal(typeof describeCounterRound, "function");
+  // Hold arguments carry each half of the deal to its own vendor.
+  page.selectedBundleId = page.paretoResult.frontier.find((b) => b.components.venue.itemId === "timber-loft")?.bundleId || page.selectedBundleId;
+  const args = page.holdArgumentsForSelected();
+  if (page.paretoResult.frontier.some((b) => b.bundleId === page.selectedBundleId && b.components.venue.itemId === "timber-loft")) {
+    assert.ok(args.venue.facilityToken && args.catering.waiverToken);
+    const catHold = await desks.catering.desk.handle({ op: "award", args: { ...args.catering } }, desks.catering.secrets);
+    assert.equal(catHold.json.ok, true);
+    assert.equal(catHold.json.waiver.code, "NO_KITCHEN_HOTBOX");
+    const forged = await desks.catering.desk.handle({ op: "award", args: { ...args.catering, offerHash: "0".repeat(64) } }, desks.catering.secrets);
+    assert.equal(forged.json.ok, false);
+  }
 
   // A second answer from the same vendor is ignored: one round only.
   const replay = await page.ingestCounterAnswerFromRuntime("harborhall", { ok: true, counters: [] });
@@ -348,5 +385,6 @@ test("accordmesh: one counter-offer round against the three vendor desks, then a
   assert.equal(inflated.valid, false);
   assert.equal(tampered.valid, false);
   page.counterRound = null;
+  page.facilityRound = null;
   page.floorReveals = {};
 });

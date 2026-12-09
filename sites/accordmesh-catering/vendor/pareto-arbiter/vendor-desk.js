@@ -4,23 +4,42 @@
 // fetch the vendor's own pages make to it, same-origin.
 
 import { answerKnockOnCost, awardWithProof } from "./counter-offer.js";
+import { checkFacilityToken, checkWaiverToken, considerFacilityOffer, offerFacilities } from "./facility-swap.js";
+
+const OPS = ["counter", "award", "facility", "consider"];
 
 export const DESK_PATH = "/api/negotiate";
 
 // role: "venue" | "catering" | "av"; quotesFor({date, headcount}) returns this vendor's
 // committed quotes (the same ones its public site issues).
-export function createVendorDesk({ role, vendorId, quotesFor }) {
+export function createVendorDesk({ role, vendorId, quotesFor, fetchVenueOffer = null }) {
   async function handle(body, secrets) {
     const op = body?.op;
     const args = body?.args || {};
-    if (op !== "counter" && op !== "award") return { status: 400, json: { ok: false, reason: "op must be counter or award." } };
+    if (!OPS.includes(op)) return { status: 400, json: { ok: false, reason: `op must be one of ${OPS.join(", ")}.` } };
+    if (op === "facility" && role !== "venue") return { status: 400, json: { ok: false, reason: "Only a venue offers facilities." } };
+    if (op === "consider" && role === "venue") return { status: 400, json: { ok: false, reason: "A venue does not consider facility offers." } };
     if (!secrets) return { status: 503, json: { ok: false, reason: "This vendor's desk is not configured." } };
-    const issued = await quotesFor({ date: args.date, headcount: args.headcount });
+    const when = op === "consider" ? (args.offer || args) : args;
+    const issued = await quotesFor({ date: when.date, headcount: when.headcount });
     if (!issued?.ok) return { status: 200, json: { ok: false, reason: issued?.reason || "Could not quote." } };
     try {
-      const json = op === "counter"
-        ? await answerKnockOnCost({ role, vendorId, quotes: issued.quotes, secrets, request: args })
-        : await awardWithProof({ vendorId, quotes: issued.quotes, secrets, request: args });
+      let json;
+      if (op === "counter") json = await answerKnockOnCost({ role, vendorId, quotes: issued.quotes, secrets, request: args });
+      else if (op === "facility") json = await offerFacilities({ vendorId, quotes: issued.quotes, secrets, request: args });
+      else if (op === "consider") json = await considerFacilityOffer({ role, vendorId, quotes: issued.quotes, secrets, request: args, fetchVenueOffer });
+      else {
+        // A hold may carry this vendor's part of a facility deal; each vendor checks only its own token.
+        if (args.facilityToken && !(await checkFacilityToken({ vendorId, secrets, request: args }))) {
+          json = { ok: false, reason: "That facility offer is not one we made for this room, date and fee." };
+        } else if (args.waiverToken && !(await checkWaiverToken({ vendorId, secrets, request: args }))) {
+          json = { ok: false, reason: "That waiver is not one we gave for this room, date and offer." };
+        } else {
+          json = await awardWithProof({ vendorId, quotes: issued.quotes, secrets, request: args });
+          if (json.ok && args.facilityToken) json.facility = { facilityId: args.facilityId, feeUsd: Number(args.facilityFeeUsd) };
+          if (json.ok && args.waiverToken) json.waiver = { code: args.waivedCode, offerHash: args.offerHash };
+        }
+      }
       return { status: 200, json: { ...json, vendor: issued.vendor } };
     } catch (error) {
       return { status: 500, json: { ok: false, reason: `Desk error: ${error.message}` } };
@@ -73,4 +92,17 @@ export async function callVendorDesk(op, args, { origin = globalThis.location?.o
   }
   if (!json) return { ok: false, reason: `Vendor desk HTTP ${resp.status}.` };
   return json;
+}
+
+// Server side: a partner's desk asks the venue's own desk for an offer (server to server, a
+// fixed origin, never one taken from the request).
+export function venueOfferFetcher(venueOrigin) {
+  return async (request) => {
+    const resp = await fetch(new URL(DESK_PATH, venueOrigin).href, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ op: "facility", args: request }),
+    });
+    return resp.ok ? resp.json() : null;
+  };
 }

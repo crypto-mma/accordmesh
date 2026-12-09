@@ -18,29 +18,28 @@
         <span class="top-pill accent">An open agentic website</span>
       </div>
       <div class="topbar-badges">
-        <a class="top-pill" href="#spec-heading">How it's verified</a>
+        <a class="top-pill" href="#verify-details">How it is verified</a>
         <a class="top-pill" href="https://github.com/f-lab-jd/accordmesh" rel="noopener">Source (MIT)</a>
       </div>
     </header>
 
     <main class="shell">
       <section class="hero-strip">
-        <div>
-          <h1>The cheapest venue isn't the cheapest event.</h1>
-          <p>Booking a venue, a caterer and an AV crew from three independent businesses? The cheap loft has no kitchen, so the caterer must bring a <strong>$180 hotbox rig</strong>. Its brick walls echo, so the AV crew adds a <strong>$240 mic pack</strong>. No single vendor's website can tell you that, and a booking marketplace would charge a commission to work it out.</p>
-          <p>AccordMesh asks each vendor's own agent, on the vendor's own site, only after you allow it. It adds up how their terms interact and ranks all 27 combinations by what matters to you. Then it shows each vendor the knock-on cost and asks for <strong>one counter-offer</strong>. Each vendor prices it on its own server against a floor it sealed in advance. The floor is never sent: each counter comes with a proof of how close it is, checked against what the vendor published before you asked. Your budget and private notes never leave this page.</p>
-          <ol class="how-steps">
-            <li><strong>Describe the event.</strong> Your spending limit and notes stay in this browser.</li>
-            <li><strong>Ask the three vendors.</strong> One consent card per vendor site shows exactly what is sent.</li>
-            <li><strong>Ask for one counter-offer.</strong> Each vendor sees what the cheap room costs at the others and answers once.</li>
-            <li><strong>Compare and hold.</strong> Each hold is confirmed on the vendor's own site, which then proves its sealed floor is at or below the price you agreed, without sending the floor. Your name and email never pass through AccordMesh.</li>
-          </ol>
-        </div>
+        <h1>The cheapest venue isn't the cheapest event.</h1>
+        <p class="lede">A venue, a caterer and an AV crew: three independent businesses, each with its own site and its own agent. AccordMesh asks all three, finds what one vendor's terms cost at the others, gets them to fix it between themselves, and gives you one answer. Your budget stays on this page.</p>
+        <ol id="agent-story" class="agent-story" aria-live="polite">
+          <li data-step="ask"><strong>1. Ask</strong> <span>Ask the venue, caterer and AV crew on their own sites, one consent card each.</span></li>
+          <li data-step="find"><strong>2. Find the catch</strong> <span>Add up what each vendor's terms cost the others.</span></li>
+          <li data-step="deal"><strong>3. Negotiate</strong> <span>Ask the vendors to remove that cost, then for one counter-offer on what is left.</span></li>
+          <li data-step="answer"><strong>4. Answer</strong> <span id="agent-conclusion">One recommendation, with the reason.</span></li>
+        </ol>
         <div class="btn-row">
-          <button id="btn-run-guided" type="button" class="btn btn-primary">Ask the 3 vendors now (no AI key needed)</button>
-          <button id="btn-test-rogue" type="button" class="btn btn-danger">Check the runtime's safety stops</button>
+          <button id="btn-run-guided" type="button" class="btn btn-primary">Ask the 3 vendors (no AI key needed)</button>
+          <button id="btn-counter-round" type="button" class="btn btn-primary" disabled>Negotiate with the vendors</button>
         </div>
-        <p class="subcopy hero-note">No key? The button above makes the same real cross-site calls on a fixed script, without the AI. To have the agents plan from your own words, connect a model in the assistant panel: OpenRouter has free models; Otari and any OpenAI-compatible key also work. Your key goes only to the provider you pick.</p>
+        <div id="protocol-consent-mount"></div>
+        <div id="counter-consent-mount"></div>
+        <p class="subcopy hero-note">Without a key, these buttons run the same cross-site steps on a fixed script. To let the agents decide the steps from your own words, connect a model in the assistant (OpenRouter has free models). Your key goes only to the provider you pick.</p>
       </section>
 
       <div class="workspace-grid">
@@ -51,7 +50,7 @@
               <span>1. Your event</span>
               <span class="pill pill-info">Private fields stay in this browser</span>
             </h2>
-            <p class="subcopy">Fields marked private are never sent to any vendor. Move a slider and the ranking updates instantly, in code, with no AI call.</p>
+            <p class="subcopy">Private fields are never sent. Sliders re-rank instantly, in code.</p>
 
             <div class="vault-grid">
               <div class="field private">
@@ -91,9 +90,9 @@
               </div>
             </div>
 
-            <div class="egress-box">
-              <div class="btn-row" style="justify-content: space-between;">
-                <strong>Exactly what the vendors will see</strong>
+            <details class="egress-box">
+              <summary><strong>Exactly what the vendors will see</strong></summary>
+              <div class="btn-row" style="justify-content: flex-end;">
                 <span id="egress-guard-badge" class="pill pill-ok">CLEAN · 0B leaked</span>
               </div>
               <pre id="egress-brief-preview"></pre>
@@ -101,43 +100,35 @@
                 <button id="btn-test-egress-leak" type="button" class="btn btn-secondary">Try sending my budget anyway</button>
                 <span id="egress-test-result" class="subcopy" style="margin:0;"></span>
               </div>
-            </div>
-
-            <div id="protocol-consent-mount"></div>
-
-            <ul id="peer-status-list" class="peer-list"></ul>
+            </details>
           </section>
 
           <section class="panel" aria-labelledby="pareto-heading">
             <h2 id="pareto-heading">
               <span>2. Every combination, with the knock-on costs</span>
-              <span class="pill pill-ok">Calculated by code, not by the AI</span>
             </h2>
             <p id="coupling-insights" class="subcopy">Ask the three vendors to see all 27 venue × catering × AV combinations, including the costs one vendor's choice adds to another's.</p>
             <accord-pareto-card id="pareto-card" data-title="Best trade-offs (cost × easy to cancel × fit × local)"></accord-pareto-card>
             <div class="counter-round">
-              <h3>One counter-offer round</h3>
-              <p class="subcopy">Shows each vendor the knock-on cost of the cheapest room and asks once for a better price. Each vendor's own server answers. It never goes below the floor that vendor sealed before you asked, and each counter comes with a proof of how close it is to that floor (to the $100), checkable against a chain the vendor published before you asked.</p>
-              <button id="btn-counter-round" type="button" class="btn btn-primary" disabled>Ask each vendor for one counter-offer</button>
-              <div id="counter-consent-mount"></div>
+              <h3>What the vendors agreed</h3>
               <p id="counter-round-result" class="subcopy" role="status"></p>
-              <ul id="counter-offer-list" class="counter-list"></ul>
+              <details>
+                <summary>Each offer, and the proof that came with it</summary>
+                <p class="subcopy">Each vendor's own server decides, from terms only it holds. A counter never goes below the floor the vendor sealed before you asked, and comes with a proof of where that floor lies (to the $100), checked against chains the vendor published with its quote.</p>
+                <ul id="counter-offer-list" class="counter-list"></ul>
+              </details>
             </div>
           </section>
 
           <section class="panel" aria-labelledby="lock-heading">
             <h2 id="lock-heading">
-              <span>3. Hold your pick (the vendor proves the price clears its floor)</span>
+              <span>3. Hold your pick</span>
               <span class="pill pill-warn">Asks you first · no card charged</span>
             </h2>
             <div id="selected-bundle-details" class="selected-box"></div>
             <div class="btn-row" style="margin-top: 12px;">
               <button id="btn-lock-bundle" type="button" class="btn btn-primary" disabled>Hold this combination</button>
-              <button id="btn-tamper-receipt" type="button" class="btn btn-secondary" disabled>Check the receipt (and a tampered copy)</button>
-              <button id="btn-download-receipt" type="button" class="btn btn-secondary" disabled>Download receipt</button>
             </div>
-            <p id="receipt-summary" class="subcopy" style="margin-top: 12px;"></p>
-            <p id="receipt-verify-status" class="subcopy" role="status"></p>
             <ul id="floor-reveal-list" class="counter-list"></ul>
             <div id="vendor-hold-buttons" hidden style="margin-top: 10px;">
               <p class="subcopy">Confirm each hold on the vendor's own site. You type your name and email there, so AccordMesh never sees them:</p>
@@ -158,29 +149,39 @@
               <span class="pill pill-info">3 agents · your model, your key</span>
             </h2>
             <p id="assistant-status" role="status">Booting official Open Agentic Web browser runtime…</p>
-            <div id="agent-app">
-              <div data-ns-slot="header"></div>
-              <div data-ns-slot="chat"></div>
-              <div data-ns-slot="agents"></div>
-              <div data-ns-slot="settings"></div>
-            </div>
-          </section>
-
-          <section class="panel" aria-labelledby="xray-heading">
-            <h2 id="xray-heading">What left this page, and where</h2>
-            <p class="subcopy">Every request to another site, the consent you gave for it, and the checks run on what came back.</p>
-            <ul id="xray-log" class="xray-list"></ul>
-          </section>
-
-          <section class="panel" aria-labelledby="spec-heading">
-            <h2 id="spec-heading">How it's verified (Open Agentic Web spec §6)</h2>
-            <ul id="spec-checklist" class="spec-list"></ul>
-            <details style="margin-top: 14px;">
-              <summary style="font-weight:700; cursor:pointer;">Reuse it: MIT Pareto card in two lines</summary>
-              <pre class="code-snippet">&lt;script type="module" src="https://accordmesh-hub.vercel.app/vendor/accord-pareto-card/accord-pareto-card.js"&gt;&lt;/script&gt;
-&lt;accord-pareto-card data-title="Pareto Frontier"&gt;&lt;/accord-pareto-card&gt;</pre>
+            <details id="assistant-details" open>
+              <summary>Talk to the agents in your own words</summary>
+              <div id="agent-app">
+                <div data-ns-slot="header"></div>
+                <div data-ns-slot="chat"></div>
+                <div data-ns-slot="agents"></div>
+                <div data-ns-slot="settings"></div>
+              </div>
             </details>
           </section>
+
+          <details id="verify-details" class="panel verify-panel">
+            <summary><h2 id="spec-heading">How it is verified</h2></summary>
+            <p class="subcopy">For reviewers: the checks behind each step, with live evidence.</p>
+            <ul id="spec-checklist" class="spec-list"></ul>
+            <div class="btn-row" style="margin: 10px 0;">
+              <button id="btn-test-rogue" type="button" class="btn btn-danger">Check the runtime's safety stops</button>
+            </div>
+            <h3>Vendor identity</h3>
+            <ul id="peer-status-list" class="peer-list"></ul>
+            <h3>Signed receipt</h3>
+            <p id="receipt-summary" class="subcopy"></p>
+            <p id="receipt-verify-status" class="subcopy" role="status"></p>
+            <div class="btn-row">
+              <button id="btn-tamper-receipt" type="button" class="btn btn-secondary" disabled>Check the receipt (and a tampered copy)</button>
+              <button id="btn-download-receipt" type="button" class="btn btn-secondary" disabled>Download receipt</button>
+            </div>
+            <h3 id="xray-heading">What left this page, and where</h3>
+            <ul id="xray-log" class="xray-list"></ul>
+            <h3>Reuse it (MIT)</h3>
+            <pre class="code-snippet">&lt;script type="module" src="https://accordmesh-hub.vercel.app/vendor/accord-pareto-card/accord-pareto-card.js"&gt;&lt;/script&gt;
+&lt;accord-pareto-card data-title="Pareto Frontier"&gt;&lt;/accord-pareto-card&gt;</pre>
+          </details>
         </div>
       </div>
     </main>

@@ -90,9 +90,13 @@ def request_headers(req):
     return headers
 
 
-def desk_calls(key):
-    """Requests to a vendor's own negotiation desk (its serverless /api/negotiate)."""
-    return [r for r in peer_logs(key) if r.get("path") == "/api/negotiate" or str(r.get("url", "")).endswith("/api/negotiate")]
+def desk_calls(key, from_server=False):
+    """Requests to a vendor's own negotiation desk (its serverless /api/negotiate). By default
+    only the browser's calls; from_server=True gives other vendors' server-to-server checks
+    (seen only in local runs)."""
+    return [r for r in peer_logs(key)
+            if (r.get("path") == "/api/negotiate" or str(r.get("url", "")).endswith("/api/negotiate"))
+            and bool(r.get("fromServer")) == from_server]
 
 
 def read_jsonl(path: Path):
@@ -128,8 +132,8 @@ def main():
         # 1a. Initial load WITHOUT a BYOK key -> §6.2 must honestly show PENDING while §6.3 shows PASS!
         page.goto(CALLER_URL, wait_until="networkidle")
         page.wait_for_selector("#agent-app")
-        page.wait_for_selector("#spec-checklist li")
-        initial_specs = page.locator("#spec-checklist li").all_inner_texts()
+        page.wait_for_selector("#spec-checklist li", state="attached")
+        initial_specs = page.locator("#spec-checklist li").all_text_contents()
         assert_true(initial_specs[1].startswith("NOT YET"), f"§6.2 should be NOT YET without a BYOK key, got: {initial_specs[1]}")
         assert_true(initial_specs[2].startswith("PASS"), f"§6.3 should be PASS after local actions register, got: {initial_specs[2]}")
         print("[E2E] PASS: §6.2 honestly reports NOT YET without a BYOK key; §6.3 reports PASS from real ActionRegistry.")
@@ -153,13 +157,13 @@ def main():
             }"""
         )
         page.reload(wait_until="networkidle")
-        page.wait_for_selector("#egress-guard-badge")
-        reloaded_specs = page.locator("#spec-checklist li").all_inner_texts()
+        page.wait_for_selector("#egress-guard-badge", state="attached")
+        reloaded_specs = page.locator("#spec-checklist li").all_text_contents()
         assert_true(reloaded_specs[1].startswith("PASS"), f"§6.2 should be PASS once BYOK key is configured, got: {reloaded_specs[1]}")
 
         # Assert Egress Guard is clean and default brief is complete (not clipped!)
-        egress_text = page.locator("#egress-guard-badge").inner_text()
-        brief_text = page.locator("#egress-brief-preview").inner_text().strip()
+        egress_text = page.locator("#egress-guard-badge").text_content()
+        brief_text = page.locator("#egress-brief-preview").text_content().strip()
         assert_true("CLEAN" in egress_text and "0 bytes" in egress_text, f"Unexpected egress badge: {egress_text}")
         assert_true(len(brief_text) <= 130 and not brief_text.endswith("...") and not brief_text.endswith("…"), f"Public brief clipped or too long ({len(brief_text)}): {brief_text}")
         print(f"[E2E] PASS: Public brief clean & unclipped ({len(brief_text)}/140 chars): {brief_text}")
@@ -171,8 +175,9 @@ def main():
         print("[E2E] PASS: 0 bytes / 0 requests sent to any peer origin prior to Consent Card approval.")
 
         # 3. Simulate a budget/PII leak attempt in Egress Guard
+        page.evaluate("() => { document.querySelector('details.egress-box').open = true; }")
         page.click("#btn-test-egress-leak")
-        leak_result = page.locator("#egress-test-result").inner_text()
+        leak_result = page.locator("#egress-test-result").text_content()
         assert_true("PRIVATE_BUDGET_LEAK" in leak_result and "PII_EMAIL" in leak_result, f"Egress leak check failed: {leak_result}")
         print(f"[E2E] PASS: Egress Guard caught simulated leak ({leak_result}).")
 
@@ -265,43 +270,61 @@ def main():
         # Capture Desktop Screenshot #2 (Post-Slider-Flip, Nash Winner = Courtyard Studio $3,550)
         page.screenshot(path=str(SCREENSHOT_DIR / f"{SCREENSHOT_PREFIX}desktop-slider-flipped.png"), full_page=True)
 
-        # 6b. One counter-offer round: the consent card shows the exact request; nothing reaches a
-        #     vendor desk before Allow; each vendor's own server answers once, never below its floor.
+        # 6b. Negotiation: first a facility round (remove the knock-on cost itself), then one
+        #     counter-offer round on what is left. Each card shows the exact request; nothing
+        #     reaches a vendor desk before Allow; each vendor's own server decides.
         page.locator("#btn-counter-round").scroll_into_view_if_needed()
         page.click("#btn-counter-round")
-        counter_card = page.locator('.consent-card[data-counter-consent="1"]')
-        counter_card.wait_for(state="visible", timeout=10000)
-        counter_text = counter_card.inner_text()
-        assert_true("timber-loft" in counter_text and "0B budget" in counter_text,
-                    f"Counter consent card does not show the exact request: {counter_text}")
-        assert_true("hotbox +$180" in counter_text and "mic pack +$240" in counter_text, f"Counter card missing knock-on costs: {counter_text}")
+        facility_card = page.locator('.consent-card[data-facility-consent="1"]')
+        facility_card.wait_for(state="visible", timeout=10000)
+        facility_text = facility_card.inner_text()
+        assert_true("timber-loft" in facility_text and "0B budget" in facility_text and "NO_KITCHEN_HOTBOX" in facility_text,
+                    f"Facility consent card does not show the exact request: {facility_text}")
         for key in ["venue", "catering", "av"]:
-            assert_true(len(desk_calls(key)) == 0, f"{key} desk contacted before the counter card was allowed")
+            assert_true(len(desk_calls(key)) == 0, f"{key} desk contacted before the facility card was allowed")
+        facility_card.locator('button[data-consent-decision="allow"]').click()
+        counter_card = page.locator('.consent-card[data-counter-consent="1"]')
+        counter_card.wait_for(state="visible", timeout=20000)
+        xray_mid = page.locator("#xray-log").text_content()
+        assert_true("FACILITY_ACCEPTED" in xray_mid and "FACILITY_DECLINED" in xray_mid, "Expected one accepted and one declined facility offer")
+        counter_text = counter_card.inner_text()
+        assert_true("timber-loft" in counter_text and "0B budget" in counter_text, f"Counter consent card does not show the exact request: {counter_text}")
+        assert_true("mic pack +$240" in counter_text and "hotbox" not in counter_text,
+                    f"Counter card should ask only about the cost that is left: {counter_text}")
         counter_card.locator('button[data-consent-decision="allow"]').click()
         page.wait_for_function(
-            """() => (document.querySelector('#xray-log')?.textContent.match(/COUNTER_OFFER/g) || []).length >= 3""",
+            """() => document.querySelector('#agent-story [data-step="deal"]')?.classList.contains('done')""",
             timeout=20000,
         )
         counter_summary = page.locator("#counter-round-result").inner_text()
-        assert_true(counter_summary.startswith("One round:") and "Timber Loft's cheapest event went from $3,030 to $" in counter_summary,
-                    f"Unexpected counter-round summary: {counter_summary}")
-        counter_items = page.locator("#counter-offer-list li").all_inner_texts()
-        assert_true(len(counter_items) >= 3 and all("→" in t for t in counter_items), f"Expected accepted counters, got {counter_items}")
+        assert_true("so the caterer drops its $180 charge" in counter_summary and "Declined:" in counter_summary
+                    and "One counter-offer round on what was left" in counter_summary
+                    and "Timber Loft's cheapest event: $3,030 → $" in counter_summary,
+                    f"Unexpected negotiation summary: {counter_summary}")
+        counter_items = page.locator("#counter-offer-list li").all_text_contents()
+        assert_true(any(t.startswith("Deal:") for t in counter_items) and sum("→" in t for t in counter_items) >= 2,
+                    f"Expected a deal and accepted counters, got {counter_items}")
         for key in ["venue", "catering", "av"]:
-            assert_true(len(desk_calls(key)) == 1, f"{key} desk should be asked exactly once, got {len(desk_calls(key))}")
-        assert_true(page.locator("#btn-counter-round").is_disabled(), "Counter button must lock after one round")
-        print(f"[E2E] PASS: One counter-offer round answered by 3 vendor desks (1 call each): {counter_summary}")
+            assert_true(len(desk_calls(key)) == 2, f"{key} desk should see exactly two browser calls (facility step + counter), got {len(desk_calls(key))}")
+        if not LIVE:
+            assert_true(len(desk_calls("venue", from_server=True)) == 2,
+                        "The caterer's and AV crew's servers should each fetch the venue's offer once")
+        assert_true(page.locator("#btn-counter-round").is_disabled(), "Negotiate button must lock after one round")
+        conclusion = page.locator("#agent-conclusion").inner_text()
+        assert_true(conclusion.startswith("Recommended: "), f"Missing the single conclusion: {conclusion}")
+        print(f"[E2E] PASS: Facility deal + one counter round across 3 vendor desks (2 browser calls each): {counter_summary} | {conclusion}")
         page.locator("#counter-round-result").scroll_into_view_if_needed()
         page.screenshot(path=str(SCREENSHOT_DIR / f"{SCREENSHOT_PREFIX}desktop-counter-offer.png"), full_page=True)
 
         # 7. Runtime safety stops: the official runtime must refuse an invalid network, a cycle,
         #    an over-budget request and the denied rogue origin, with its own error text.
+        page.evaluate("() => { document.getElementById('verify-details').open = true; }")
         page.click("#btn-test-rogue")
         page.wait_for_function(
             """() => (document.querySelector('#xray-log')?.textContent.match(/RUNTIME_REFUSED/g) || []).length >= 4""",
             timeout=10000,
         )
-        xray_now = page.locator("#xray-log").inner_text()
+        xray_now = page.locator("#xray-log").text_content()
         for needle in ["composition cycle detected", "allowed_peers; refusing to contact it", "references missing tool", "third-party calls was reached"]:
             assert_true(needle in xray_now, f"Missing runtime refusal text '{needle}' in X-Ray")
         assert_true("PROBE_FAILED" not in xray_now, "A runtime safety probe was not refused")
@@ -334,7 +357,7 @@ def main():
             """() => document.querySelector('#receipt-verify-status')?.textContent.includes('REJECTED')""",
             timeout=10000,
         )
-        verify_status = page.locator("#receipt-verify-status").inner_text()
+        verify_status = page.locator("#receipt-verify-status").text_content()
         assert_true("Original Receipt: VALID" in verify_status and "REJECTED" in verify_status, f"Unexpected tamper test output: {verify_status}")
         print(f"[E2E] PASS: ECDSA P-256 hash-chained receipt verified & 1-byte tamper rejected.")
 
@@ -354,7 +377,7 @@ def main():
             """() => document.querySelector('#xray-log')?.textContent.includes('VENDOR_HOLD')""",
             timeout=15000,
         )
-        xray_text = page.locator("#xray-log").inner_text()
+        xray_text = page.locator("#xray-log").text_content()
         assert_true("HH-" in xray_text, f"Missing HarborHall holdRef in X-Ray: {xray_text}")
         assert_true("jordan@workshop.example" not in xray_text and "Jordan Patel" not in xray_text, "PII leaked into AccordMesh X-Ray!")
         page.wait_for_function(
@@ -364,13 +387,13 @@ def main():
         reveal_items = page.locator("#floor-reveal-list li").all_inner_texts()
         assert_true(len(reveal_items) == 1 and "proved its floor is at most" in reveal_items[0] and "its counter-offer" in reveal_items[0] and "never sent" in reveal_items[0],
                     f"Floor proof not verified against the published chain: {reveal_items}")
-        assert_true("FLOOR_PROOF_FAILED" not in page.locator("#xray-log").inner_text(), "Floor proof failed")
-        assert_true(len(desk_calls("venue")) == 2, "Venue desk should see exactly one counter call and one award call")
+        assert_true("FLOOR_PROOF_FAILED" not in page.locator("#xray-log").text_content(), "Floor proof failed")
+        assert_true(len(desk_calls("venue")) == 3, "Venue desk should see exactly one facility call, one counter call and one award call")
         print(f"[E2E] PASS: Cross-origin vendor write-window confirmed hold on HarborHall's origin ({ORIGINS['venue']}), returned HH-* reference with 0B PII, and proved its floor is below the agreed price without sending it: {reveal_items[0]}")
 
         # 11. Spec drawer: 6 checks PASS from live evidence; §6.5 needs a real key and a runtime peer
         #     turn, so it must stay NOT YET here (step 12's header audit is the offline evidence).
-        spec_items = page.locator("#spec-checklist li").all_inner_texts()
+        spec_items = page.locator("#spec-checklist li").all_text_contents()
         assert_true(len(spec_items) == 11, f"Expected 7 checks + 4 runtime probes, got {len(spec_items)}")
         for i, item in enumerate(spec_items[:7]):
             if i == 4:

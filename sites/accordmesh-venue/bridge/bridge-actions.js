@@ -78,6 +78,26 @@ class VenueBridgeActions {
       execute: (args) => callVendorDesk("counter", args),
     });
 
+    actions.register({
+      name: "offer_facility",
+      description: "Ask HarborHall Loft whether it can lend a facility (for example its prep room) so another vendor's knock-on charge is no longer needed. HarborHall Loft's own server decides from its private terms (availability, fee). Each offer only counts if the named partner drops its charge; pass it to that partner unchanged.",
+      effect: "read",
+      availability: "bridge",
+      callerOrigins: VenueBridgeActions.EVERY_SITE,
+      inputSchema: {
+        type: "object",
+        additionalProperties: false,
+        required: ["date", "headcount", "venueItemId", "codes"],
+        properties: {
+          date: { type: "string", format: "date", description: "Event date in YYYY-MM-DD format." },
+          headcount: { type: "integer", minimum: 5, maximum: 120, description: "Guest count." },
+          venueItemId: { type: "string", minLength: 1, maxLength: 80, description: "Room the knock-on charges come from, e.g. timber-loft." },
+          codes: { type: "array", minItems: 1, maxItems: 2, items: { type: "string", enum: ["NO_KITCHEN_HOTBOX", "HIGH_REVERB_ACOUSTIC_PACK"] }, description: "Which knock-on charges to try to remove." },
+        },
+      },
+      execute: (args) => callVendorDesk("facility", args),
+    });
+
     actions.register(WriteWindow.definition());
   }
 }

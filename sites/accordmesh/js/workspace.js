@@ -17,6 +17,9 @@ import {
   verifyCoalitionReceipt,
   verifyAwardProof,
   priceQuote,
+  planFacilityRound,
+  describeFacilityRequest,
+  acceptFacilityDeals,
 } from "../vendor/pareto-arbiter/index.js";
 import { PEER_KEY_PINS } from "./peer-key-pins.js";
 import { loadRuntimeForProbes, runSpecProbes } from "./spec-probes.js";
@@ -73,48 +76,54 @@ export function describeCouplingInsight(bundles = [], totalEvaluated = 0) {
 
 // What one counter-offer round changed, from the before and after results. Every number
 // comes from the evaluated bundles and the accepted counters.
-export function describeCounterRound({ before, after, counters = [], venueItemId, venueItemName }) {
+export function describeCounterRound({ before, after, counters = [], venueItemId, venueItemName, deals = [], declined = [] }) {
   const usd = (n) => `$${Math.round(n).toLocaleString("en-US")}`;
   if (!before || !after) return "";
-  if (!counters.length) {
-    return `No vendor moved: every posted price for ${venueItemName} combinations stands.`;
-  }
   const cheapest = (result, pred) => result.allBundles.filter((b) => b.feasible && pred(b)).sort((a, b) => a.totalCost - b.totalCost)[0];
   const withRoom = (b) => b.components.venue.itemId === venueItemId;
   const roomBefore = cheapest(before, withRoom);
   const roomAfter = cheapest(after, withRoom);
   const rivalAfter = cheapest(after, (b) => !withRoom(b));
-  const byVendor = new Map();
-  for (const c of counters) {
-    const list = byVendor.get(c.vendorName) || [];
-    list.push(c);
-    byVendor.set(c.vendorName, list);
+  const sentences = [];
+  for (const d of deals) {
+    sentences.push(`The venue lends ${d.facilityName} for ${usd(d.facilityFeeUsd)}, so the ${d.partnerRole === "catering" ? "caterer" : "AV crew"} drops its ${usd(d.waivedUsd)} charge (net ${usd(d.netSavingUsd)} saved).`);
   }
-  const parts = [...byVendor.entries()].map(([name, list]) => {
-    const cuts = list.map((c) => c.concessionUsd);
-    const range = Math.min(...cuts) === Math.max(...cuts) ? usd(cuts[0]) : `${usd(Math.min(...cuts))}–${usd(Math.max(...cuts))}`;
-    return `${name} cut ${range}${list.length > 1 ? ` on each of ${list.length} items` : ` on ${list[0].itemName}`}`;
-  });
-  let text = `One round: ${parts.join("; ")}. Each counter came with a proof of how close it is to that vendor's sealed floor.`;
-  if (roomBefore && roomAfter) {
-    text += ` ${venueItemName}'s cheapest event went from ${usd(roomBefore.totalCost)} to ${usd(roomAfter.totalCost)}`;
+  for (const d of declined) {
+    sentences.push(`Declined: ${d.reason}`);
+  }
+  if (counters.length) {
+    const byVendor = new Map();
+    for (const c of counters) byVendor.set(c.vendorName, [...(byVendor.get(c.vendorName) || []), c]);
+    const parts = [...byVendor.entries()].map(([name, list]) => {
+      const cuts = list.map((c) => c.concessionUsd);
+      const range = Math.min(...cuts) === Math.max(...cuts) ? usd(cuts[0]) : `${usd(Math.min(...cuts))}–${usd(Math.max(...cuts))}`;
+      return `${name} −${range}${list.length > 1 ? ` per item` : ""}`;
+    });
+    sentences.push(`One counter-offer round on what was left: ${parts.join(", ")}, each with a proof that it stays above the vendor's sealed floor.`);
+  } else if (!deals.length) {
+    sentences.push(`No vendor moved: every posted price for ${venueItemName} combinations stands.`);
+  }
+  if (roomBefore && roomAfter && roomAfter.totalCost !== roomBefore.totalCost) {
+    let t = `${venueItemName}'s cheapest event: ${usd(roomBefore.totalCost)} → ${usd(roomAfter.totalCost)}`;
     if (rivalAfter) {
       const gap = roomAfter.totalCost - rivalAfter.totalCost;
-      text += gap < 0
-        ? `, now ${usd(-gap)} less than the best without it (${usd(rivalAfter.totalCost)}).`
-        : `, still ${usd(gap)} more than the best without it (${usd(rivalAfter.totalCost)}).`;
-    } else {
-      text += ".";
-    }
+      t += gap < 0 ? `, now ${usd(-gap)} less than the best without it (${usd(rivalAfter.totalCost)}).` : `, still ${usd(gap)} more than the best without it (${usd(rivalAfter.totalCost)}).`;
+    } else t += ".";
+    sentences.push(t);
   }
-  const rec = after.recommended;
-  if (rec) {
-    const recRoom = rec.components.venue.itemName;
-    const changed = before.recommended && before.recommended.bundleId !== rec.bundleId;
-    text += ` Under your priorities the pick ${changed ? "is now" : "is still"} ${recRoom} (${usd(rec.totalCost)}, ${rec.minFreeCancelDays}-day free cancellation).`;
-    if (!changed && roomAfter && roomAfter.totalCost < rec.totalCost) {
-      text += ` ${venueItemName} is now marked Lowest Cost. The pick is a fair-deal score that also counts what each vendor keeps, so a deal that pushes all three vendors hard ranks lower, and the loft allows only ${roomAfter.minFreeCancelDays} days of free cancellation. Choose its card if price is all that matters.`;
-    }
+  return sentences.join(" ");
+}
+
+// The one conclusion shown on the page: the recommended combination, and the cheapest one
+// only when it is a different combination.
+export function describeConclusion(result) {
+  const rec = result?.recommended;
+  if (!rec) return "";
+  const usd = (n) => `$${Math.round(n).toLocaleString("en-US")}`;
+  let text = `Recommended: ${rec.label}, ${usd(rec.totalCost)}, ${rec.minFreeCancelDays}-day free cancellation.`;
+  const cheapest = (result.frontier || []).slice().sort((a, b) => a.totalCost - b.totalCost)[0];
+  if (cheapest && cheapest.bundleId !== rec.bundleId) {
+    text += ` ${cheapest.components.venue.itemName} is ${usd(rec.totalCost - cheapest.totalCost)} cheaper but allows only ${cheapest.minFreeCancelDays} days to cancel; pick its card if price is all that matters.`;
   }
   return text;
 }
@@ -154,6 +163,8 @@ export class AccordWorkspace {
     this.paretoResult = null;
     this.baselineResult = null; // same comparison without counter-offers
     this.counterRound = null; // { plan, answers, counters, rejected }
+    this.facilityRound = null; // { plan, offers, answers, deals, declined, rejected, done }
+    this.dealResult = null;
     this.floorReveals = {}; // peerKey -> verification of the floor revealed on hold
     this.selectedBundleId = null;
     this.userSelectedBundle = false;
@@ -291,7 +302,8 @@ export class AccordWorkspace {
           request: this.counterRound.plan.request,
           acceptedCounters: this.counterRound.counters.map(({ vendorName, itemId, postedPriceUsd, counterPriceUsd }) => ({ vendorName, itemId, postedPriceUsd, counterPriceUsd })),
         }
-        : (this.paretoResult ? { request: planCounterRound(this.baselineResult || this.paretoResult, this.mandate)?.request || null, acceptedCounters: [] } : null),
+        : (this.paretoResult ? { request: planCounterRound(this.dealResult || this.baselineResult || this.paretoResult, this.mandate)?.request || null, acceptedCounters: [] } : null),
+      facilityRound: this.facilityStateForAgent(),
       holdArguments: this.holdArgumentsForSelected(),
       floorProofs: Object.fromEntries(Object.entries(this.floorReveals).map(([k, v]) => [k, { valid: v.valid, agreedPriceUsd: v.agreedPriceUsd ?? null, reason: v.reason || null }])),
       lockedReceiptDigest: this.lockedReceipt ? this.lockedReceipt.rootDigest : null,
@@ -424,8 +436,10 @@ export class AccordWorkspace {
       },
     };
     const counters = this.counterRound?.counters || [];
+    const facilityDeals = this.facilityRound?.deals || [];
     this.baselineResult = runParetoArbiter(arbiterInput);
-    this.paretoResult = counters.length ? runParetoArbiter({ ...arbiterInput, counterOffers: counters }) : this.baselineResult;
+    this.dealResult = facilityDeals.length ? runParetoArbiter({ ...arbiterInput, facilityDeals }) : this.baselineResult;
+    this.paretoResult = counters.length ? runParetoArbiter({ ...arbiterInput, facilityDeals, counterOffers: counters }) : this.dealResult;
     const elapsedMs = Math.max(0.1, Math.round(((typeof performance !== "undefined" ? performance.now() : Date.now()) - t0) * 10) / 10);
     if (!this.userSelectedBundle || !this.selectedBundleId || !this.paretoResult.frontier.some((b) => b.bundleId === this.selectedBundleId)) {
       this.selectedBundleId = this.paretoResult.recommended?.bundleId || this.paretoResult.frontier[0]?.bundleId || null;
@@ -718,6 +732,14 @@ export class AccordWorkspace {
         ...(comp.counter ? { counterToken: comp.counter.counterToken, contextVenueItemId: bundle.components.venue.itemId } : {}),
       };
     }
+    // A facility deal is held as two halves, each checked by its own vendor: the venue's fee
+    // and facility, and the partner's waiver that names the venue's offer.
+    for (const adj of bundle.couplingAdjustments.filter((a) => a.code === "FACILITY_SWAP")) {
+      const deal = (this.facilityRound?.deals || []).find((d) => d.code === adj.replaces && d.venueItemId === bundle.components.venue.itemId);
+      if (!deal) continue;
+      Object.assign(out.venue, { facilityId: deal.facilityId, facilityFeeUsd: deal.facilityFeeUsd, facilityToken: deal.facilityToken });
+      Object.assign(out[deal.partnerRole], { waivedCode: deal.code, offerHash: deal.offerHash, waiverToken: deal.waiverToken, contextVenueItemId: deal.venueItemId });
+    }
     return out;
   }
 
@@ -757,9 +779,167 @@ export class AccordWorkspace {
       counters: round.counters,
       venueItemId: round.plan.request.venueItemId,
       venueItemName: round.plan.venueItemName,
+      deals: this.facilityRound?.deals || [],
+      declined: this.facilityRound?.declined || [],
     });
     this.renderAll();
     return { ok: true, counters: round.counters.length, summary: round.summary };
+  }
+
+  // Facility round (no key needed), run before the counter round: ask the venue's own server
+  // what it can lend so another vendor's charge is not needed, pass each offer (by hash) to the
+  // vendor whose charge it would remove, and keep a deal only if that vendor's waiver names it.
+  async runFacilityRound({ autoApprove = false } = {}) {
+    const plan = planFacilityRound(this.baselineResult || this.paretoResult, this.mandate);
+    if (!plan) return { ok: false, reason: "No knock-on cost to remove." };
+    const text = describeFacilityRequest(plan);
+    const violations = [
+      ...inspectEgressMessage(text, this.privateVault).violations,
+      ...inspectEgressMessage(JSON.stringify(plan.request), this.privateVault).violations.filter((v) => v.code !== "EXCEEDS_CONSENT_PREVIEW"),
+    ];
+    if (violations.length) {
+      this.logXray("EGRESS_BLOCK", "local", `Facility request held back: ${violations.map((v) => v.code).join(", ")}`);
+      return { ok: false, reason: "Egress guard detected private data." };
+    }
+    const decision = autoApprove ? "allow" : await this.promptFacilityConsentCard(plan, text);
+    if (decision !== "allow") {
+      this.logXray("CONSENT_DECLINED", "local", "Visitor skipped the facility round.");
+      this.facilityRound = { plan, offers: [], answers: [], deals: [], declined: [], rejected: [], done: true, skipped: true };
+      return { ok: false, reason: "Declined." };
+    }
+    this.facilityRound = { plan, offers: [], answers: [], deals: [], declined: [], rejected: [], done: false };
+    const call = async (peerKey, name, args) => {
+      const entry = this.remoteRegistries.get(peerKey);
+      const action = entry?.registry.catalog(entry.scope).find((a) => a.name === name);
+      if (!action) return { ok: false, reason: `${peerKey} has no ${name} tool.` };
+      const planned = entry.registry.prepare({ kind: "action", action: action.ref, arguments: args });
+      const receipts = await entry.registry.execute(planned, async () => true, `${this.sessionId}-${name}-${peerKey}`);
+      return receipts?.[0]?.result || { ok: false, reason: "no answer" };
+    };
+    const venueAnswer = await call("venue", "offer_facility", { ...plan.request });
+    this.ingestFacilityOffers(venueAnswer);
+    for (const offer of this.facilityRound.offers) {
+      const partnerKey = offer.contingentOn?.role === "catering" ? "catering" : "av";
+      const answer = await call(partnerKey, "consider_facility_offer", this.facilityReference(offer));
+      await this.ingestFacilityAnswer(partnerKey, answer);
+    }
+    return this.finishFacilityRound("facility_round");
+  }
+
+  facilityReference(offer) {
+    return { venueItemId: offer.venueItemId, date: offer.date, headcount: offer.headcount, code: offer.code, offerHash: offer.offerHash };
+  }
+
+  ingestFacilityOffers(answer) {
+    const peer = this.peers.find((p) => p.key === "venue");
+    if (!this.facilityRound || !answer?.ok) {
+      this.logXray("FACILITY_REFUSED", peer?.origin || "venue", `${peer?.label || "Venue"}: ${answer?.reason || "no answer"}`);
+      return;
+    }
+    this.facilityRound.offers = (answer.offers || []).slice(0, 2);
+    this.logXray(
+      "FACILITY_OFFERED",
+      peer?.origin || "venue",
+      this.facilityRound.offers.length
+        ? `${peer?.label} offered ${this.facilityRound.offers.map((o) => `${o.facilityName} for $${o.feeUsd}, only if the ${o.contingentOn.role === "catering" ? "caterer" : "AV crew"} drops its charge (offer ${o.offerHash.slice(0, 12)}…)`).join("; ")}. Decided on its own server.`
+        : `${peer?.label}: ${answer.note || "nothing to offer."}`,
+    );
+  }
+
+  async ingestFacilityAnswer(peerKey, answer) {
+    const peer = this.peers.find((p) => p.key === peerKey);
+    const round = this.facilityRound;
+    if (!round || round.done) return { ok: false, reason: "No facility round is open." };
+    if (round.answers.some((a) => a.peerKey === peerKey)) {
+      this.logXray("FACILITY_IGNORED", peer?.origin || peerKey, "One answer per vendor.");
+      return { ok: false, reason: "One answer per vendor." };
+    }
+    round.answers.push({ ...(answer || { ok: false, reason: "no answer" }), peerKey });
+    this.logXray(
+      answer?.ok ? (answer.accepted ? "FACILITY_ACCEPTED" : "FACILITY_DECLINED") : "FACILITY_REFUSED",
+      peer?.origin || peerKey,
+      answer?.ok
+        ? `${peer?.label}: ${answer.reason}${answer.accepted ? ` Its waiver names offer ${String(answer.contingentOn).slice(0, 12)}…, checked with the venue's own server.` : ""}`
+        : `${peer?.label}: ${answer?.reason || "no answer"}`,
+    );
+    return { ok: true };
+  }
+
+  async finishFacilityRound(trigger) {
+    const round = this.facilityRound;
+    if (!round) return { ok: false };
+    const result = await acceptFacilityDeals({
+      plan: round.plan,
+      offers: round.offers,
+      answers: round.answers.filter((a) => a.ok),
+      partnerQuotes: { catering: this.quotesByVendor.catering, av: this.quotesByVendor.av },
+    });
+    Object.assign(round, result, { done: round.offers.length === 0 || round.answers.length >= round.offers.length });
+    for (const r of result.rejected) this.logXray("FACILITY_IGNORED", "local", `${r.code}: ${r.reason}`);
+    if (result.deals.length) {
+      await appendReceiptEvent(this.chain, {
+        type: "FACILITY_DEAL",
+        origin: typeof location !== "undefined" ? location.origin : "https://accordmesh-hub.vercel.app",
+        summary: result.deals.map((d) => `${d.facilityName} (+$${d.facilityFeeUsd}) replaces a $${d.waivedUsd} charge`).join("; "),
+        payload: { deals: result.deals.map(({ code, facilityId, facilityFeeUsd, waivedUsd, offerHash }) => ({ code, facilityId, facilityFeeUsd, waivedUsd, offerHash })) },
+      });
+    }
+    this.recomputeParetoLocal(trigger);
+    return { ok: true, deals: result.deals.length, declined: result.declined.length };
+  }
+
+  // Assistant path: the venue agent called offer_facility, or a partner agent called
+  // consider_facility_offer, through the runtime.
+  async ingestFacilityFromRuntime(vendorHint, action, answer) {
+    const peerKey = this.peerKeyFromHint(vendorHint);
+    if (!peerKey || !this.hasAllVendorQuotes()) return { ok: false, reason: "Quotes from all three vendors come first." };
+    if (action === "offer_facility") {
+      if (this.facilityRound) return { ok: false, reason: "One facility round only." };
+      const plan = planFacilityRound(this.baselineResult || this.paretoResult, this.mandate);
+      if (!plan) return { ok: false, reason: "No knock-on cost to remove." };
+      this.facilityRound = { plan, offers: [], answers: [], deals: [], declined: [], rejected: [], done: false };
+      this.ingestFacilityOffers(answer);
+      if (!this.facilityRound.offers.length) return this.finishFacilityRound("assistant_facility_round");
+      this.renderAll();
+      return { ok: true };
+    }
+    if (!this.facilityRound) return { ok: false, reason: "Ask the venue for a facility first." };
+    await this.ingestFacilityAnswer(peerKey, answer);
+    if (this.facilityRound.answers.length >= this.facilityRound.offers.length) return this.finishFacilityRound("assistant_facility_round");
+    this.renderAll();
+    return { ok: true };
+  }
+
+  facilityStateForAgent() {
+    if (!this.paretoResult) return null;
+    const round = this.facilityRound;
+    const partnerNetwork = (role) => this.peers.find((p) => p.key === role)?.networkName;
+    return {
+      request: round ? round.plan.request : planFacilityRound(this.baselineResult || this.paretoResult, this.mandate)?.request || null,
+      // Exactly what to pass to each partner (fits the 140-character consent preview).
+      forward: (round?.offers || []).filter((o) => !round.answers.some((a) => a.code === o.code)).map((o) => ({
+        partner: partnerNetwork(o.contingentOn.role),
+        message: `Facility offer for ${o.venueItemId}, ${o.date}, ${o.headcount} guests, ${o.code}, offerHash ${o.offerHash.slice(0, 16)}. Drop your charge?`,
+      })),
+      deals: (round?.deals || []).map(({ facilityName, facilityFeeUsd, waivedUsd, partnerVendorId }) => ({ facilityName, facilityFeeUsd, waivedUsd, partnerVendorId })),
+      declined: (round?.declined || []).map(({ facilityName, reason }) => ({ facilityName, reason })),
+      done: Boolean(round?.done),
+    };
+  }
+
+  promptFacilityConsentCard(plan, text) {
+    return this.promptRoundConsentCard({
+      marker: "facilityConsent",
+      title: "First, ask the vendors to remove the extra cost?",
+      body: `${text}
+
+Then ${plan.venueItemName}'s offer is passed, by its hash, to the vendor whose charge it would remove. That vendor's server fetches the offer from the venue and decides.
+
+Exact data: ${JSON.stringify(plan.request)}
+(0B budget · 0B notes · 0B API key)`,
+      allow: "Ask the venue",
+      decline: "Skip this step",
+    });
   }
 
   // One counter-offer round (no key needed): show the exact request, then ask each vendor's
@@ -772,7 +952,8 @@ export class AccordWorkspace {
       this.logXray("INFO", "local", "One round only: the vendors already answered or are answering.");
       return { ok: false, reason: "One round only." };
     }
-    const plan = planCounterRound(this.baselineResult || this.paretoResult, this.mandate);
+    if (!this.facilityRound) await this.runFacilityRound({ autoApprove });
+    const plan = planCounterRound(this.dealResult || this.baselineResult || this.paretoResult, this.mandate);
     if (!plan) {
       this.logXray("INFO", "local", "No combination picks up a knock-on cost, so there is nothing to negotiate.");
       return { ok: false, reason: "No knock-on cost." };
@@ -831,7 +1012,7 @@ export class AccordWorkspace {
       return { ok: false, reason: "One round only." };
     }
     const request = answer?.request;
-    const plan = planCounterRound(this.baselineResult || this.paretoResult, this.mandate);
+    const plan = planCounterRound(this.dealResult || this.baselineResult || this.paretoResult, this.mandate);
     if (!plan) return { ok: false, reason: "No knock-on cost to negotiate." };
     if (!this.counterRound) this.counterRound = { plan, answers: {}, counters: [], rejected: [], done: false, summary: "" };
     if (request && request.venueItemId && request.venueItemId !== plan.request.venueItemId) {
@@ -932,11 +1113,19 @@ export class AccordWorkspace {
       payload: { probes: probes.map(({ id, passed }) => ({ id, passed })) },
     });
     this.renderAll();
-    if (typeof document !== "undefined") document.getElementById("spec-heading")?.scrollIntoView({ block: "start", behavior: "smooth" });
+    if (typeof document !== "undefined") {
+      const details = document.getElementById("verify-details");
+      if (details) details.open = true;
+      document.getElementById("spec-checklist")?.scrollIntoView({ block: "start", behavior: "smooth" });
+    }
     return { ok: passed, probes };
   }
 
   async openVendorWriteWindowHold(peerKey) {
+    if (typeof document !== "undefined") {
+      const assistant = document.getElementById("assistant-details");
+      if (assistant) assistant.open = true;
+    }
     const entry = this.remoteRegistries.get(peerKey);
     const bundle = this.paretoResult?.frontier?.find((b) => b.bundleId === this.selectedBundleId);
     if (!entry || !bundle) {
@@ -1041,6 +1230,16 @@ export class AccordWorkspace {
   }
 
   promptCounterConsentCard(plan, text) {
+    return this.promptRoundConsentCard({
+      marker: "counterConsent",
+      title: "Send this to the three vendors you already allowed?",
+      body: `${text}\n\nExact data: ${JSON.stringify(plan.request)}\n(0B budget · 0B notes · 0B API key)`,
+      allow: "Ask for one counter-offer",
+      decline: "Keep posted prices",
+    });
+  }
+
+  promptRoundConsentCard({ marker, title: titleText, body, allow, decline }) {
     return new Promise((resolve) => {
       const host = document.getElementById("counter-consent-mount");
       if (!host) {
@@ -1050,26 +1249,26 @@ export class AccordWorkspace {
       const card = document.createElement("div");
       card.className = "consent-card";
       card.setAttribute("role", "region");
-      card.setAttribute("aria-label", "Consent required before asking the vendors for a counter-offer");
-      card.dataset.counterConsent = "1";
+      card.setAttribute("aria-label", titleText);
+      card.dataset[marker] = "1";
       const title = document.createElement("div");
       title.className = "consent-title";
-      title.textContent = "Send this to the three vendors you already allowed?";
+      title.textContent = titleText;
       const preview = document.createElement("pre");
       preview.className = "consent-preview";
-      preview.textContent = `${text}\n\nExact data: ${JSON.stringify(plan.request)}\n(0B budget · 0B notes · 0B API key)`;
+      preview.textContent = body;
       const actions = document.createElement("div");
       actions.className = "btn-row";
       const allowBtn = document.createElement("button");
       allowBtn.type = "button";
       allowBtn.className = "btn btn-primary";
       allowBtn.dataset.consentDecision = "allow";
-      allowBtn.textContent = "Ask for one counter-offer";
+      allowBtn.textContent = allow;
       const declineBtn = document.createElement("button");
       declineBtn.type = "button";
       declineBtn.className = "btn btn-secondary";
       declineBtn.dataset.consentDecision = "decline";
-      declineBtn.textContent = "Keep posted prices";
+      declineBtn.textContent = decline;
       const finish = (choice) => {
         card.remove();
         resolve(choice);
@@ -1161,6 +1360,15 @@ export class AccordWorkspace {
     });
 
     onClick("btn-test-rogue", () => this.testRogueVendorFailClosed());
+    // On a phone the chat starts folded so the story and the result come first.
+    const assistant = document.getElementById("assistant-details");
+    if (assistant && typeof matchMedia === "function" && matchMedia("(max-width: 980px)").matches) assistant.open = false;
+    for (const link of document.querySelectorAll('a[href="#verify-details"]')) {
+      link.addEventListener("click", () => {
+        const details = document.getElementById("verify-details");
+        if (details) details.open = true;
+      });
+    }
 
     onClick("btn-counter-round", async () => {
       const btn = document.getElementById("btn-counter-round");
@@ -1291,6 +1499,7 @@ export class AccordWorkspace {
     this.renderPeerBadges();
     this.renderParetoCard();
     this.renderCounterRound();
+    this.renderAgentStory();
     this.renderSelectedBundle();
     this.renderReceiptPanel();
     this.renderXray();
@@ -1363,8 +1572,40 @@ export class AccordWorkspace {
     const base = this.baselineResult || this.paretoResult;
     if (couplingEl && base) {
       const insight = describeCouplingInsight(base.allBundles, base.summary.totalEvaluated);
-      couplingEl.textContent = this.counterRound?.done && insight ? `Before counter-offers: ${insight} (After the counter round, see below.)` : insight;
+      couplingEl.textContent = this.counterRound?.done && insight ? `Before negotiating: ${insight}` : insight;
     }
+  }
+
+  // The page's one story: what the agent did, step by step, and its single conclusion.
+  renderAgentStory() {
+    const story = document.getElementById("agent-story");
+    if (!story) return;
+    const set = (step, done, text) => {
+      const li = story.querySelector(`[data-step="${step}"]`);
+      if (!li) return;
+      li.classList.toggle("done", done);
+      if (text) li.querySelector("span").textContent = text;
+    };
+    const quoted = this.hasAllVendorQuotes();
+    set("ask", quoted, quoted ? "Asked the venue, caterer and AV crew on their own sites. Each answered; each signature checked." : null);
+    const base = this.baselineResult;
+    if (quoted && base) {
+      const loft = base.allBundles.filter((b) => b.couplingSurcharge > 0 && b.feasible).sort((a, b) => a.components.venue.negotiatedPrice - b.components.venue.negotiatedPrice || a.totalCost - b.totalCost)[0];
+      set("find", true, loft
+        ? `${loft.components.venue.itemName} is the cheapest room, but ${loft.couplingAdjustments.map((a) => `${a.code === "NO_KITCHEN_HOTBOX" ? "the caterer adds" : "the AV crew adds"} $${a.amountUsd}`).join(" and ")} for it.`
+        : "No vendor's terms add cost at another.");
+    }
+    const negotiated = Boolean(this.counterRound?.done);
+    const f = this.facilityRound;
+    set("deal", negotiated, negotiated
+      ? [
+        ...(f?.deals || []).map((d) => `${d.partnerRole === "catering" ? "Caterer" : "AV crew"} drops its $${d.waivedUsd} charge for the venue's ${d.facilityId.replace(/^.*?-/, "").replace(/-/g, " ")} (+$${d.facilityFeeUsd}).`),
+        ...(f?.declined || []).length ? [`${f.declined.length} offer declined by the vendor's own rule.`] : [],
+        `${this.counterRound.counters.length} counter-offers on what was left.`,
+      ].join(" ")
+      : null);
+    const conclusion = describeConclusion(this.paretoResult);
+    set("answer", Boolean(quoted && conclusion), quoted && conclusion ? conclusion : null);
   }
 
   renderCounterRound() {
@@ -1381,6 +1622,17 @@ export class AccordWorkspace {
     }
     if (this.counterRound.summary) {
       out.textContent = this.counterRound.summary;
+    }
+    for (const d of this.facilityRound?.deals || []) {
+      const li = document.createElement("li");
+      li.textContent = `Deal: the venue lends ${d.facilityName} for $${d.facilityFeeUsd}; the ${d.partnerRole === "catering" ? "caterer" : "AV crew"}'s server checked that offer with the venue's server and dropped its $${d.waivedUsd} charge. The waiver names offer ${d.offerHash.slice(0, 12)}…, so neither half counts without the other.`;
+      list.append(li);
+    }
+    for (const d of this.facilityRound?.declined || []) {
+      const li = document.createElement("li");
+      li.className = "bad";
+      li.textContent = `Declined: ${d.reason}`;
+      list.append(li);
     }
     for (const c of this.counterRound.counters) {
       const li = document.createElement("li");

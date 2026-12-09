@@ -101,7 +101,11 @@ export class AssistantMount {
           }
           if (receipt?.status === "succeeded" && typeof receipt.action === "string" && receipt.result) {
             const hint = receipt.result.vendor?.vendorId || receipt.result.vendorId || receipt.action;
-            if (receipt.action.endsWith("#answer_knock_on_cost")) {
+            if (receipt.action.endsWith("#offer_facility")) {
+              page.ingestFacilityFromRuntime(hint, "offer_facility", receipt.result);
+            } else if (receipt.action.endsWith("#consider_facility_offer")) {
+              page.ingestFacilityFromRuntime(hint, "consider_facility_offer", receipt.result);
+            } else if (receipt.action.endsWith("#answer_knock_on_cost")) {
               page.ingestCounterAnswerFromRuntime(hint, receipt.result);
             } else if (receipt.action.endsWith("#place_conditional_hold") && receipt.result.ok === true) {
               page.ingestHoldResultFromRuntime(hint, receipt.result);

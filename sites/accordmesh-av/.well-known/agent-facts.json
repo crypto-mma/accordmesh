@@ -18,23 +18,23 @@
     "consent_before_contact": true
   },
   "artifacts_sha256": {
-    "agent-manifest.json": "62b136688804a73cbb1041a7b53b2d9d1642da7d8ab9da4793a8605b550b6646",
-    "pulsestage_av.network.json": "238b23bbe71f887105fa1ce30f59e72aa63d6d5668d654164aab0a33aad8a75a"
+    "agent-manifest.json": "2a93644fbd41f7b962840c9fb36cbc8e29d0050c3a80eafd1e847fd6886c1107",
+    "pulsestage_av.network.json": "c66985b3607e3f9e745a517bebef572ddff078de3ed26ddd93b5b7542053b614"
   },
-  "issued_at": "2026-12-09T13:29:30.246Z",
+  "issued_at": "2026-12-09T13:48:39.638Z",
   "proof": {
     "type": "WebCryptoECDSAP256",
-    "claims_sha256": "271ac36f6f55be1a745977322b8662f7c9558af534f5ad8396c7b1e31e7d8e11",
+    "claims_sha256": "2b6d4d8c53cc95a29f062b81d56f86af78bbed41a179928a833e7427409a0a0c",
     "public_key_jwk": {
       "key_ops": [
         "verify"
       ],
       "ext": true,
       "kty": "EC",
-      "x": "gzmZnHERChJvr9LRrq4UWS9ROMMo51VPTb3sfzZPl4E",
-      "y": "0zB89CbIoQFQv0KZSnfmZmQlGfBirp-vkZD3tMrhNc0",
+      "x": "iX6C9ToVxPV3ByBYTVdSzRPHcvr5hTy8bL3HpCudiLg",
+      "y": "B6ke107E8bfD5NlgJO5bXjxmaFXjSx5gsCyKItTHI00",
       "crv": "P-256"
     },
-    "signature_base64": "bp6tRORJdCgy4xvQb+9RgsWOiUnSpRMh37HVwFribepP/0T+mHV/mxrV3oTQ8bu/VQHSclpzl6wMmqsQrUT7Gw=="
+    "signature_base64": "mJS4utDlkCz51Xu2CCiVCW/TMh3Z5l2Jtj9qW8SfzRfFNOd1Y4f6OocxJPgrkqjteanULNAbdtEm7d6QhQpgNw=="
   }
 }

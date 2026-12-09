@@ -75,6 +75,7 @@
       "get_catalog_and_rules",
       "issue_sealed_quote",
       "answer_knock_on_cost",
+      "consider_facility_offer",
       "place_conditional_hold"
     ]
   }

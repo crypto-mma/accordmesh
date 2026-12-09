@@ -74,6 +74,27 @@ class CateringBridgeActions {
       execute: (args) => callVendorDesk("counter", args),
     });
 
+    actions.register({
+      name: "consider_facility_offer",
+      description: "Ask HearthTable Kitchen whether a venue's facility offer lets it drop its hotbox charge. Give the room, date, guests, the charge code and the offer's hash (at least 16 hex characters). HearthTable Kitchen's own server fetches the full offer from the venue's own server, checks the hash, and decides from its private needs: it drops the charge bound to that exact offer, or declines with a reason.",
+      effect: "read",
+      availability: "bridge",
+      callerOrigins: CateringBridgeActions.EVERY_SITE,
+      inputSchema: {
+        type: "object",
+        additionalProperties: false,
+        required: ["venueItemId", "date", "headcount", "code", "offerHash"],
+        properties: {
+          venueItemId: { type: "string", minLength: 1, maxLength: 80, description: "The venue room the offer is for, e.g. timber-loft." },
+          date: { type: "string", format: "date", description: "Event date in YYYY-MM-DD format." },
+          headcount: { type: "integer", minimum: 5, maximum: 120, description: "Guest count." },
+          code: { type: "string", enum: ["NO_KITCHEN_HOTBOX", "HIGH_REVERB_ACOUSTIC_PACK"], description: "The charge the offer would remove." },
+          offerHash: { type: "string", minLength: 16, maxLength: 64, description: "The venue offer's hash, or its first 16+ characters." },
+        },
+      },
+      execute: (args) => callVendorDesk("consider", args),
+    });
+
     actions.register(WriteWindow.definition());
   }
 }
