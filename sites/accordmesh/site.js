@@ -152,7 +152,10 @@ export class AssistantMount {
     if (!audit.clean) {
       const codes = [...new Set(audit.violations.map((v) => v.code))].join(", ");
       App.page.logXray("EGRESS_BLOCK", info?.peerOrigin || "peer", `Blocked before the consent card: the assistant's request to ${info?.peerLabel || info?.peerOrigin} contained private data (${codes}). Nothing was sent.`);
-      return "decline";
+      // Thrown, not "decline": the runtime then tells the model why (as a tool error) and
+      // frees the call, so it can rewrite the request instead of reporting a refusal the
+      // visitor never made. The message names only the rule, never the private value.
+      throw new Error(AssistantMount.egressRetryMessage(info, audit, codes));
     }
     const answer = AssistantMount.defaultConsent(info);
     AssistantMount.focusConsentCard();
@@ -164,6 +167,19 @@ export class AssistantMount {
     );
     AssistantMount.keepFocusInChat();
     return decision;
+  }
+
+  static egressRetryMessage(info, audit, codes) {
+    const peer = info?.peerLabel || info?.peerOrigin || "the partner";
+    const tooLong = audit.violations.some((v) => v.code === "EXCEEDS_CONSENT_PREVIEW");
+    const onlyLength = audit.violations.every((v) => v.code === "EXCEEDS_CONSENT_PREVIEW");
+    const length = String(info?.requestText || "").length;
+    const fixes = [];
+    if (tooLong) fixes.push(`it is ${length} characters and the consent card shows at most 140`);
+    if (!onlyLength) fixes.push(`it contains data that must stay on this page (${codes})`);
+    return `Nothing was sent to ${peer}: ${fixes.join(", and ")}. ` +
+      "Rewrite the request in 140 characters or fewer with only public event facts " +
+      "(guests, date, diet and access needs, what you need quoted) and call this partner again.";
   }
 
   static focusConsentCard() {

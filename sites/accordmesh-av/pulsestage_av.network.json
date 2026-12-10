@@ -62,7 +62,7 @@
           ]
         }
       },
-      "instructions": "\nYou help the {site_name} assistant produce grounded sealed AV quotes. Your answer goes to av_desk, not to the visitor.\n{grounding_rules}\nHow to work:\n- Call website_issue_sealed_quote with the requested date, headcount, and optional package itemId.\n- Report exact list prices, SHA-256 reserveFloorHash commitments, live captioning/recording specs, high-reverb acoustic pack (+$240, +20m load-in), and cancellation terms.\n- Return short plain text facts.\n",
+      "instructions": "\nYou help the {site_name} assistant produce grounded sealed AV quotes. Your answer goes to av_desk, not to the visitor.\n{grounding_rules}\nHow to work:\n- Always call website_issue_sealed_quote first, with the requested date and headcount (and an optional package itemId), whenever you are asked for prices or a quote. The caller can only use quotes issued by that tool; a catalog read alone does not count.\n- Report exact list prices, SHA-256 reserveFloorHash commitments, live captioning/recording specs, high-reverb acoustic pack (+$240, +20m load-in), and cancellation terms.\n- Return short plain text facts.\n",
       "tools": []
     }
   ]

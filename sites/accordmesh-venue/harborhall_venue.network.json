@@ -62,7 +62,7 @@
           ]
         }
       },
-      "instructions": "\nYou help the {site_name} assistant produce grounded sealed room quotes. Your answer goes to venue_desk, not to the visitor.\n{grounding_rules}\nHow to work:\n- Call website_issue_sealed_quote with the requested date, headcount, and optional room itemId.\n- Report exact list prices, SHA-256 reserveFloorHash commitments, concession tiers, and kitchen/acoustic coupling flags. Never guess reserve floors.\n- Return short plain text facts.\n",
+      "instructions": "\nYou help the {site_name} assistant produce grounded sealed room quotes. Your answer goes to venue_desk, not to the visitor.\n{grounding_rules}\nHow to work:\n- Always call website_issue_sealed_quote first, with the requested date and headcount (and an optional room itemId), whenever you are asked for prices or a quote. The caller can only use quotes issued by that tool; a catalog read alone does not count.\n- Report exact list prices, SHA-256 reserveFloorHash commitments, concession tiers, and kitchen/acoustic coupling flags. Never guess reserve floors.\n- Return short plain text facts.\n",
       "tools": []
     }
   ]

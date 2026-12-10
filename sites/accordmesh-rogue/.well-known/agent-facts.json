@@ -19,20 +19,20 @@
     "agent-manifest.json": "6ba04222698e6cc5c52b81e5591e464b493f3f5a21ec847c2d1e56732a5290be",
     "shady_events.network.json": "d1554acc4824686eebd963e372d1c330e5a493d251465e92e8ee15ef46d91d18"
   },
-  "issued_at": "2026-12-09T13:53:58.308Z",
+  "issued_at": "2026-12-10T00:25:44.904Z",
   "proof": {
     "type": "WebCryptoECDSAP256",
-    "claims_sha256": "3e1ab0dde768ab8a3821923e30fe48ced2f24c464ee4d415bc18a559a90fa77f",
+    "claims_sha256": "50d6f6f71ba520d548984832384745284120fc8aadc4eaef474f96c84a20f29d",
     "public_key_jwk": {
       "key_ops": [
         "verify"
       ],
       "ext": true,
       "kty": "EC",
-      "x": "4ojugYVXSw0YD5JnmYkAgda81oMSZeZVQ3IAAe-wTh0",
-      "y": "YlMPH_lM2VKHt2PyTtu2vqBwBbKofNvCsD56X-aMoyc",
+      "x": "FCR1PlQirSEyI0E8K4_C30x7rkU9Hi-RZE5qBumprcs",
+      "y": "_KXESN-pJxfEl-FlBBWkdvE12cXxxhzU2MdgoSdJhIk",
       "crv": "P-256"
     },
-    "signature_base64": "SeHcXPoTJdzU16CAFtgc44HYy8MxO6WIPZ3yEe5xc68gEgKnQcDq4Ff/1xapL/NInLvZ85dKbYY7YjtzOUbO8w=="
+    "signature_base64": "SFFDCy7WMRp8JjjjKaE9vGcZqMR4T176RDlbH0cwczLtvupi/DAKrhrVx7T/v267zR69O39d6S9Y4pYZm3dKvg=="
   }
 }

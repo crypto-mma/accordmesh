@@ -72,6 +72,8 @@ With your own model connected (OpenRouter has free models; Otari or any OpenAI-c
 - **A signature is only as good as the key you expect.** Verifying an AgentFacts document with the key inside that same document proves nothing about who signed it, so the planner now pins each vendor's key.
 - **Three consent cards in one turn** could run into the runtime's 90-second message limit. The latest upstream runtime stops counting time spent on a card, and we updated to it.
 
+- **A real free model behaves differently from our tests.** In our first live run with a free OpenRouter model, the model wrote vendor requests longer than the 140-character consent card. Our privacy check refused them, which was right, but the runtime then told the model "the user declined", so it told the visitor something false. The check now returns a reason the model can act on, and the model rewrites the request. In the same run one vendor's agent read its catalog without issuing a quote; vendor agents are now told that only an issued quote counts. The run record (27 real model calls, $0, trace included) is in `docs/evidence/live-llm-run/`.
+
 ## What we learned
 
 The agent is most useful where the work crosses websites. Inside one site, a form is usually fine. Across three businesses with rules that depend on each other, a model that can talk to each site's own agent, plus a few lines of exact code, does something neither a plain website nor a chatbot can.
