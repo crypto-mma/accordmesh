@@ -120,20 +120,23 @@ export function describeConclusion(result, before = null) {
   const rec = result?.recommended;
   if (!rec) return "";
   const usd = (n) => `$${Math.round(n).toLocaleString("en-US")}`;
-  let text = `Recommended: ${rec.label}, ${usd(rec.totalCost)}, ${rec.minFreeCancelDays}-day free cancellation.`;
+  const lines = [`Recommended: ${rec.label}, ${usd(rec.totalCost)}, ${rec.minFreeCancelDays}-day free cancellation.`];
   const cheapest = (result.frontier || []).slice().sort((a, b) => a.totalCost - b.totalCost)[0];
+  let altLine = "";
   if (cheapest && cheapest.bundleId !== rec.bundleId) {
-    text += ` ${cheapest.components.venue.itemName} is ${usd(rec.totalCost - cheapest.totalCost)} cheaper but allows only ${cheapest.minFreeCancelDays} days to cancel; pick its card if price is all that matters.`;
+    altLine = `${cheapest.components.venue.itemName}: ${usd(rec.totalCost - cheapest.totalCost)} cheaper, ${cheapest.minFreeCancelDays} days to cancel — pick its card if price is all that matters.`;
   }
   // Say what negotiating changed, so the answer is not mistaken for the starting position.
   if (before && before !== result && cheapest) {
     const room = cheapest.components.venue.itemId;
     const was = (before.allBundles || []).filter((b) => b.feasible && b.components.venue.itemId === room).sort((a, b) => a.totalCost - b.totalCost)[0];
     if (was && was.totalCost > cheapest.totalCost) {
-      text += ` Negotiating took ${usd(was.totalCost - cheapest.totalCost)} off the ${cheapest.components.venue.itemName} event (${usd(was.totalCost)} → ${usd(cheapest.totalCost)}).`;
+      const saved = `Negotiating took ${usd(was.totalCost - cheapest.totalCost)} off ${cheapest.components.venue.itemName} (${usd(was.totalCost)} → ${usd(cheapest.totalCost)}).`;
+      altLine = altLine ? `${altLine} ${saved}` : saved;
     }
   }
-  return text;
+  if (altLine) lines.push(altLine);
+  return lines.join("\n");
 }
 
 export class AccordWorkspace {
@@ -1207,15 +1210,21 @@ Exact data: ${JSON.stringify(plan.request)}
 
       const title = document.createElement("div");
       title.className = "consent-title";
-      title.textContent = `Consent Before Contact — ${label}`;
+      title.textContent = `Consent before contact — ${label}`;
 
       const dest = document.createElement("div");
       dest.className = "consent-meta";
-      dest.textContent = `Destination Origin: ${peerOrigin}  ·  Exact Network: ${networkUrl}`;
+      const originLine = document.createElement("div");
+      originLine.className = "consent-meta-line";
+      originLine.textContent = `Destination origin: ${peerOrigin}`;
+      const networkLine = document.createElement("div");
+      networkLine.className = "consent-meta-line";
+      networkLine.textContent = `Exact network: ${networkUrl}`;
+      dest.append(originLine, networkLine);
 
       const preview = document.createElement("pre");
       preview.className = "consent-preview";
-      preview.textContent = `Outgoing Request (${requestPreview.length}/140 chars · 0B sly_data · 0B API key):\n${requestPreview}`;
+      preview.textContent = `Outgoing request (${requestPreview.length}/140 chars · 0B budget · 0B notes · 0B API key):\n${requestPreview}`;
 
       const actions = document.createElement("div");
       actions.className = "btn-row";
@@ -1366,11 +1375,32 @@ Exact data: ${JSON.stringify(plan.request)}
       const btn = document.getElementById("btn-run-guided");
       if (btn) btn.disabled = true;
       try {
+        if (this.counterRound || this.facilityRound) {
+          this.counterRound = null;
+          this.facilityRound = null;
+          this.dealResult = null;
+          this.lockedReceipt = null;
+          this.floorReveals = {};
+          this.holdReferences = [];
+          this.userSelectedBundle = false;
+          for (const [id, label] of [
+            ["btn-hold-venue", "Hold at HarborHall Loft"],
+            ["btn-hold-catering", "Hold at HearthTable Kitchen"],
+            ["btn-hold-av", "Hold at PulseStage AV"],
+          ]) {
+            const hb = document.getElementById(id);
+            if (hb) {
+              hb.textContent = label;
+              hb.disabled = false;
+            }
+          }
+        }
         await this.runGuidedCrossOriginNegotiation({ autoApprove: false });
       } catch (err) {
         this.logXray("ERROR", "local", err.message);
       } finally {
         if (btn) btn.disabled = false;
+        this.renderCounterRound();
       }
     });
 
@@ -1378,12 +1408,12 @@ Exact data: ${JSON.stringify(plan.request)}
     // On a phone the chat starts folded so the story and the result come first.
     const assistant = document.getElementById("assistant-details");
     if (assistant && typeof matchMedia === "function" && matchMedia("(max-width: 980px)").matches) assistant.open = false;
-    for (const link of document.querySelectorAll('a[href="#verify-details"]')) {
-      link.addEventListener("click", () => {
-        const details = document.getElementById("verify-details");
-        if (details) details.open = true;
-      });
-    }
+    document.addEventListener("click", (event) => {
+      const link = event.target?.closest?.('a[href="#verify-details"], a[href="#xray-heading"]');
+      if (!link) return;
+      const details = document.getElementById("verify-details");
+      if (details) details.open = true;
+    });
 
     onClick("btn-counter-round", async () => {
       const btn = document.getElementById("btn-counter-round");
@@ -1603,6 +1633,16 @@ Exact data: ${JSON.stringify(plan.request)}
     };
     const quoted = this.hasAllVendorQuotes();
     set("ask", quoted, quoted ? "Asked the venue, caterer and AV crew on their own sites. Each answered; each signature checked." : null);
+    if (quoted) {
+      const askSpan = story.querySelector('[data-step="ask"] span');
+      if (askSpan && !askSpan.querySelector(".inline-xray-link")) {
+        const link = document.createElement("a");
+        link.className = "inline-xray-link";
+        link.href = "#xray-heading";
+        link.textContent = "See what left this page";
+        askSpan.append(" ", link);
+      }
+    }
     const base = this.baselineResult;
     if (quoted && base) {
       const loft = base.allBundles.filter((b) => b.couplingSurcharge > 0 && b.feasible).sort((a, b) => a.components.venue.negotiatedPrice - b.components.venue.negotiatedPrice || a.totalCost - b.totalCost)[0];
@@ -1626,6 +1666,18 @@ Exact data: ${JSON.stringify(plan.request)}
 
   renderCounterRound() {
     if (typeof document === "undefined") return;
+    const askBtn = document.getElementById("btn-run-guided");
+    if (askBtn) {
+      const hasQuotes = this.hasAllVendorQuotes();
+      const negotiated = Boolean(this.counterRound?.done);
+      askBtn.classList.toggle("btn-primary", !hasQuotes);
+      askBtn.classList.toggle("btn-secondary", hasQuotes);
+      askBtn.textContent = negotiated
+        ? "Start over"
+        : hasQuotes
+          ? "Ask the 3 vendors again"
+          : "Ask the 3 vendors (no AI key needed)";
+    }
     const btn = document.getElementById("btn-counter-round");
     const out = document.getElementById("counter-round-result");
     const list = document.getElementById("counter-offer-list");

@@ -61,9 +61,10 @@ async function readJsonBody(req) {
 
 const WORKER_CSP = "default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'";
 
-function isPublicCorsPath(urlPath) {
+function isPublicCorsPath(urlPath, networkName) {
   return (
     urlPath === "/agent-manifest.json" ||
+    urlPath === `/${networkName}` ||
     urlPath.endsWith(".network.json") ||
     urlPath === "/links.json" ||
     urlPath === "/agent-mcp.json" ||
@@ -106,13 +107,17 @@ export async function startAllLocalServers({ logDir = null, rebuild = true } = {
         res.end(JSON.stringify(out.json));
         return;
       }
-      const safeRel = urlPath === "/" ? "index.html" : urlPath.replace(/^\/+/, "");
+      const safeRel = urlPath === "/"
+        ? "index.html"
+        : urlPath === `/${cfg.network}`
+          ? `${cfg.network}.network.json`
+          : urlPath.replace(/^\/+/, "");
       const target = path.resolve(folder, safeRel);
       const headers = {
         "Cache-Control": "no-cache",
         "X-Content-Type-Options": "nosniff",
       };
-      if (isPublicCorsPath(urlPath)) {
+      if (isPublicCorsPath(urlPath, cfg.network)) {
         headers["Access-Control-Allow-Origin"] = "*";
       }
       if (urlPath === "/runtime/sandbox-worker.js") {

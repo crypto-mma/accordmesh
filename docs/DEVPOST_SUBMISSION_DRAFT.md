@@ -7,9 +7,17 @@
 **Tagline (≤ 60 chars):** The cheapest venue isn't the cheapest event
 
 **Try it:** https://accordmesh-hub.vercel.app/
-**Agent network:** https://accordmesh-hub.vercel.app/accord_steward
+**Agent network:** https://accordmesh-hub.vercel.app/accord_steward (JSON: https://accordmesh-hub.vercel.app/accord_steward.network.json)
 **Code (MIT):** https://github.com/f-lab-jd/accordmesh
-**Video (< 2 min):** `<YOUTUBE URL>`
+**Video (< 2 min):** `<INSERT_FINAL_YOUTUBE_URL>` — 1:52, the entrant's own voice, English captions (`docs/media/accordmesh-final-1080p.en.srt`); the opening 8 s is an AI-generated illustration (Veo 3.1, labelled); the agreement shown ran on the no-key path; the real-model run is shown as screenshots from 10 Dec 2026.
+
+> **Pre-submit gate (required by Devpost rules):** Devpost's overview requires the video to include **the entrant's own voice** explaining the project (not AI-generated). Record JD's voice-over on top of `accordmesh-final-1080p-nocaps.mp4` (using `docs/DEMO_SCRIPT_110S.md` / `docs/media/accordmesh-final-1080p.en.srt`), upload publicly to YouTube, and replace `<INSERT_FINAL_YOUTUBE_URL>` before submitting. Do not submit the caption-only cut (`accordmesh-final-1080p.mp4`) without entrant narration.
+
+### Submission media checklist
+- **Project thumbnail (3:2, Devpost recommended):** `thumbnail-1800x1200-3x2.png` (`docs/media/thumbnail-1800x1200-3x2.png`)
+- **Architecture diagram (16:9):** `architecture-1920x1080.png` (`docs/media/architecture-1920x1080.png`)
+- **Screenshots:** `frames/07-catch.png`, `frames/10-answer.png`, `frames/12-counter-proof.png`, plus `architecture-1920x1080.png` (and live captures in `docs/screenshots/`)
+- **Video masters (1:52):** `accordmesh-final-1080p-nocaps.mp4` (voice-over base) / `accordmesh-final-1080p.mp4` (captioned reference) + `docs/media/accordmesh-final-1080p.en.srt`
 
 ---
 

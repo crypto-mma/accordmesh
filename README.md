@@ -30,7 +30,7 @@ In the demo data, the Timber Loft's cheapest event drops from **$3,030 to $2,769
 | <https://accordmesh-av.vercel.app/> | PulseStage AV, an AV crew (2 agents) | `https://accordmesh-av.vercel.app/pulsestage_av` |
 | <https://accordmesh-rogue.vercel.app/> | A deliberately unlisted site the planner must refuse to contact | `https://accordmesh-rogue.vercel.app/shady_events` |
 
-The vendors are demo businesses with sample data. Each runs on its own origin, so the browser enforces real CORS, per-origin consent and storage isolation between them.
+The vendors are demo businesses with sample data. Each runs on its own origin, so the browser enforces real CORS, per-origin consent and storage isolation between them. Every `/<network>` URL above serves its `.network.json` directly (HTTP 200) and works with `check_partner.mjs`.
 
 **Two ways to use it**
 
@@ -126,6 +126,15 @@ Each site directory is its own Vercel project, so each site gets a distinct HTTP
 - Without a key, the agents do not run; the no-key button replays the protocol steps.
 - **Real-model runs so far** ([record](docs/evidence/live-llm-run/README.md)): on 10 Dec 2026 a free OpenRouter model (`nvidia/nemotron-3.5-super-vl:free`, $0) ran the assistant on the live sites. It wrote its own vendor requests within the 140-character card, and all three vendor agents answered behind consent cards (27 model calls). Two vendors issued quotes and one only read its catalog. That run found two bugs, both fixed and redeployed: an over-long request was reported to the model as "the user declined", and a vendor agent could answer without issuing a quote. A second run hit OpenRouter's free daily quota. The facility deal, counter round and hold have run live only on the no-key path so far.
 
+## Architecture & submission visuals
+
+![AccordMesh architecture](docs/media/architecture-1920x1080.png)
+
+- **Architecture diagram:** [docs/media/architecture-1920x1080.png](docs/media/architecture-1920x1080.png)
+- **Devpost thumbnail (3:2):** [docs/media/thumbnail-1800x1200-3x2.png](docs/media/thumbnail-1800x1200-3x2.png)
+
 ## Demo video
 
-The YouTube link (under 2 minutes, narrated by the entrant) is added at submission. `docs/media/accordmesh-demo-1080p.mp4` is an earlier cut of the previous interface, kept for reference.
+- **YouTube (Public, < 2 min):** `<INSERT_FINAL_YOUTUBE_URL>`
+- **Format & disclosure:** 1:52 cut (`accordmesh-final-1080p-nocaps.mp4` base for JD's own voice-over / `accordmesh-final-1080p.mp4` captioned preview; English captions in [docs/media/accordmesh-final-1080p.en.srt](docs/media/accordmesh-final-1080p.en.srt), shot-by-shot script in [docs/DEMO_SCRIPT_110S.md](docs/DEMO_SCRIPT_110S.md)). The opening 8 s is an AI-generated illustration (Veo 3.1, labelled); the real-model run is shown as screenshots from 10 Dec 2026; the facility deal and counter round are recorded live on the no-key path.
+- **Entrant voice requirement:** Devpost requires the entrant's own voice explaining the project (no AI voice). JD records narration over `accordmesh-final-1080p-nocaps.mp4` before uploading to YouTube and replacing `<INSERT_FINAL_YOUTUBE_URL>`.
