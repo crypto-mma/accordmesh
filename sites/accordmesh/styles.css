@@ -258,7 +258,8 @@ body {
   background: #eff6ff;
 }
 .consent-title { font-weight: 800; color: #1e3a8a; margin-bottom: 4px; }
-.consent-meta { font-size: 0.8rem; color: #334155; margin-bottom: 8px; word-break: break-all; }
+.consent-meta { font-size: 0.8rem; color: #334155; margin-bottom: 8px; overflow-wrap: break-word; display: flex; flex-direction: column; gap: 2px; }
+.consent-meta-line { overflow-wrap: anywhere; }
 .consent-preview {
   background: #ffffff;
   border: 1px solid #bfdbfe;
@@ -357,3 +358,6 @@ details > summary { cursor: pointer; }
 .workspace-grid > div { min-width: 0; }
 .verify-panel { min-width: 0; overflow-wrap: anywhere; }
 .verify-panel pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+#agent-conclusion { display: block; white-space: pre-line; max-width: 78ch; line-height: 1.5; }
+.inline-xray-link { display: inline-block; margin-top: 4px; color: var(--primary-dark); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+#agent-app .ns-llmbadge.no-key { background: var(--surface-subtle); color: var(--muted); border: 1px solid #cbd5e1; }

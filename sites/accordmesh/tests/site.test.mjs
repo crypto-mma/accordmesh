@@ -261,6 +261,17 @@ test("accordmesh: coupling insight names the cheapest room and why it is not the
   assert.doesNotMatch(plain, /cheapest room/);
 });
 
+test("accordmesh: conclusion splits recommendation and cheaper trade-off onto two lines", async () => {
+  const { describeConclusion } = await import("../js/workspace.js");
+  const atrium = { bundleId: "atrium", label: "Atrium Main Hall + HearthTable + PulseStage", totalCost: 2810, minFreeCancelDays: 5, feasible: true, components: { venue: { itemId: "atrium-main", itemName: "Atrium Main Hall" } } };
+  const loftBefore = { bundleId: "loft", label: "Timber Loft + HearthTable + PulseStage", totalCost: 3030, minFreeCancelDays: 3, feasible: true, components: { venue: { itemId: "timber-loft", itemName: "Timber Loft" } } };
+  const loftAfter = { ...loftBefore, totalCost: 2769 };
+  const text = describeConclusion({ recommended: atrium, frontier: [atrium, loftAfter] }, { allBundles: [atrium, loftBefore] });
+  const [line1, line2] = text.split("\n");
+  assert.match(line1, /^Recommended: Atrium Main Hall.*\$2,810, 5-day free cancellation\.$/);
+  assert.match(line2, /^Timber Loft: \$41 cheaper, 3 days to cancel.*\(\$3,030 → \$2,769\)\.$/);
+});
+
 test("accordmesh: AI path cannot leak — model never sees the budget figure and the consent hook refuses leaky requests", async () => {
   const { App } = await import("../js/workspace.js");
   const { AssistantMount } = await import("../site.js");

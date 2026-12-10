@@ -42,6 +42,16 @@ export class AssistantMount {
           byokConfigured: hasKey,
           localActionsCount: localCount,
         });
+        const badge = document.querySelector("#agent-app .ns-llmbadge");
+        if (badge) {
+          if (!hasKey && (badge.textContent.trim() === "API key required" || badge.classList.contains("no-key"))) {
+            badge.className = "ns-llmbadge no-key";
+            badge.textContent = "No key connected";
+          } else if (hasKey && badge.classList.contains("no-key")) {
+            badge.className = "ns-llmbadge pending";
+            badge.textContent = "LLM configured — awaiting verification";
+          }
+        }
         return hasKey;
       };
 

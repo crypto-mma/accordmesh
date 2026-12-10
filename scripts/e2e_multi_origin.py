@@ -136,7 +136,11 @@ def main():
         initial_specs = page.locator("#spec-checklist li").all_text_contents()
         assert_true(initial_specs[1].startswith("NOT YET"), f"§6.2 should be NOT YET without a BYOK key, got: {initial_specs[1]}")
         assert_true(initial_specs[2].startswith("PASS"), f"§6.3 should be PASS after local actions register, got: {initial_specs[2]}")
-        print("[E2E] PASS: §6.2 honestly reports NOT YET without a BYOK key; §6.3 reports PASS from real ActionRegistry.")
+        llm_badge = page.locator("#agent-app .ns-llmbadge").inner_text().strip()
+        assert_true(llm_badge == "No key connected", f"Expected neutral no-key badge, got: {llm_badge}")
+        net_resp = page.request.get(ORIGINS["caller"] + "/accord_steward")
+        assert_true(net_resp.status == 200 and '"tools"' in net_resp.text(), f"Expected /accord_steward 200 JSON, got HTTP {net_resp.status}")
+        print("[E2E] PASS: §6.2 honestly reports NOT YET without a BYOK key; neutral 'No key connected' badge shown; /accord_steward returns HTTP 200 JSON.")
 
         # 1b. Save a real-format BYOK profile (localStorage + localhost loopback cookie) via official runtime/byok.js and reload.
         page.evaluate(
@@ -193,7 +197,7 @@ def main():
             card.wait_for(state="visible", timeout=15000)
             card_text = card.inner_text()
             assert_true(origin in card_text, f"Consent Card #{idx} missing origin {origin}")
-            assert_true("0B sly_data" in card_text and "0B API key" in card_text, f"Consent Card #{idx} missing privacy summary")
+            assert_true("0B budget" in card_text and "0B notes" in card_text and "0B API key" in card_text, f"Consent Card #{idx} missing privacy summary: {card_text}")
             peer_key = PEER_KEYS[idx - 1]
             pre_logs = peer_logs(peer_key)
             assert_true(len(pre_logs) == 0, f"Peer {peer_key} contacted BEFORE Allow button was clicked!")

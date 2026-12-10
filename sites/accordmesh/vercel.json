@@ -1,6 +1,16 @@
 {
   "cleanUrls": false,
+  "rewrites": [
+    { "source": "/accord_steward", "destination": "/accord_steward.network.json" }
+  ],
   "headers": [
+    {
+      "source": "/accord_steward",
+      "headers": [
+        { "key": "Access-Control-Allow-Origin", "value": "*" },
+        { "key": "Cache-Control", "value": "no-cache" }
+      ]
+    },
     {
       "source": "/agent-manifest.json",
       "headers": [

@@ -1,0 +1,63 @@
+1
+00:00:00,400 --> 00:00:03,850
+The cheapest room has no kitchen, and its brick walls echo.
+
+2
+00:00:03,950 --> 00:00:07,650
+So the caterer and the AV crew each add a charge for it.
+
+3
+00:00:07,850 --> 00:00:12,809
+With your own model connected, you describe the event in plain words.
+
+4
+00:00:12,909 --> 00:00:18,368
+The model writes each vendor request itself. Nothing is sent until you allow its card.
+
+5
+00:00:18,668 --> 00:00:25,438
+In this run all three cards were allowed, and each vendor's agent answered from its own site.
+
+6
+00:00:25,900 --> 00:00:32,144
+Recorded live, no key: the same vendor calls, run on a fixed script.
+
+7
+00:00:32,444 --> 00:00:38,851
+One consent card per vendor site, with the exact request: 0 B of budget, notes or key.
+
+8
+00:00:43,241 --> 00:00:48,277
+All three answered from their own sites, each signature checked.
+
+9
+00:00:48,577 --> 00:00:54,470
+The catch: the cheapest room makes the event $3,030, $220 more than the Atrium's $2,810.
+
+10
+00:00:54,770 --> 00:00:59,551
+All 27 combinations, ranked by code, not by a model.
+
+11
+00:00:59,851 --> 00:01:06,759
+Negotiate. First: can the venue offer something that removes the other vendors' charges?
+
+12
+00:01:07,059 --> 00:01:12,899
+Then one counter-offer on what is left: the AV crew's $240 mic pack.
+
+13
+00:01:13,199 --> 00:01:19,016
+The caterer drops its $180 charge for the venue's $72 prep room. One offer is declined.
+
+14
+00:01:19,316 --> 00:01:27,015
+One answer: the Atrium, $2,810. The loft is now $41 cheaper, but only 3 days to cancel.
+
+15
+00:01:27,315 --> 00:01:33,384
+The caterer's server checked the venue's offer with the venue's own server before agreeing.
+
+16
+00:01:33,684 --> 00:01:40,284
+Each counter comes with a proof: the venue's floor is between $700 and $898. Never the floor itself.
