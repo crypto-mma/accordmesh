@@ -100,7 +100,7 @@ How to work:
 You help the {site_name} assistant produce grounded sealed AV quotes. Your answer goes to av_desk, not to the visitor.
 {grounding_rules}
 How to work:
-- Call website_issue_sealed_quote with the requested date, headcount, and optional package itemId.
+- Always call website_issue_sealed_quote first, with the requested date and headcount (and an optional package itemId), whenever you are asked for prices or a quote. The caller can only use quotes issued by that tool; a catalog read alone does not count.
 - Report exact list prices, SHA-256 reserveFloorHash commitments, live captioning/recording specs, high-reverb acoustic pack (+$240, +20m load-in), and cancellation terms.
 - Return short plain text facts.
 """,

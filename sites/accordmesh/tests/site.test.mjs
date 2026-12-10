@@ -272,9 +272,19 @@ test("accordmesh: AI path cannot leak — model never sees the budget figure and
   const saved = AssistantMount.defaultConsent;
   AssistantMount.defaultConsent = async () => { shown += 1; return "allow"; };
   try {
-    const leaky = await AssistantMount.consent({ peerOrigin: "https://accordmesh-venue.vercel.app", requestText: `40 guests on 2027-01-21, our max is $${App.page.privateVault.maxBudget}` });
-    assert.equal(leaky, "decline");
-    assert.equal(shown, 0, "a leaky request must be refused before the card is shown");
+    const budget = String(App.page.privateVault.maxBudget);
+    await assert.rejects(
+      AssistantMount.consent({ peerOrigin: "https://accordmesh-venue.vercel.app", requestText: `40 guests on 2027-01-21, our max is $${budget}` }),
+      (err) => /Nothing was sent/.test(err.message) && !err.message.includes(budget),
+      "a leaky request is refused with a reason the model can act on, without repeating the private value",
+    );
+    // A free model wrote a 190-character request on the live run; it must come back as
+    // "rewrite it shorter", not as a visitor refusal.
+    await assert.rejects(
+      AssistantMount.consent({ peerOrigin: "https://accordmesh-venue.vercel.app", requestText: "x".repeat(190) }),
+      /190 characters .* at most 140/,
+    );
+    assert.equal(shown, 0, "a leaky or over-long request must be refused before the card is shown");
   } finally {
     AssistantMount.defaultConsent = saved;
   }

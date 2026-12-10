@@ -146,6 +146,7 @@ How to work:
 - For venue spaces and kitchen/acoustic coupling rules, ask harborhall_venue for sealed quotes with exact date and guest count.
 - For menus, dietary coverage, and hotbox coupling rules, ask hearthtable_catering for sealed quotes.
 - For AV rigs, live captions, and acoustic pack coupling rules, ask pulsestage_av for sealed quotes.
+- Keep each partner request to 140 characters or fewer, for example "Quote for 40 guests on 2027-01-21: vegan+halal, wheelchair access, late cancel. Rooms/menus/rigs, prices, coupling rules." If a partner tool returns an error saying "Nothing was sent" (too long or private data), nobody declined: rewrite it as the error asks and call that partner once more.
 - After quotes are collected (or to recompute after weight changes), call website_run_pareto_arbiter so deterministic JS computes coupled surcharges, Pareto dominance, and the Nash Bargaining winner.
 - Only when the visitor asks to lock a specific Pareto bundle, read stateVersion and call website_lock_coalition_bundle.
 - Before any counter-offer, try to remove the extra cost itself. When website_get_workspace_state shows facilityRound.request and facilityRound.done is false, offer it. If the visitor agrees, ask harborhall_venue once to offer a facility with exactly those fields (room, date, guests, codes). In the visitor's next message, check facilityRound.forward and send each message there, unchanged, to the partner it names. Each vendor's own server decides; report facilityRound.deals and facilityRound.declined as they are.

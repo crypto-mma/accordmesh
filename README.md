@@ -124,6 +124,7 @@ Each site directory is its own Vercel project, so each site gets a distinct HTTP
 - The venue cannot verify the other vendors' surcharge claims; it accepts only codes its own room can cause, capped at $500 each, and never goes below its floor either way.
 - The buyer's estimate of each vendor's share of the deal (used by the Nash pick) comes from public discount caps, not the hidden floors.
 - Without a key, the agents do not run; the no-key button replays the protocol steps.
+- **Real-model runs so far** ([record](docs/evidence/live-llm-run/README.md)): on 10 Dec 2026 a free OpenRouter model (`nvidia/nemotron-3.5-super-vl:free`, $0) ran the assistant on the live sites. It wrote its own vendor requests within the 140-character card, and all three vendor agents answered behind consent cards (27 model calls). Two vendors issued quotes and one only read its catalog. That run found two bugs, both fixed and redeployed: an over-long request was reported to the model as "the user declined", and a vendor agent could answer without issuing a quote. A second run hit OpenRouter's free daily quota. The facility deal, counter round and hold have run live only on the no-key path so far.
 
 ## Demo video
 
