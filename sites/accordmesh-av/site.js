@@ -28,7 +28,7 @@ export class AssistantMount {
       const needsKey = !booted.engine.mockLLM && (!booted.engine.byokKey || booted.engine.byokKey === "demo");
       if (status) {
         status.textContent = needsKey
-          ? "Assistant ready — connect Mozilla Otari or add your own API key below."
+          ? "Assistant ready: connect Mozilla Otari or add your own API key below."
           : "PulseStage AV assistant connected.";
       }
       if (!needsKey) AssistantMount.greet();

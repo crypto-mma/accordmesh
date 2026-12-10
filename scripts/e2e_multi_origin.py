@@ -333,7 +333,7 @@ def main():
             assert_true(needle in xray_now, f"Missing runtime refusal text '{needle}' in X-Ray")
         assert_true("PROBE_FAILED" not in xray_now, "A runtime safety probe was not refused")
         rogue_logs = peer_logs("rogue")
-        assert_true(len(rogue_logs) == 0, f"Rogue origin received {len(rogue_logs)} requests — must be 0!")
+        assert_true(len(rogue_logs) == 0, f"Rogue origin received {len(rogue_logs)} requests (must be 0)")
         print("[E2E] PASS: Official runtime refused invalid network, cycle, over-budget request and denied rogue origin (0 rogue requests).")
 
         # 8b. Pick a Timber Loft bundle (the room the counters were for) so the hold uses a counter price.
@@ -418,7 +418,7 @@ def main():
                 assert_true(req["hasAuthorizationHeader"] is False, f"Authorization header leaked to {key}: {req}")
                 assert_true(req["hasCookieHeader"] is False, f"Cookie header leaked to {key}: {req}")
         assert_true(len(peer_logs("rogue")) == 0, "Rogue peer received unexpected traffic!")
-        print(f"[E2E] PASS: Audited {total_peer_requests} real cross-origin peer HTTP requests — 0 Authorization headers, 0 cookies, 0 rogue requests.")
+        print(f"[E2E] PASS: Audited {total_peer_requests} real cross-origin peer HTTP requests: 0 Authorization headers, 0 cookies, 0 rogue requests.")
 
         # 13. Mobile 390px responsiveness check (no horizontal overflow)
         page.set_viewport_size({"width": 390, "height": 844})

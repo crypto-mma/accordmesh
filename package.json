@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "AccordMesh — Open Multi-Attribute Coalition Negotiator & Pareto Arbiter for the Open Agentic Web (MVP Profile 0.3)",
+  "description": "AccordMesh: Open Multi-Attribute Coalition Negotiator & Pareto Arbiter for the Open Agentic Web (MVP Profile 0.3)",
   "license": "MIT",
   "engines": {
     "node": ">=22.0.0"

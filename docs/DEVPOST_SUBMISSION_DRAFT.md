@@ -8,7 +8,7 @@
 
 **Try it:** https://accordmesh-hub.vercel.app/
 **Agent network:** https://accordmesh-hub.vercel.app/accord_steward (JSON: https://accordmesh-hub.vercel.app/accord_steward.network.json)
-**Code (MIT):** https://github.com/f-lab-jd/accordmesh
+**Code (MIT):** https://github.com/crypto-mma/accordmesh
 **Video (< 2 min):** `<INSERT_FINAL_YOUTUBE_URL>` (1:52 cut with the entrant's own voice and English captions in `docs/media/accordmesh-final-1080p.en.srt`; the opening 8 s is a labelled AI-generated illustration via Veo 3.1; the facility deal and counter round ran live on the deterministic no-key path; the real-model run appears as screenshots from 2026-12-10).
 
 > **Pre-submit gate (required by Devpost rules):** Devpost's overview requires the video to include **the entrant's own voice** explaining the project (not AI-generated). Record JD's voice-over on top of local master `accordmesh-final-1080p-nocaps.mp4` (using `docs/DEMO_SCRIPT_110S.md` and `docs/media/accordmesh-final-1080p.en.srt`), upload publicly to YouTube, and replace `<INSERT_FINAL_YOUTUBE_URL>` before submitting. Do not submit the caption-only cut without entrant narration.

@@ -10,7 +10,7 @@ export const VENDOR_META = Object.freeze({
   vendorName: "HarborHall Loft",
   vendorOrigin: "https://accordmesh-venue.vercel.app",
   category: "venue",
-  tagline: "Independent Waterfront Event Spaces — Direct Booking, 0% Aggregator Markup",
+  tagline: "Independent Waterfront Event Spaces (Direct Booking, 0% Aggregator Markup)",
   address: "410 Pier Way, Waterfront District",
   contactEmail: "desk@harborhall.example",
   websiteUrl: "https://accordmesh-venue.vercel.app/",
