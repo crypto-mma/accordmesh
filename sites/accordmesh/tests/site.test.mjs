@@ -413,3 +413,42 @@ test("accordmesh: one counter-offer round against the three vendor desks, then a
   page.facilityRound = null;
   page.floorReveals = {};
 });
+
+test("accordmesh: declining facility and counter consent cards sends zero vendor desk calls", async () => {
+  const fresh = new App.page.constructor();
+  const [venueMod, cateringMod, avMod] = await Promise.all([
+    import("../../accordmesh-venue/js/store.js"),
+    import("../../accordmesh-catering/js/store.js"),
+    import("../../accordmesh-av/js/store.js"),
+  ]);
+  fresh.quotesByVendor.venue = (await new venueMod.VenueStore().issueSealedQuotes({ date: fresh.mandate.date, headcount: fresh.mandate.headcount })).quotes;
+  fresh.quotesByVendor.catering = (await new cateringMod.CateringStore().issueSealedQuotes({ date: fresh.mandate.date, headcount: fresh.mandate.headcount })).quotes;
+  fresh.quotesByVendor.av = (await new avMod.AvStore().issueSealedQuotes({ date: fresh.mandate.date, headcount: fresh.mandate.headcount })).quotes;
+  fresh.recomputeParetoLocal("decline_guard_test");
+
+  let remoteInvocations = 0;
+  const fakeRegistry = {
+    catalog: () => [{ name: "offer_facility", ref: "fake#offer" }, { name: "answer_knock_on_cost", ref: "fake#counter" }],
+    prepare: (x) => x,
+    execute: async () => { remoteInvocations += 1; return []; },
+  };
+  for (const key of ["venue", "catering", "av"]) {
+    fresh.remoteRegistries.set(key, { registry: fakeRegistry, scope: {} });
+  }
+
+  let seenCounterText = "";
+  fresh.promptFacilityConsentCard = async () => "decline";
+  fresh.promptCounterConsentCard = async (_plan, text) => {
+    seenCounterText = text;
+    return "decline";
+  };
+
+  const out = await fresh.runCounterRound({ autoApprove: false });
+  assert.equal(out.ok, false);
+  assert.equal(out.reason, "Declined.");
+  assert.equal(remoteInvocations, 0, "declining both consent cards must send zero vendor desk requests");
+  assert.equal(fresh.facilityRound?.skipped, true);
+  assert.equal(fresh.counterRound, null, "declining counter card must leave counterRound unset");
+  assert.match(seenCounterText, /hotbox/);
+  assert.match(seenCounterText, /mic pack/);
+});

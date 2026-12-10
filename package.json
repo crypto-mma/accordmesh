@@ -16,6 +16,7 @@
     "test:sites": "node --test \"sites/*/tests/*.test.mjs\"",
     "test": "npm run test:packages && npm run test:sites",
     "dev:multi-origin": "node scripts/dev-multi-origin.mjs",
+    "bench": "node scripts/bench.mjs",
     "verify": "node scripts/verify-all.mjs"
   }
 }
