@@ -272,7 +272,7 @@ test("accordmesh: conclusion splits recommendation and cheaper trade-off onto tw
   assert.match(line2, /^Timber Loft: \$41 cheaper, 3 days to cancel.*\(\$3,030 → \$2,769\)\.$/);
 });
 
-test("accordmesh: AI path cannot leak — model never sees the budget figure and the consent hook refuses leaky requests", async () => {
+test("accordmesh: AI path cannot leak (model never sees the budget figure and the consent hook refuses leaky requests)", async () => {
   const { App } = await import("../js/workspace.js");
   const { AssistantMount } = await import("../site.js");
   const summary = App.page.getPrivateVaultSummary();

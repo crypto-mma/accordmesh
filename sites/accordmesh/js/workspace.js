@@ -1,4 +1,4 @@
-// AccordMesh Adaptive Workspace Controller — browser-local sly_data vault, real cross-origin Consent Card + bridge execution,
+// AccordMesh Adaptive Workspace Controller: browser-local sly_data vault, real cross-origin Consent Card + bridge execution,
 // deterministic 4-objective Pareto Arbiter, NANDA AgentFacts offline verification, and ECDSA P-256 hash-chained receipts.
 
 import {
@@ -124,7 +124,7 @@ export function describeConclusion(result, before = null) {
   const cheapest = (result.frontier || []).slice().sort((a, b) => a.totalCost - b.totalCost)[0];
   let altLine = "";
   if (cheapest && cheapest.bundleId !== rec.bundleId) {
-    altLine = `${cheapest.components.venue.itemName}: ${usd(rec.totalCost - cheapest.totalCost)} cheaper, ${cheapest.minFreeCancelDays} days to cancel — pick its card if price is all that matters.`;
+    altLine = `${cheapest.components.venue.itemName}: ${usd(rec.totalCost - cheapest.totalCost)} cheaper, ${cheapest.minFreeCancelDays} days to cancel. Pick its card if price is all that matters.`;
   }
   // Say what negotiating changed, so the answer is not mistaken for the starting position.
   if (before && before !== result && cheapest) {
@@ -1210,7 +1210,7 @@ Exact data: ${JSON.stringify(plan.request)}
 
       const title = document.createElement("div");
       title.className = "consent-title";
-      title.textContent = `Consent before contact — ${label}`;
+      title.textContent = `Consent before contact: ${label}`;
 
       const dest = document.createElement("div");
       dest.className = "consent-meta";
@@ -1810,13 +1810,13 @@ Exact data: ${JSON.stringify(plan.request)}
     for (const [label, ok, hint] of rows) {
       const li = document.createElement("li");
       li.className = ok ? "spec-pass" : "spec-wait";
-      li.textContent = `${ok ? "PASS" : "NOT YET"} — ${label}${!ok && hint ? ` (${hint})` : ""}`;
+      li.textContent = `${ok ? "PASS" : "NOT YET"}: ${label}${!ok && hint ? ` (${hint})` : ""}`;
       ul.append(li);
     }
     for (const probe of this.specProbes || []) {
       const li = document.createElement("li");
       li.className = probe.passed ? "spec-pass spec-probe" : "spec-fail spec-probe";
-      li.textContent = `${probe.passed ? "Refused" : "NOT REFUSED"} · ${probe.label} — runtime said: \u201c${probe.runtimeMessage}\u201d (${probe.source})`;
+      li.textContent = `${probe.passed ? "Refused" : "NOT REFUSED"} · ${probe.label}. Runtime said: \u201c${probe.runtimeMessage}\u201d (${probe.source})`;
       ul.append(li);
     }
   }

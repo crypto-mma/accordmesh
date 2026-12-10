@@ -70,7 +70,7 @@ export class WriteWindow {
 
   static showForm(state, resolve) {
     state.resolve = resolve;
-    document.title = `${WriteWindow.SITE_NAME} — Conditional Hold`;
+    document.title = `${WriteWindow.SITE_NAME}: Conditional Hold`;
     const sheet = document.createElement("link");
     sheet.rel = "stylesheet";
     sheet.href = new URL("../styles.css", import.meta.url).href;

@@ -10,7 +10,7 @@ export const VENDOR_META = Object.freeze({
   vendorName: "HearthTable Kitchen",
   vendorOrigin: "https://accordmesh-catering.vercel.app",
   category: "catering",
-  tagline: "Independent Local Farm-to-Table Catering — Direct Booking, 0% Platform Fee",
+  tagline: "Independent Local Farm-to-Table Catering (Direct Booking, 0% Platform Fee)",
   address: "88 Cedar Market Ln, Culinary Quarter",
   contactEmail: "orders@hearthtable.example",
   websiteUrl: "https://accordmesh-catering.vercel.app/",

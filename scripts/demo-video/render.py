@@ -41,7 +41,7 @@ def bar(text, idx):
     dr.text(((1920 - w) / 2, 26), text, font=font, fill=(255, 255, 255))
     tag = "AccordMesh · live on 5 independent *.vercel.app origins"
     dr.text((24, 84), tag, font=small, fill=(148, 163, 184))
-    gh = "github.com/f-lab-jd/accordmesh · MIT"
+    gh = "github.com/crypto-mma/accordmesh · MIT"
     dr.text((1920 - 24 - dr.textlength(gh, font=small), 84), gh, font=small, fill=(148, 163, 184))
     p = CAP_DIR / f"cap{idx:02d}.png"
     img.save(p)

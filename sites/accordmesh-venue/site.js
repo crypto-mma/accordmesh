@@ -28,7 +28,7 @@ export class AssistantMount {
       const needsKey = !booted.engine.mockLLM && (!booted.engine.byokKey || booted.engine.byokKey === "demo");
       if (status) {
         status.textContent = needsKey
-          ? "Assistant ready — connect Mozilla Otari or add your own API key in AI model settings below."
+          ? "Assistant ready: connect Mozilla Otari or add your own API key in AI model settings below."
           : "HarborHall Loft assistant connected.";
       }
       if (!needsKey) AssistantMount.greet();

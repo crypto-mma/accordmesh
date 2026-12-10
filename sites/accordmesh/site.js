@@ -49,7 +49,7 @@ export class AssistantMount {
             badge.textContent = "No key connected";
           } else if (hasKey && badge.classList.contains("no-key")) {
             badge.className = "ns-llmbadge pending";
-            badge.textContent = "LLM configured — awaiting verification";
+            badge.textContent = "LLM configured (awaiting verification)";
           }
         }
         return hasKey;

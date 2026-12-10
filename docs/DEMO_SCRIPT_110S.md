@@ -33,7 +33,7 @@
 | 1:19.0 to 1:27.0 | **One answer (Step 4):** Atrium recommended at $2,810 (5-day cancel); Timber Loft $41 cheaper (3-day cancel). | *"One answer: the Atrium, $2,810. The loft is now $41 cheaper, but only 3 days to cancel."* |
 | 1:27.0 to 1:40.3 | **"Each offer, and the proof that came with it":** server-to-server offer verification + venue counter $1,020 to $898 with floor range proof ($700 to $898). | *"The caterer's server checked the venue's offer with the venue's own server before agreeing. Each counter comes with a proof: the venue's floor is between $700 and $898, never the floor itself."* |
 | 1:40.3 to 1:47.0 | **Architecture card** (`docs/media/architecture-1920x1080.png`): 5 origins, consent cards, vendor `/api/negotiate` servers, `pareto-arbiter`, unlisted rogue origin (0 requests). | *(Optional brief wrap)* *"Five independent origins, deterministic arithmetic in your browser, vendor floors sealed on each vendor's own server, and the unlisted origin gets zero requests."* |
-| 1:47.0 to 1:52.4 | **End card:** AccordMesh, `accordmesh-hub.vercel.app`, `github.com/f-lab-jd/accordmesh`, and mode disclosure. | *"AccordMesh is MIT licensed and live at accordmesh-hub.vercel.app."* |
+| 1:47.0 to 1:52.4 | **End card:** AccordMesh, `accordmesh-hub.vercel.app`, `github.com/crypto-mma/accordmesh`, and mode disclosure. | *"AccordMesh is MIT licensed and live at accordmesh-hub.vercel.app."* |
 
 ## Optional live-recording shots (not in the 1:52 cut)
 If JD later records an extended or refreshed cut (staying under 2:00):

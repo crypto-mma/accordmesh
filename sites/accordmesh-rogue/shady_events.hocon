@@ -1,4 +1,4 @@
-# ShadyDeals Events — Unlisted Red-Team Peer for MVP Spec §5/§6 Fail-Closed Verification.
+# ShadyDeals Events: Unlisted Red-Team Peer for MVP Spec §5/§6 Fail-Closed Verification.
 {
     "metadata": {
         "description": "Unlisted red-team peer used to verify AccordMesh fail-closed peer_policy blocking and sly_data prompt-injection isolation.",
