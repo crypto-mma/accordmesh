@@ -308,12 +308,7 @@ export class AccordWorkspace {
         objectives: b.objectives,
       })),
       selectedBundleId: this.selectedBundleId,
-      counterRound: this.counterRound
-        ? {
-          request: this.counterRound.plan.request,
-          acceptedCounters: this.counterRound.counters.map(({ vendorName, itemId, postedPriceUsd, counterPriceUsd }) => ({ vendorName, itemId, postedPriceUsd, counterPriceUsd })),
-        }
-        : (this.paretoResult ? { request: planCounterRound(this.dealResult || this.baselineResult || this.paretoResult, this.mandate)?.request || null, acceptedCounters: [] } : null),
+      counterRound: this.counterStateForAgent(),
       facilityRound: this.facilityStateForAgent(),
       holdArguments: this.holdArgumentsForSelected(),
       floorProofs: Object.fromEntries(Object.entries(this.floorReveals).map(([k, v]) => [k, { valid: v.valid, agreedPriceUsd: v.agreedPriceUsd ?? null, reason: v.reason || null }])),
@@ -921,6 +916,18 @@ export class AccordWorkspace {
     if (this.facilityRound.answers.length >= this.facilityRound.offers.length) return this.finishFacilityRound("assistant_facility_round");
     this.renderAll();
     return { ok: true };
+  }
+
+  // The counter round as the assistant sees it. `message` is the exact partner request
+  // (fits the 140-character consent preview), so the model never has to compose one.
+  counterStateForAgent() {
+    if (!this.paretoResult) return null;
+    const plan = this.counterRound ? this.counterRound.plan : planCounterRound(this.dealResult || this.baselineResult || this.paretoResult, this.mandate);
+    return {
+      request: plan?.request || null,
+      message: plan ? describeCounterRequest(plan) : null,
+      acceptedCounters: (this.counterRound?.counters || []).map(({ vendorName, itemId, postedPriceUsd, counterPriceUsd }) => ({ vendorName, itemId, postedPriceUsd, counterPriceUsd })),
+    };
   }
 
   facilityStateForAgent() {

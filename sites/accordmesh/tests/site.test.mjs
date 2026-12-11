@@ -360,6 +360,12 @@ test("accordmesh: one counter-offer round against the three vendor desks, then a
   const plan = planCounterRound(page.dealResult, page.mandate);
   assert.equal(plan.request.venueItemId, "timber-loft");
   assert.deepEqual(plan.request.knockOnCosts.map((k) => k.code), ["HIGH_REVERB_ACOUSTIC_PACK"]);
+  // The assistant path gets a ready-made partner message that fits the consent card
+  // (a live free-model run composed a 163-character one from the raw fields).
+  const agentCounter = page.counterStateForAgent();
+  assert.deepEqual(agentCounter.request, plan.request);
+  assert.ok(agentCounter.message.length <= 140, agentCounter.message);
+  assert.match(agentCounter.message, /^Counter-offer once: timber-loft, 2027-01-21, 40 guests; echoey; AV mic pack \+\$240\.$/);
   page.counterRound = { plan, answers: {}, counters: [], rejected: [], done: false, summary: "" };
   for (const [key] of vendors) {
     const out = await desks[key].desk.handle({ op: "counter", args: plan.request }, desks[key].secrets);
