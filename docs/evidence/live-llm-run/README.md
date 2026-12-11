@@ -1,4 +1,4 @@
-# Live LLM run record (2026-12-10)
+# Live LLM run record (2026-12-10 and 2026-12-11)
 
 Real agent conversations on the five live origins, with a real model, not the no-key script.
 The OpenRouter key was created through the site's own **Connect with OpenRouter** sign-in
@@ -61,11 +61,73 @@ characters) and all three consent cards were approved. Mid-run OpenRouter return
 quota of free-model requests, and run 1 plus run 2 used it up. Screenshot:
 `run2-free-daily-limit.png`.
 
+## Run 3 (2026-12-11): facility deal on the AI path, then the daily quota again
+
+Same five live origins and the same browser key, run after the free quota reset at 00:00 UTC.
+The key's account reports `total_credits: 0` and `total_usage: 0` after the run; every call
+used `nvidia/nemotron-3.5-super-vl:free`. The live sites were the ones deployed for run 2; this
+run changed no deployed code. Each visitor message is below with what happened.
+
+1. *"40-person workshop on 21 January 2027, vegan and halal options, wheelchair access, and I'd
+   rather be able to cancel late. Compare all combinations and negotiate the knock-on costs."*
+   The model updated the weights itself (flexibility 40%), wrote three requests (131, 102 and
+   106 characters) and all three cards were approved. **All three vendors issued sealed quotes
+   this time** (run 1 had two of three), and the model called the Pareto arbiter on its own.
+   Answer: Atrium Main Hall wins; Timber Loft's +$420 knock-on cost (+$180 hotbox, +$240
+   acoustic pack) keeps every loft combination off the frontier.
+2. *"... Please try to remove that extra cost first. If there is a facility offer to request from
+   HarborHall, ask for it."* The model asked HarborHall with exactly the facility fields
+   (`run3-01-facility-card.png`). **HarborHall's agent called `offer_facility`**, and its server
+   returned two signed offers: the prep room for $72 (contingent on the caterer dropping its
+   $180 hotbox) and acoustic drapes for $50 (contingent on AV dropping its $240 pack).
+   Then the model wrote its own forward messages without the offer hash, instead of the ones in
+   `facilityRound.forward`. Both partner desks only read their catalogs and asked for the hash.
+   Its retry was refused by the runtime's one-call-per-partner-per-message limit ("Skipped ...
+   already consulted"), as designed. The final answer said both vendors declined, which was not
+   accurate: they had not decided.
+3. *"Yes, go ahead: pass HarborHall's two facility offers ... using the messages in
+   facilityRound.forward ..., unchanged."* The model sent both prebuilt messages (with the
+   16-character offer hash; both cards approved). **HearthTable's agent called
+   `consider_facility_offer`, and its server accepted** with a waiver token bound to the offer
+   hash (the $180 hotbox is dropped). **PulseStage's server declined** the drapes: they do not
+   cut the echo enough without its mic pack. The model re-ran the arbiter
+   (`run3-02-facility-deal.png`). This is the same outcome as the no-key path.
+   The hub applied the deal: in the next turn its `counterRound.request` named only the $240
+   acoustic pack.
+4. *"Yes, run the one counter-offer round now ..."* The model first sent the raw
+   `counterRound.request` fields as a 163-character request. The privacy check refused all three
+   before any card ("Nothing was sent ... at most 140"), and the model rewrote it to 116
+   characters. All three counter cards were approved, and then OpenRouter returned HTTP 429
+   "Rate limit exceeded: free-models-per-day" before any vendor agent could answer
+   (`run3-03-counter-cards-daily-limit.png`). No counter and no hold ran.
+
+Totals (`npm run bench` reads `run3-trace.json.gz`): 58 model calls, 53 verified real and 5 cut
+off by the 429; 293,200 tokens; $0. Calls by origin: hub 29, venue 9, catering 10, AV 10.
+Vendor tools called by vendor agents: 3 `issue_sealed_quote` (plus one second AV item),
+`offer_facility`, and 2 `consider_facility_offer`. The trace has no key, no `Authorization`
+header, no budget value and no private note.
+
+Fixes from this run:
+
+- `website_get_workspace_state` now also returns `counterRound.message`, the exact counter
+  request that fits the consent card (the same text the no-key card shows), so the model does not
+  have to compose one from raw fields. Unit test added. Not yet deployed.
+- Prompt fix, not applied: the broker should re-read the workspace state as soon as HarborHall
+  answers and send `facilityRound.forward` unchanged, never its own facility message. That
+  changes `accord_steward.network.json`, which the hub's signed AgentFacts hash, so it ships with
+  the next signed build and redeploy.
+
 ## What this shows, and what it does not
 
 - Shown: a real model, on the visitor's key, decided the steps, wrote its own vendor requests
   within the consent limit, and talked to three independent vendor agents on three origins,
-  each behind a consent card. The privacy check caught over-long requests before any card.
-- Not yet shown on the AI path: the facility deal, the counter round and a hold. Those ran
-  live only on the no-key path (live E2E). A free model with no credits cannot finish the full
-  flow inside the daily quota.
+  each behind a consent card. The privacy check caught over-long requests before any card, in
+  run 1 and again in run 3.
+- Shown on the AI path (run 3): all three sealed quotes, the arbiter, and the three-party facility
+  deal. HarborHall's agent made the offer, HearthTable's server accepted it with a hash-bound
+  waiver, and PulseStage's server declined it. The model needed one extra visitor message
+  to forward the offers with their hash.
+- Not yet shown on the AI path: the counter round's vendor answers and a hold. The counter cards
+  were approved, but the free daily quota ran out first. The counter round and hold ran live
+  only on the no-key path (live E2E). A free model with no credits fits about one round of the
+  flow per daily quota.

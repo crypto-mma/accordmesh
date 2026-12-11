@@ -16,7 +16,7 @@
 ### Submission media checklist
 - **Project thumbnail (3:2, Devpost recommended):** `docs/media/thumbnail-1800x1200-3x2.png`
 - **Architecture diagram (16:9):** `docs/media/architecture-1920x1080.png`
-- **Tracked live screenshots:** `docs/screenshots/live-desktop-default-pareto.png`, `docs/screenshots/live-desktop-counter-offer.png`, `docs/screenshots/live-desktop-slider-flipped.png`, plus live LLM run captures `docs/evidence/live-llm-run/run1-02-consent-card.png` and `docs/evidence/live-llm-run/run1-03-answer.png`
+- **Tracked live screenshots:** `docs/screenshots/live-desktop-default-pareto.png`, `docs/screenshots/live-desktop-counter-offer.png`, `docs/screenshots/live-desktop-slider-flipped.png`, plus live LLM run captures `docs/evidence/live-llm-run/run1-02-consent-card.png` and `docs/evidence/live-llm-run/run1-03-answer.png`, `docs/evidence/live-llm-run/run3-02-facility-deal.png`
 - **Video masters (1:52, kept locally outside git):** `accordmesh-final-1080p-nocaps.mp4` (voice-over base) and `accordmesh-final-1080p.mp4` (captioned reference), matching tracked captions in `docs/media/accordmesh-final-1080p.en.srt`
 
 ---
@@ -79,7 +79,7 @@ With your own model connected (OpenRouter has free models; Otari or any OpenAI-c
 - **Revealing floors at hold time leaked them.** An independent review showed that stateless desks plus free holds allowed anyone to extract floors, and duplicate claims could push counters onto the floor. We switched to hash-chain range proofs (`floor >= L` and `floor <= price`), merged duplicate claims, and capped concessions at a private margin share. When the same review pinned a floor by varying claims against a moving lower bound, we fixed `L` to a $100 grid line per item. The $100 band disclosure is documented plainly as a known trade-off.
 - **Inline offers let a caller forge waivers.** An independent review bypassed partner checks by passing a forged offer inline. Partner desks now ignore inline offers and fetch the venue's offer server-to-server from the fixed venue origin.
 - **Self-signed AgentFacts proved nothing.** Verifying a document with its own embedded key does not establish identity, so the planner pins each peer's key thumbprint at build time and fails closed.
-- **Real free models behave differently from scripted tests.** On 2026-12-10, we ran `nvidia/nemotron-3.5-super-vl:free` ($0 via OpenRouter OAuth PKCE, `docs/evidence/live-llm-run/`): Run 1 logged 27 verified real model calls (`149,223` tokens, `1,709` trace events) across all 3 vendor consent cards. It surfaced two real bugs (over-long requests reported as visitor declines, and a vendor agent reading its catalog without calling `issue_sealed_quote`), both fixed and redeployed in `f859c8c`. Run 2 approved 3 fresh model-written requests (114, 102, 96 chars) before hitting OpenRouter's free daily quota (HTTP 429). The facility deal, counter round, and hold have been verified live only on the deterministic no-key path so far.
+- **Real free models behave differently from scripted tests.** We ran `nvidia/nemotron-3.5-super-vl:free` ($0 via OpenRouter OAuth PKCE, `docs/evidence/live-llm-run/`). On 2026-12-10, Run 1 logged 27 verified real model calls (`149,223` tokens, `1,709` trace events) across all 3 vendor consent cards. It surfaced two real bugs (over-long requests reported as visitor declines, and a vendor agent reading its catalog without calling `issue_sealed_quote`), both fixed and redeployed in `f859c8c`. Run 2 approved 3 fresh model-written requests (114, 102, 96 chars) before hitting OpenRouter's free daily quota (HTTP 429). On 2026-12-11, Run 3 (53 verified real calls, `293,200` tokens) got all 3 sealed quotes and the three-party facility deal on the AI path: HarborHall's agent offered its $72 prep room, HearthTable's server accepted with a waiver bound to the offer hash, and PulseStage's server declined the drapes. The model first paraphrased the forward messages without the hash, and the runtime's one-call-per-partner limit stopped its retry. It forwarded the prebuilt messages after one more visitor message. The counter cards were approved, then the free daily quota ran out. The counter round and hold have been verified live only on the deterministic no-key path so far.
 
 ## What we learned
 
@@ -87,7 +87,7 @@ Agents earn their keep where work crosses independent websites. Inside one site,
 
 ## What's next
 
-- Complete a full-loop live LLM run through facility swap, counter-offer, and hold once the free daily model quota resets.
+- Complete the live LLM loop through the counter-offer and hold (the facility swap already ran on the AI path in Run 3), and ship the broker prompt fix so the model forwards facility offers in the same turn.
 - Add a joint booking commit step so both halves of a facility deal lock atomically.
 - Ground coupling rules in real local venues and caterers, and discover vendors through the Open Agentic Web directory and MIT NANDA index rather than a fixed list.
 

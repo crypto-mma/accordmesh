@@ -162,30 +162,39 @@ if (existsSync(secretsPath)) {
   };
 }
 
-const tracePath = path.join(ROOT, "docs", "evidence", "live-llm-run", "run1-trace.json.gz");
-if (existsSync(tracePath)) {
+// Summarize each recorded live LLM trace. costUsd is the sum the provider reported per call.
+for (const [key, file] of [["recordedLiveLlmRun1", "run1-trace.json.gz"], ["recordedLiveLlmRun3", "run3-trace.json.gz"]]) {
+  const tracePath = path.join(ROOT, "docs", "evidence", "live-llm-run", file);
+  if (!existsSync(tracePath)) continue;
   const trace = JSON.parse(gunzipSync(await readFile(tracePath)).toString("utf8"));
   const modelCalls = trace.events.filter((e) => e.phase === "end" && e.kind === "model_call");
   const byOrigin = {};
   let totalTokens = 0;
+  let costUsd = 0;
   let verifiedReal = 0;
   const models = new Set();
   for (const ev of modelCalls) {
     byOrigin[ev.origin] = (byOrigin[ev.origin] || 0) + 1;
     totalTokens += ev.usage?.total_tokens || 0;
+    costUsd += ev.usage?.cost || 0;
     if (ev.verifiedReal) verifiedReal += 1;
     if (ev.model) models.add(ev.model);
   }
-  output.recordedLiveLlmRun1 = {
-    traceFile: "docs/evidence/live-llm-run/run1-trace.json.gz",
+  const vendorTools = trace.events
+    .filter((e) => e.phase === "end" && e.kind === "tool" && /^website_(issue_sealed_quote|offer_facility|consider_facility_offer|answer_knock_on_cost|place_conditional_hold)$/.test(e.tool || ""))
+    .map((e) => `${e.origin} ${e.tool} ${e.status}`);
+  output[key] = {
+    traceFile: `docs/evidence/live-llm-run/${file}`,
     recordedAtUtc: trace.generatedAt,
     traceEvents: trace.events.length,
     modelCalls: modelCalls.length,
+    failedModelCalls: modelCalls.filter((e) => e.status !== "ok").length,
     verifiedRealCalls: verifiedReal,
     models: [...models],
     totalTokens,
-    costUsd: 0,
+    costUsd,
     callsByOrigin: byOrigin,
+    vendorToolCalls: vendorTools,
   };
 }
 
