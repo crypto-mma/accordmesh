@@ -163,7 +163,7 @@ if (existsSync(secretsPath)) {
 }
 
 // Summarize each recorded live LLM trace. costUsd is the sum the provider reported per call.
-for (const [key, file] of [["recordedLiveLlmRun1", "run1-trace.json.gz"], ["recordedLiveLlmRun3", "run3-trace.json.gz"]]) {
+for (const [key, file] of [["recordedLiveLlmRun1", "run1-trace.json.gz"], ["recordedLiveLlmRun3", "run3-trace.json.gz"], ["recordedLiveLlmRun4", "run4-trace.json.gz"]]) {
   const tracePath = path.join(ROOT, "docs", "evidence", "live-llm-run", file);
   if (!existsSync(tracePath)) continue;
   const trace = JSON.parse(gunzipSync(await readFile(tracePath)).toString("utf8"));

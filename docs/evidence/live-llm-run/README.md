@@ -1,4 +1,4 @@
-# Live LLM run record (2026-12-10 and 2026-12-11)
+# Live LLM run record (2026-12-10 to 2026-12-12)
 
 Real agent conversations on the five live origins, with a real model, not the no-key script.
 The OpenRouter key was created through the site's own **Connect with OpenRouter** sign-in
@@ -111,11 +111,81 @@ Fixes from this run:
 
 - `website_get_workspace_state` now also returns `counterRound.message`, the exact counter
   request that fits the consent card (the same text the no-key card shows), so the model does not
-  have to compose one from raw fields. Unit test added. Not yet deployed.
-- Prompt fix, not applied: the broker should re-read the workspace state as soon as HarborHall
-  answers and send `facilityRound.forward` unchanged, never its own facility message. That
-  changes `accord_steward.network.json`, which the hub's signed AgentFacts hash, so it ships with
-  the next signed build and redeploy.
+  have to compose one from raw fields. Unit test added. Deployed before run 4.
+- Prompt fix: the broker re-reads the workspace state as soon as HarborHall answers and sends
+  `facilityRound.forward` unchanged, never its own facility message, and sends
+  `counterRound.message` unchanged. This changes `accord_steward.network.json`, so the hub's
+  AgentFacts were re-signed and the hub redeployed before run 4 (commit `9841869`). The vendor
+  sites were not rebuilt: their signed files match the live ones, so the hub's key pins still hold.
+
+## Run 4 (2026-12-12): counter-offer answers and a vendor hold on the AI path
+
+Same browser key and model (`nvidia/nemotron-3.5-super-vl:free`), run at 00:20 UTC after the
+free quota reset, on the hub redeployed with the prompt fix above. To leave the daily quota for
+the steps run 3 never reached, the three sealed quotes came from the keyless **Ask the 3
+vendors** button (it calls each vendor's quote action over the bridge with no model call; three
+consent cards approved). Everything after that was the model's own steps.
+
+1. *"The three sealed quotes are already in this workspace. Timber Loft adds $420 at the other
+   vendors. Please try to remove that extra cost first: ask HarborHall for the facility offer in
+   facilityRound.request, then forward its offers to the partners it names."*
+   The model asked HarborHall with exactly the facility fields. **HarborHall's agent called
+   `offer_facility`**, and in the same visitor message the broker re-read the state and sent both
+   prebuilt `facilityRound.forward` messages, each with its offer hash
+   (`run4-01-facility-forward-same-turn.png`). **HearthTable's server accepted** (the $180
+   hotbox is waived, waiver token bound to the hash) and **PulseStage's server declined** the
+   drapes. Run 3 needed two visitor messages for this; the prompt fix made it one.
+2. *"Yes, run the one counter-offer round now: send counterRound.message, unchanged, once to each
+   of the three vendors, then re-run the arbiter and tell me what changed."*
+   The model sent `counterRound.message` unchanged (83 characters: "Counter-offer once:
+   timber-loft, 2027-01-21, 40 guests; echoey; AV mic pack +$240.") and all three cards were
+   approved. **HarborHall's agent called `answer_knock_on_cost` and its server countered
+   Timber Loft at $898** (posted $1,020, $122 off, with a proof that the price stays above its
+   sealed floor). **HearthTable's server answered with no counter** (after the waiver the room
+   adds no cost at the caterer). PulseStage's agent only read its catalog and asked for a
+   detail, so it gave no counter; the one-call-per-partner limit stopped a second ask. The page
+   applied the round: Timber Loft's cheapest event went from $3,030 to $2,800, $10 less than the
+   best combination without it ($2,810) (`run4-02-counter-round-agreed.png`). One slip in the
+   model's summary: it described the $312 knock-on cost as $240 + $180; the page shows it is the
+   $240 mic pack plus the $72 prep room fee.
+3. *"I'll take the cheapest Timber Loft bundle at $2,800 ... Lock it, then ask each of the three
+   vendors for a conditional hold with exactly the fields in holdArguments ..."*
+   The model called `website_lock_coalition_bundle`; the page asked the visitor to confirm and
+   sealed the receipt (stateVersion 7, root digest `3095dadc...`). The holds in that turn were
+   skipped: the broker hit its 90-second deadline while the confirm dialog waited for the visitor.
+   The model's reply listed hold fields from the state it read before the lock (Atrium), which
+   was stale.
+4. *"The Timber Loft bundle is now locked and selected. Call website_get_workspace_state again,
+   then ask each of the three vendors for a conditional hold with exactly the fields in
+   holdArguments ..."*
+   **PulseStage AV's agent called `place_conditional_hold`**: its window opened on
+   `accordmesh-av.vercel.app`, the visitor typed a name and email there (test values), and its
+   server returned hold `PS-270121-3000` at the agreed $600 with a proof that its sealed floor is
+   at or below that price (`run4-03-av-hold-window.png`). The venue and catering holds were not
+   sent: their `holdArguments` carry 64-character tokens (counter token and facility token for
+   the venue, offer hash and waiver token for the caterer), so the requests were 175 and 211
+   characters, and the privacy check also counted digit runs inside the hex tokens as possible
+   phone numbers (9 and 35 bytes). Both were refused before any card (`run4-04-hold-answer.png`).
+
+Totals (`npm run bench` reads `run4-trace.json.gz`): 44 model calls, all 44 verified real, none
+cut off; 270,633 tokens; $0. Calls by origin: hub 28, venue 6, catering 4, AV 6. Vendor tools
+called by vendor agents: `offer_facility`, 2 `consider_facility_offer`, 2
+`answer_knock_on_cost` and `place_conditional_hold`. No HTTP 429 this run. The trace has no key
+and no `Authorization` header; it contains no private note. The only "3,800" in it is a bundle
+total in the model's table (Timber Loft + Seasonal Chef Table + Clarity Pro), not the private
+limit.
+
+Gaps found in this run (not fixed yet):
+
+- A hold that carries a counter or facility token does not fit the 140-character consent card,
+  and the privacy check reads digits in hex tokens as phone-number-like. The venue and catering
+  holds therefore cannot go out on the AI path. Possible fix: send a short token reference
+  (for example the first 16 hex characters, which each vendor's server checks against the token
+  it issued) and exempt tagged token fields from the phone-number pattern.
+- The hub page does not ingest a hold that a vendor agent placed on the AI path, so it does not
+  re-check that hold's floor proof or mark the vendor as held (the page's own Hold buttons do).
+- The lock confirmation waits for the visitor inside the broker's 90-second deadline, so the
+  rest of that turn can time out.
 
 ## What this shows, and what it does not
 
@@ -127,7 +197,11 @@ Fixes from this run:
   deal. HarborHall's agent made the offer, HearthTable's server accepted it with a hash-bound
   waiver, and PulseStage's server declined it. The model needed one extra visitor message
   to forward the offers with their hash.
-- Not yet shown on the AI path: the counter round's vendor answers and a hold. The counter cards
-  were approved, but the free daily quota ran out first. The counter round and hold ran live
-  only on the no-key path (live E2E). A free model with no credits fits about one round of the
-  flow per daily quota.
+- Shown on the AI path (run 4): the facility deal in one visitor message, the counter round's
+  vendor answers (HarborHall countered $898 with a floor proof, HearthTable answered with no
+  counter, PulseStage gave none), the lock, and one vendor hold (PulseStage, $600, with its floor
+  proof).
+- Not yet shown on the AI path: the venue and catering holds (their token-carrying requests do
+  not fit the consent card), and the hub re-checking a hold placed by a vendor agent. Those ran
+  live only on the no-key path (live E2E). A free model with no credits fits about 45 to 55 calls
+  per daily quota, so run 4 took the quotes from the keyless button to reach the later steps.
