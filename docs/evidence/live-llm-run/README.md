@@ -175,7 +175,7 @@ and no `Authorization` header; it contains no private note. The only "3,800" in 
 total in the model's table (Timber Loft + Seasonal Chef Table + Clarity Pro), not the private
 limit.
 
-Gaps found in this run (not fixed yet):
+Gaps found in this run (fixed after the run, see below):
 
 - A hold that carries a counter or facility token does not fit the 140-character consent card,
   and the privacy check reads digits in hex tokens as phone-number-like. The venue and catering
@@ -186,6 +186,43 @@ Gaps found in this run (not fixed yet):
   re-check that hold's floor proof or mark the vendor as held (the page's own Hold buttons do).
 - The lock confirmation waits for the visitor inside the broker's 90-second deadline, so the
   rest of that turn can time out.
+
+## Fixes after run 4 (2026-12-12, commit `a7307d0`) and a keyless live check
+
+- **Token-carrying holds fit the consent card.** A hold now carries the first 16 hex characters
+  of each 64-character token (counter, facility, waiver) and of the offer hash. Each vendor's
+  server recomputes its full HMAC token from the hold's own fields and compares the reference to
+  its start, so it still accepts only tokens it issued (a 64-bit reference instead of 256 bits).
+  The waiver token now binds the 16-character offer reference. The hub's workspace state gives
+  the model `holdMessages`, one ready request per vendor, and the broker is told to send them
+  unchanged. A venue hold may leave out its own room and a partner hold its single charge code.
+  For the run 4 combination the three messages are 134, 128 and 87 characters.
+- **The privacy check no longer reads hex tokens as phone numbers.** A 16 to 64 character
+  hex run with at least one letter is masked before the phone pattern runs; a run of digits
+  alone (for example `4155550134`) is still refused.
+- **The hub re-checks a hold a vendor agent placed.** A hold that comes back through the
+  runtime is checked against the page's own choice (item, agreed price, the facility and the
+  dropped charge of the deal), then its floor proof against the chain the vendor published. The
+  Hold button is marked held, the same as for the page's own button.
+- **The lock no longer waits out the broker's 90 seconds.** `website_lock_coalition_bundle`
+  selects the bundle and returns at once; the page asks the visitor to seal the receipt and
+  seals it only on their click (`sealPending` in the workspace state). The model can send the
+  holds in the same message.
+
+The three vendor sites and the hub were re-signed and redeployed (the private terms are
+unchanged; the rogue fixture kept its signature). Each live peer key matches the hub's pin.
+Tests: 21 package and 15 site tests, including a site test that sends the three holds with
+16-character references to the three vendor desks and checks them on the page.
+
+**Keyless live check on the deployed sites (no model calls).** The free model quota was
+nearly used by run 4, so the new hold path was checked with the page's own buttons, which send
+the same `holdArguments`: quotes, the facility round, the counter round (HarborHall $898,
+PulseStage $569 for Core PA), then the Timber Loft combination at $2,769. All three vendor
+windows accepted their 16-character references, and the page checked all three floor proofs:
+HarborHall `HH-270121-1000` at $898 (counter and prep room), HearthTable `HT-270121-2000` at
+$990 (hotbox waiver), PulseStage `PS-270121-3000` at $569 (counter)
+(`fix4-01-three-holds-short-refs.png`, `fix4-02-venue-hold-window.png`). Test values were typed
+in the vendor windows. All three holds on the AI path (run 5) wait for the next free quota.
 
 ## What this shows, and what it does not
 
@@ -201,7 +238,8 @@ Gaps found in this run (not fixed yet):
   vendor answers (HarborHall countered $898 with a floor proof, HearthTable answered with no
   counter, PulseStage gave none), the lock, and one vendor hold (PulseStage, $600, with its floor
   proof).
-- Not yet shown on the AI path: the venue and catering holds (their token-carrying requests do
-  not fit the consent card), and the hub re-checking a hold placed by a vendor agent. Those ran
-  live only on the no-key path (live E2E). A free model with no credits fits about 45 to 55 calls
+- Not yet shown on the AI path: the venue and catering holds. Run 4 found that their
+  token-carrying requests did not fit the consent card; that is fixed and deployed, and the
+  three holds with 16-character references ran live on the keyless path, but run 5 on the AI
+  path has not run yet. A free model with no credits fits about 45 to 55 calls
   per daily quota, so run 4 took the quotes from the keyless button to reach the later steps.
