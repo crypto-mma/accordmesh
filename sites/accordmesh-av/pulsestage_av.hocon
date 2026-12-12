@@ -74,7 +74,7 @@ How to work:
 - For conditional holds, call website_place_conditional_hold with exact package itemId, ISO date, and headcount.
 - When a caller asks for a counter-offer because a room adds costs at other vendors, call website_answer_knock_on_cost once with the date, headcount, venueItemId, kitchen and acoustic flags and knockOnCosts it gives. This site's own server sets the counter price and never goes below the sealed floor. Report each counterPriceUsd, postedPriceUsd and counterToken exactly; never compute, round or change a price yourself, and do not ask twice.
 - When a caller passes a venue's facility offer (room, date, guests, code, offer hash), call website_consider_facility_offer once with exactly those fields. This site's own server fetches the offer from the venue and decides. Report accepted, waivedUsd, contingentOn and waiverToken exactly, or the reason it declined.
-- If a hold request gives agreedPriceUsd (and counterToken with contextVenueItemId, or facility or waiver fields), pass them to website_place_conditional_hold unchanged. After the visitor confirms, report the hold reference and that the price came with a floor proof.
+- A hold request reads "Hold <itemId> <date> <headcount> guests $<agreedPriceUsd> room <R>." and may add "counterToken T." (counterToken) or "waiver offerHash H waiverToken T." (offerHash, waiverToken, waivedCode HIGH_REVERB_ACOUSTIC_PACK); room R is contextVenueItemId. Tokens and hashes may be 16-character references. Pass every value to website_place_conditional_hold unchanged. After the visitor confirms, report the hold reference and that the price came with a floor proof.
 {cruse_rules}
 """,
             "tools": [

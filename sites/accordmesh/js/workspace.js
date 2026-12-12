@@ -20,6 +20,7 @@ import {
   planFacilityRound,
   describeFacilityRequest,
   acceptFacilityDeals,
+  tokenRef,
 } from "../vendor/pareto-arbiter/index.js";
 import { PEER_KEY_PINS } from "./peer-key-pins.js";
 import { loadRuntimeForProbes, runSpecProbes } from "./spec-probes.js";
@@ -311,6 +312,8 @@ export class AccordWorkspace {
       counterRound: this.counterStateForAgent(),
       facilityRound: this.facilityStateForAgent(),
       holdArguments: this.holdArgumentsForSelected(),
+      holdMessages: this.holdMessagesForSelected(),
+      sealPending: Boolean(this.sealPending),
       floorProofs: Object.fromEntries(Object.entries(this.floorReveals).map(([k, v]) => [k, { valid: v.valid, agreedPriceUsd: v.agreedPriceUsd ?? null, reason: v.reason || null }])),
       lockedReceiptDigest: this.lockedReceipt ? this.lockedReceipt.rootDigest : null,
       holdReferences: this.holdReferences,
@@ -489,6 +492,43 @@ export class AccordWorkspace {
       return { ok: false, reason: `Workspace version changed (expected ${args.expectedVersion}, current ${this.stateVersion}). Refresh state first.`, field: "expectedVersion" };
     }
     return { ok: true, bundle };
+  }
+
+  // Assistant path: selects the bundle (so holdArguments and holdMessages follow it) and asks
+  // the visitor, on this page, to seal the receipt. It returns at once instead of waiting for
+  // the click, so the dialog never runs out the 90 seconds the runtime gives one message.
+  // The receipt is sealed only when the visitor confirms.
+  requestSealFromAssistant(args = {}) {
+    const check = this.checkLockBundle(args);
+    if (!check.ok) return check;
+    if (this.sealPending) return { ok: false, reason: "The visitor is already being asked to seal a receipt; wait for that answer." };
+    if (typeof this.askVisitorToSeal !== "function") return { ok: false, reason: "This page cannot show the seal dialog." };
+    const bundle = check.bundle;
+    this.selectedBundleId = bundle.bundleId;
+    this.userSelectedBundle = true;
+    this.stateVersion += 1;
+    this.sealPending = true;
+    this.renderAll();
+    Promise.resolve()
+      .then(() => this.askVisitorToSeal(bundle.bundleId))
+      .then(async (confirmed) => {
+        if (confirmed) await this.lockCoalitionBundle({ bundleId: bundle.bundleId });
+        else this.logXray("SEAL_DECLINED", "local", `Visitor kept comparing; no receipt sealed for ${bundle.label}.`);
+      })
+      .catch((err) => this.logXray("ERROR", "local", err.message))
+      .finally(() => {
+        this.sealPending = false;
+        this.renderAll();
+      });
+    return {
+      ok: true,
+      status: "selected; the visitor is asked on this page to seal the receipt",
+      bundleId: bundle.bundleId,
+      label: bundle.label,
+      totalCost: bundle.totalCost,
+      stateVersion: this.stateVersion,
+      holdMessages: this.holdMessagesForSelected(),
+    };
   }
 
   async lockCoalitionBundle(args = {}) {
@@ -735,7 +775,7 @@ export class AccordWorkspace {
         headcount: this.mandate.headcount,
         agreedPriceUsd: comp.negotiatedPrice,
         coalitionSessionId: this.sessionId,
-        ...(comp.counter ? { counterToken: comp.counter.counterToken, contextVenueItemId: bundle.components.venue.itemId } : {}),
+        ...(comp.counter ? { counterToken: tokenRef(comp.counter.counterToken), contextVenueItemId: bundle.components.venue.itemId } : {}),
       };
     }
     // A facility deal is held as two halves, each checked by its own vendor: the venue's fee
@@ -743,8 +783,25 @@ export class AccordWorkspace {
     for (const adj of bundle.couplingAdjustments.filter((a) => a.code === "FACILITY_SWAP")) {
       const deal = (this.facilityRound?.deals || []).find((d) => d.code === adj.replaces && d.venueItemId === bundle.components.venue.itemId);
       if (!deal) continue;
-      Object.assign(out.venue, { facilityId: deal.facilityId, facilityFeeUsd: deal.facilityFeeUsd, facilityToken: deal.facilityToken });
-      Object.assign(out[deal.partnerRole], { waivedCode: deal.code, offerHash: deal.offerHash, waiverToken: deal.waiverToken, contextVenueItemId: deal.venueItemId });
+      Object.assign(out.venue, { facilityId: deal.facilityId, facilityFeeUsd: deal.facilityFeeUsd, facilityToken: tokenRef(deal.facilityToken) });
+      Object.assign(out[deal.partnerRole], { waivedCode: deal.code, offerHash: tokenRef(deal.offerHash), waiverToken: tokenRef(deal.waiverToken), contextVenueItemId: deal.venueItemId });
+    }
+    return out;
+  }
+
+  // The exact hold request for each vendor, built from holdArguments so it fits the
+  // 140-character consent card. Tokens go as 16-character references the vendor checks.
+  holdMessagesForSelected() {
+    const args = this.holdArgumentsForSelected();
+    if (!args) return null;
+    const out = {};
+    for (const [key, a] of Object.entries(args)) {
+      const room = key !== "venue" && (a.counterToken || a.waiverToken) ? ` room ${a.contextVenueItemId}` : "";
+      const parts = [`Hold ${a.itemId} ${a.date} ${a.headcount} guests $${a.agreedPriceUsd}${room}.`];
+      if (a.counterToken) parts.push(`counterToken ${a.counterToken}.`);
+      if (a.facilityToken) parts.push(`facility ${a.facilityId} $${a.facilityFeeUsd} facilityToken ${a.facilityToken}.`);
+      if (a.waiverToken) parts.push(`waiver offerHash ${a.offerHash} waiverToken ${a.waiverToken}.`);
+      out[key] = { partner: this.peers.find((p) => p.key === key)?.networkName, message: parts.join(" ") };
     }
     return out;
   }
@@ -1094,11 +1151,48 @@ Exact data: ${JSON.stringify(plan.request)}
     return this.floorReveals[peerKey];
   }
 
-  // Assistant path: the visitor confirmed a hold the agent requested.
+  // Assistant path: the visitor confirmed a hold the agent requested in the vendor's window.
+  // The page checks it the same way as a hold from its own button.
   async ingestHoldResultFromRuntime(vendorHint, result) {
     const peerKey = this.peerKeyFromHint(vendorHint);
     if (!peerKey || !result?.ok) return { ok: false };
+    return this.recordVendorHold(peerKey, result);
+  }
+
+  // A hold counts only if it is for the item, price and deal this page chose for that vendor,
+  // and the vendor's floor proof checks out against the chain it published with its quote.
+  holdMismatch(peerKey, result) {
+    const expected = this.holdArgumentsForSelected()?.[peerKey];
+    if (!expected) return "no combination is selected on this page";
+    if (result.itemId !== expected.itemId) return `it is for ${result.itemId}, not ${expected.itemId}`;
+    const award = result.award || {};
+    if (award.agreedPriceUsd !== expected.agreedPriceUsd) return `it is at $${award.agreedPriceUsd}, not the agreed $${expected.agreedPriceUsd}`;
+    if (expected.facilityId && (award.facility?.facilityId !== expected.facilityId || Number(award.facility?.feeUsd) !== Number(expected.facilityFeeUsd))) {
+      return "the vendor did not confirm the facility in the deal";
+    }
+    if (expected.waivedCode && (award.waiver?.code !== expected.waivedCode || !String(award.waiver?.offerHash || "").startsWith(expected.offerHash))) {
+      return "the vendor did not confirm the dropped charge in the deal";
+    }
+    return null;
+  }
+
+  async recordVendorHold(peerKey, result) {
+    const peer = this.peers.find((p) => p.key === peerKey);
     if (!this.holdReferences.some((h) => h.holdReference === result.holdReference)) this.holdReferences.push(result);
+    this.logXray("VENDOR_HOLD", peer?.origin || peerKey, `${peer?.label || peerKey} confirmed hold ${result.holdReference} in its own window (0B organizer PII received by AccordMesh).`);
+    const btn = typeof document !== "undefined" ? document.getElementById(`btn-hold-${peerKey}`) : null;
+    if (btn) {
+      btn.textContent = `Held at ${result.vendorName || peer?.label || peerKey} · ${result.holdReference}`;
+      btn.disabled = true;
+    }
+    const mismatch = this.holdMismatch(peerKey, result);
+    if (mismatch) {
+      this.floorReveals[peerKey] = { valid: false, reason: `This hold does not match your choice: ${mismatch}.`, agreedPriceUsd: result.award?.agreedPriceUsd ?? null, itemName: result.itemName, vendorName: result.vendorName };
+      this.logXray("HOLD_MISMATCH", peer?.origin || peerKey, `${result.vendorName || peerKey}: ${this.floorReveals[peerKey].reason}`);
+      await appendReceiptEvent(this.chain, { type: "HOLD_MISMATCH", origin: peer?.origin || peerKey, summary: this.floorReveals[peerKey].reason, payload: { itemId: result.itemId, holdReference: result.holdReference } });
+      this.renderAll();
+      return this.floorReveals[peerKey];
+    }
     return this.verifyHoldReveal(peerKey, result);
   }
 
@@ -1170,14 +1264,7 @@ Exact data: ${JSON.stringify(plan.request)}
     const receipts = await registry.execute(plan, async () => true, `${this.sessionId}-hold-${peerKey}`);
     const result = receipts?.[0]?.result;
     if (result?.ok) {
-      this.holdReferences.push(result);
-      this.logXray("VENDOR_HOLD", comp.vendorOrigin, `${comp.vendorName} confirmed hold ${result.holdReference} in its own window (0B organizer PII received by AccordMesh).`);
-      const btn = typeof document !== "undefined" ? document.getElementById(`btn-hold-${peerKey}`) : null;
-      if (btn) {
-        btn.textContent = `Held at ${comp.vendorName} · ${result.holdReference}`;
-        btn.disabled = true;
-      }
-      await this.verifyHoldReveal(peerKey, result);
+      await this.recordVendorHold(peerKey, result);
     } else {
       this.logXray("HOLD_CANCELLED", comp.vendorOrigin, result?.reason || "Hold not completed.");
     }

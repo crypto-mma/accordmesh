@@ -44,6 +44,9 @@ export {
   verifyAwardProof,
   answerKnockOnCost,
   awardWithProof,
+  TOKEN_REF_CHARS,
+  tokenMatches,
+  tokenRef,
 } from "./counter-offer.js";
 
 export {

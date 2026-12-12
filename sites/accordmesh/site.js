@@ -29,6 +29,15 @@ export class AssistantMount {
       AssistantMount.defaultConsent = booted.engine.onConsent;
       booted.engine.onConsent = AssistantMount.consent;
       AssistantMount.attachActionReceiptObserver(booted.engine.actions, App.page);
+      // The assistant's lock asks the visitor here without holding up the agents' turn.
+      App.page.askVisitorToSeal = (bundleId) => new Promise((resolve) => {
+        const content = AssistantMount.dialogContent({ action: "lock_coalition_bundle", origin: new URL(document.URL).origin, effect: "irreversible", arguments: { bundleId } });
+        if (content.refusal) return resolve(false);
+        AssistantMount.openDialog(content, (confirmed) => {
+          AssistantMount.keepFocusInChat();
+          resolve(confirmed);
+        });
+      });
 
       const syncRuntimeStatus = () => {
         const hasKey = !booted.engine.mockLLM
