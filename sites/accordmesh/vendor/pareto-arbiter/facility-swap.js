@@ -12,7 +12,7 @@
 //                        checkFacilityToken / checkWaiverToken (at hold time)
 
 import { canonicalJson, sha256Hex } from "./sealed-bid.js";
-import { KNOCK_ON_CODES } from "./counter-offer.js";
+import { KNOCK_ON_CODES, TOKEN_REF_CHARS, tokenMatches } from "./counter-offer.js";
 
 const encoder = new TextEncoder();
 
@@ -22,13 +22,6 @@ async function hmacHex(keyHex, text) {
   const key = await globalThis.crypto.subtle.importKey("raw", keyBytes, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const sig = await globalThis.crypto.subtle.sign("HMAC", key, encoder.encode(text));
   return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-function constantTimeEqual(a, b) {
-  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i += 1) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
 }
 
 const ROLE_LABEL = { catering: "caterer", av: "AV crew" };
@@ -43,8 +36,11 @@ function facilityTokenBody({ vendorId, itemId, date, headcount, facilityId, feeU
   return canonicalJson({ scheme: "accordmesh-facility-v1", vendorId, itemId, date, headcount: Number(headcount), facilityId, feeUsd: Number(feeUsd), code });
 }
 
+// The waiver names the offer by the first 16 hex characters of its hash, so a hold can carry
+// that reference instead of the full hash. The offer itself is still checked in full when the
+// waiver is given (considerFacilityOffer fetches it from the venue and hashes it).
 function waiverTokenBody({ vendorId, date, headcount, contextVenueItemId, code, offerHash }) {
-  return canonicalJson({ scheme: "accordmesh-waiver-v1", vendorId, date, headcount: Number(headcount), contextVenueItemId, code, offerHash });
+  return canonicalJson({ scheme: "accordmesh-waiver-v2", vendorId, date, headcount: Number(headcount), contextVenueItemId, code, offerRef: String(offerHash || "").slice(0, TOKEN_REF_CHARS) });
 }
 
 function validDateHeadcount(r) {
@@ -229,10 +225,11 @@ export async function checkFacilityToken({ vendorId, secrets, request }) {
   if (!f || Number(request.facilityFeeUsd) !== Number(f.feeUsd)) return false;
   const code = Object.entries(secrets.facilities[request.itemId]).find(([, x]) => x.facilityId === request.facilityId)[0];
   const expected = await hmacHex(secrets.tokenKey, facilityTokenBody({ vendorId, itemId: request.itemId, date: request.date, headcount: request.headcount, facilityId: f.facilityId, feeUsd: f.feeUsd, code }));
-  return constantTimeEqual(expected, String(request.facilityToken || ""));
+  return tokenMatches(expected, request.facilityToken);
 }
 
 export async function checkWaiverToken({ vendorId, secrets, request }) {
+  if (!/^[0-9a-f]{16,64}$/.test(String(request.offerHash || ""))) return false;
   const expected = await hmacHex(secrets.tokenKey, waiverTokenBody({
     vendorId,
     date: request.date,
@@ -241,5 +238,5 @@ export async function checkWaiverToken({ vendorId, secrets, request }) {
     code: request.waivedCode,
     offerHash: request.offerHash,
   }));
-  return constantTimeEqual(expected, String(request.waiverToken || ""));
+  return tokenMatches(expected, request.waiverToken);
 }

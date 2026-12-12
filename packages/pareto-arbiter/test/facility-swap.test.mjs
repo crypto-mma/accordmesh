@@ -132,4 +132,21 @@ test("Facility round: a closed day means no offer; tokens bind fee, room and off
   const waiver = { date: mandate.date, headcount: 40, contextVenueItemId: "loft", waivedCode: d.code, offerHash: d.offerHash, waiverToken: d.waiverToken };
   assert.equal(await checkWaiverToken({ vendorId: "cater", secrets: w.caterSecrets, request: waiver }), true);
   assert.equal(await checkWaiverToken({ vendorId: "cater", secrets: w.caterSecrets, request: { ...waiver, contextVenueItemId: "hall" } }), false);
+  // A hold may carry 16-character references so it fits the consent card; each desk checks
+  // them against the full token it recomputes. Anything else is refused.
+  const short = (t) => t.slice(0, 16);
+  assert.equal(await checkFacilityToken({ vendorId: "venue", secrets: w.venueSecrets, request: { ...hold, facilityToken: short(d.facilityToken) } }), true);
+  assert.equal(await checkWaiverToken({ vendorId: "cater", secrets: w.caterSecrets, request: { ...waiver, offerHash: short(d.offerHash), waiverToken: short(d.waiverToken) } }), true);
+  assert.equal(await checkWaiverToken({ vendorId: "cater", secrets: w.caterSecrets, request: { ...waiver, waiverToken: "0123456789abcdef" } }), false);
+  assert.equal(await checkWaiverToken({ vendorId: "cater", secrets: w.caterSecrets, request: { ...waiver, waiverToken: d.waiverToken.slice(0, 15) } }), false);
+  assert.equal(await checkFacilityToken({ vendorId: "venue", secrets: w.venueSecrets, request: { ...hold, facilityToken: d.facilityToken.slice(0, 32) } }), false);
+  assert.equal(await checkWaiverToken({ vendorId: "cater", secrets: w.caterSecrets, request: { ...waiver, offerHash: d.offerHash.slice(0, 8) } }), false);
+});
+
+test("egress check: hex token references are not phone numbers, real phone numbers still are", async () => {
+  const { inspectEgressMessage } = await import("../src/index.js");
+  const hold = "Hold essential-boxes 2027-01-21 40 guests $990 room timber-loft. waiver offerHash 086b6b821af7d80c waiverToken 8415e09216615814.";
+  assert.equal(inspectEgressMessage(hold).clean, true);
+  assert.equal(inspectEgressMessage("Call 415-555-0134 about the hold.").violations[0].code, "PII_PHONE");
+  assert.equal(inspectEgressMessage("Hold ref 4155550134 please").violations[0].code, "PII_PHONE");
 });

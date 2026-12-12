@@ -5,6 +5,7 @@ export const MAX_CONSENT_PREVIEW_CHARS = 140;
 
 const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 const PHONE_RE = /(?:\+?\d{1,3}[\s.-]?)?(?:\(?\d{3}\)?[\s.-]?)\d{3}[\s.-]?\d{4}/g;
+const HEX_TOKEN_RE = /\b(?=[0-9a-f]*[a-f])[0-9a-f]{16,64}\b/g;
 const API_KEY_RE = /\b(?:otk_[A-Za-z0-9_-]{6,}|sk-(?:or-)?[A-Za-z0-9_-]{8,}|AIza[A-Za-z0-9_-]{12,}|Bearer\s+[A-Za-z0-9._-]{8,})/gi;
 const BUDGET_PHRASE_RE = /\b(?:max\s*budget|budget\s*ceiling|ceiling\s*is|spending\s*limit|reserve\s*limit)\b/i;
 
@@ -36,7 +37,10 @@ export function inspectEgressMessage(message, privateVault = {}) {
     });
   }
 
-  for (const match of text.matchAll(PHONE_RE)) {
+  // A 16 to 64 character hex token (a vendor's counter, facility or waiver reference) is not a
+  // phone number, even when it holds a long run of digits. A run of digits alone is still checked.
+  const withoutHexTokens = text.replace(HEX_TOKEN_RE, "#");
+  for (const match of withoutHexTokens.matchAll(PHONE_RE)) {
     violations.push({
       code: "PII_PHONE",
       match: match[0],

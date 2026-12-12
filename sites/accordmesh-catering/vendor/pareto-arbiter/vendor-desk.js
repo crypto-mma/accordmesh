@@ -34,6 +34,10 @@ export function createVendorDesk({ role, vendorId, quotesFor, fetchVenueOffer = 
       else if (op === "facility") json = await offerFacilities({ vendorId, quotes: issued.quotes, secrets, request: args });
       else if (op === "consider") json = await considerFacilityOffer({ role, vendorId, quotes: issued.quotes, secrets, request: args, fetchVenueOffer: venueFetcher });
       else {
+        // A venue's counter is made for its own room, so a venue hold may leave the room out.
+        if (role === "venue" && args.counterToken && !args.contextVenueItemId) args.contextVenueItemId = args.itemId;
+        // A partner drops only one kind of charge, so a waiver hold may leave the code out.
+        if (role !== "venue" && args.waiverToken && !args.waivedCode) args.waivedCode = role === "catering" ? "NO_KITCHEN_HOTBOX" : "HIGH_REVERB_ACOUSTIC_PACK";
         // A hold may carry this vendor's part of a facility deal; each vendor checks only its own token.
         if (args.facilityToken && !(await checkFacilityToken({ vendorId, secrets, request: args }))) {
           json = { ok: false, reason: "That facility offer is not one we made for this room, date and fee." };

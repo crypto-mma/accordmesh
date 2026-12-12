@@ -34,13 +34,13 @@ export class WriteWindow {
           coalitionSessionId: { type: "string", minLength: 1, maxLength: 80, description: "Optional coalition session ID." },
           agreedPriceUsd: { type: "integer", minimum: 1, maximum: 100000, description: "Price agreed in the comparison: the posted price, or a counter-offer this vendor signed." },
           contextVenueItemId: { type: "string", minLength: 1, maxLength: 80, description: "Room the counter-offer was made for (only with counterToken)." },
-          counterToken: { type: "string", minLength: 64, maxLength: 64, description: "Token this vendor returned with its counter-offer." },
+          counterToken: { type: "string", minLength: 16, maxLength: 64, description: "Token this vendor returned with its counter-offer. The full 64 hex characters or the first 16." },
           facilityId: { type: "string", minLength: 1, maxLength: 80, description: "Venue only: facility this venue offered in a facility deal." },
           facilityFeeUsd: { type: "integer", minimum: 0, maximum: 5000, description: "Venue only: the fee this venue quoted for that facility." },
-          facilityToken: { type: "string", minLength: 64, maxLength: 64, description: "Venue only: token returned with the facility offer." },
+          facilityToken: { type: "string", minLength: 16, maxLength: 64, description: "Venue only: token returned with the facility offer. The full 64 hex characters or the first 16." },
           waivedCode: { type: "string", enum: ["NO_KITCHEN_HOTBOX", "HIGH_REVERB_ACOUSTIC_PACK"], description: "Partner only: the charge this vendor agreed to drop." },
-          offerHash: { type: "string", minLength: 64, maxLength: 64, description: "Partner only: the venue offer the waiver depends on." },
-          waiverToken: { type: "string", minLength: 64, maxLength: 64, description: "Partner only: token returned with the waiver." },
+          offerHash: { type: "string", minLength: 16, maxLength: 64, description: "Partner only: the venue offer the waiver depends on. The full 64 hex characters or the first 16." },
+          waiverToken: { type: "string", minLength: 16, maxLength: 64, description: "Partner only: token returned with the waiver. The full 64 hex characters or the first 16." },
         },
       },
       execute: WriteWindow.start,
@@ -48,6 +48,8 @@ export class WriteWindow {
   }
 
   static start(args, context) {
+    // We drop only one kind of charge, so a waiver hold may leave its code out.
+    if (args?.waiverToken && !args.waivedCode) args = { ...args, waivedCode: "HIGH_REVERB_ACOUSTIC_PACK" };
     const store = new AvStore();
     const check = store.checkHold(args);
     if (!check.ok) return { ok: false, reason: check.reason, field: check.field };

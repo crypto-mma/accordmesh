@@ -71,8 +71,8 @@ class AccordMeshSiteActions {
 
     actions.register({
       name: "lock_coalition_bundle",
-      description: "Irreversibly seal an ECDSA P-256 hash-chained coalition agreement receipt for the chosen Pareto bundle. Call website_get_workspace_state first to obtain the latest expectedVersion. Browser asks the visitor to confirm.",
-      effect: "irreversible",
+      description: "Select the chosen Pareto bundle for holds and ask the visitor, on this page, to seal an ECDSA P-256 hash-chained receipt for it. Returns at once with holdMessages; the receipt is sealed only when the visitor confirms (website_get_workspace_state shows sealPending and lockedReceiptDigest). Call website_get_workspace_state first to obtain the latest expectedVersion.",
+      effect: "write",
       inputSchema: {
         type: "object",
         additionalProperties: false,
@@ -82,7 +82,7 @@ class AccordMeshSiteActions {
           expectedVersion: { type: "integer", minimum: 1, description: "Latest stateVersion from website_get_workspace_state." },
         },
       },
-      execute: (args) => App.page.lockCoalitionBundle(args),
+      execute: (args) => App.page.requestSealFromAssistant(args),
     });
   }
 }

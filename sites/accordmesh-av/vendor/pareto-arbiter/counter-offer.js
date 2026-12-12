@@ -65,6 +65,21 @@ function constantTimeEqual(a, b) {
   return diff === 0;
 }
 
+// Tokens this desk issues are 64 hex characters (HMAC-SHA-256). A hold may carry only their
+// first 16 (a 64-bit reference) so the request fits a 140-character consent card. The desk
+// recomputes the full token from the hold's own fields and compares the reference to it.
+export const TOKEN_REF_CHARS = 16;
+
+export function tokenMatches(expected, given) {
+  const ref = String(given || "");
+  if (!/^(?:[0-9a-f]{16}|[0-9a-f]{64})$/.test(ref)) return false;
+  return constantTimeEqual(String(expected).slice(0, ref.length), ref);
+}
+
+export function tokenRef(token) {
+  return typeof token === "string" ? token.slice(0, TOKEN_REF_CHARS) : token;
+}
+
 // ---------- Buyer side ----------
 
 // Finds the cheapest room that makes the other vendors charge more, and builds the one
@@ -307,7 +322,7 @@ export async function awardWithProof({ vendorId, quotes, secrets, request }) {
       contextVenueItemId: request.contextVenueItemId || "",
       counterPriceUsd: agreed,
     }));
-    if (!constantTimeEqual(expected, String(request.counterToken))) {
+    if (!tokenMatches(expected, request.counterToken)) {
       return { ok: false, reason: "That counter-offer token is not one we issued for this price, date and room." };
     }
     basis = "counter";

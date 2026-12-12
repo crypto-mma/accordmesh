@@ -46,7 +46,7 @@ test("accordmesh: network & manifest validate cleanly and peer_policy blocks rog
   assert.equal(factsCheck.valid, true);
 });
 
-test("accordmesh: all 6 local site actions register, enforce refusals without throwing, and require confirmation for irreversible lock", async () => {
+test("accordmesh: all 6 local site actions register, enforce refusals without throwing, and seal only on the visitor's confirmation", async () => {
   const manifest = JSON.parse(await readFile(new URL("../agent-manifest.json", import.meta.url), "utf8"));
   const config = JSON.parse(await readFile(new URL(`../${NETWORK}.network.json`, import.meta.url), "utf8"));
   const network = new AgentNetwork(config, NETWORK);
@@ -112,23 +112,36 @@ test("accordmesh: all 6 local site actions register, enforce refusals without th
   });
   assert.ok(staleReview.refusal, "Stale expectedVersion should refuse before opening dialog");
 
-  // Declining confirmation cancels irreversible action without sealing receipt
+  // The assistant's lock returns at once (the seal dialog must not run out the runtime's
+  // 90 seconds for one message), selects the bundle, and seals only when the visitor confirms.
   const lockTool = table.toolByName.get("website_lock_coalition_bundle");
+  let answerSeal;
+  App.page.askVisitorToSeal = () => new Promise((resolve) => { answerSeal = resolve; });
   const declined = await dispatchToolCall(ctx, lockTool, {
     bundleId: arb.recommended.bundleId,
     expectedVersion: App.page.stateVersion,
   }, null, []);
-  assert.equal(declined.status, "cancelled");
-  assert.equal(App.page.lockedReceipt, null);
+  assert.equal(declined.status, "succeeded");
+  assert.equal(declined.result.ok, true);
+  assert.equal(App.page.selectedBundleId, arb.recommended.bundleId);
+  assert.equal(App.page.getWorkspaceState().sealPending, true);
+  assert.equal(App.page.lockedReceipt, null, "nothing is sealed before the visitor answers");
+  const again = await dispatchToolCall(ctx, lockTool, { bundleId: arb.recommended.bundleId, expectedVersion: App.page.stateVersion }, null, []);
+  assert.equal(again.result.ok, false, "one seal question at a time");
+  answerSeal(false);
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(App.page.lockedReceipt, null, "declining seals nothing");
+  assert.equal(App.page.getWorkspaceState().sealPending, false);
 
-  // Approving confirmation seals receipt
-  ctx.confirmWebsiteActions = async () => true;
   const approved = await dispatchToolCall(ctx, lockTool, {
     bundleId: arb.recommended.bundleId,
     expectedVersion: App.page.stateVersion,
   }, null, []);
   assert.equal(approved.status, "succeeded");
+  answerSeal(true);
+  for (let i = 0; i < 50 && !App.page.lockedReceipt; i += 1) await new Promise((r) => setTimeout(r, 20));
   assert.ok(App.page.lockedReceipt?.rootDigest);
+  App.page.askVisitorToSeal = undefined;
 });
 
 test("accordmesh: public read-only bridge allows any callerOrigin (*) for Pareto evaluation and receipt verification", async () => {
@@ -395,6 +408,49 @@ test("accordmesh: one counter-offer round against the three vendor desks, then a
     assert.equal(catHold.json.waiver.code, "NO_KITCHEN_HOTBOX");
     const forged = await desks.catering.desk.handle({ op: "award", args: { ...args.catering, offerHash: "0".repeat(64) } }, desks.catering.secrets);
     assert.equal(forged.json.ok, false);
+
+    // The AI path sends holdMessages: each fits the consent card, passes the privacy check
+    // (hex token references are not phone numbers) and carries 16-character references.
+    // Live run 4 could not send the venue and catering holds (175 and 211 characters).
+    const { inspectEgressMessage } = await import("../vendor/pareto-arbiter/index.js");
+    const messages = page.holdMessagesForSelected();
+    for (const [key, { partner, message }] of Object.entries(messages)) {
+      assert.ok(message.length <= 140, `${key}: ${message.length} chars: ${message}`);
+      assert.equal(inspectEgressMessage(message, page.privateVault).clean, true, message);
+      assert.equal(partner, page.peers.find((p) => p.key === key).networkName);
+    }
+    assert.match(messages.venue.message, /^Hold timber-loft 2027-01-21 40 guests \$\d+\. counterToken [0-9a-f]{16}\. facility loft-prep-room \$\d+ facilityToken [0-9a-f]{16}\.$/);
+    assert.match(messages.catering.message, /room timber-loft\. waiver offerHash [0-9a-f]{16} waiverToken [0-9a-f]{16}\.$/);
+    // What a vendor agent reads from those messages (no room for the venue, no code for the
+    // caterer) is enough for each desk, which checks the references against its own tokens.
+    const venueHold = await desks.venue.desk.handle({ op: "award", args: { itemId: args.venue.itemId, date: args.venue.date, headcount: args.venue.headcount, agreedPriceUsd: args.venue.agreedPriceUsd, counterToken: args.venue.counterToken, facilityId: args.venue.facilityId, facilityFeeUsd: args.venue.facilityFeeUsd, facilityToken: args.venue.facilityToken } }, desks.venue.secrets);
+    assert.equal(venueHold.json.ok, true, venueHold.json.reason);
+    assert.equal(venueHold.json.basis, "counter");
+    const { waivedCode, ...catArgs } = args.catering;
+    assert.equal(waivedCode, "NO_KITCHEN_HOTBOX");
+    const catHoldShort = await desks.catering.desk.handle({ op: "award", args: catArgs }, desks.catering.secrets);
+    assert.equal(catHoldShort.json.ok, true, catHoldShort.json.reason);
+    const avHold = await desks.av.desk.handle({ op: "award", args: { ...args.av } }, desks.av.secrets);
+    assert.equal(avHold.json.ok, true, avHold.json.reason);
+    const badRef = await desks.venue.desk.handle({ op: "award", args: { ...args.venue, counterToken: "0123456789abcdef" } }, desks.venue.secrets);
+    assert.equal(badRef.json.ok, false, "a reference that is not the start of this desk's token is refused");
+
+    // Holds a vendor agent placed come back through the runtime; the page checks each one.
+    page.floorReveals = {};
+    page.holdReferences = [];
+    const asReturned = (key, json, ref) => ({ ok: true, holdReference: ref, itemId: args[key].itemId, itemName: args[key].itemId, vendorName: key, award: json });
+    for (const [key, json] of [["venue", venueHold.json], ["catering", catHoldShort.json], ["av", avHold.json]]) {
+      const v = await page.ingestHoldResultFromRuntime(page.peers.find((p) => p.key === key).origin, asReturned(key, json, `${key}-1`));
+      assert.equal(v.valid, true, `${key}: ${v.reason}`);
+    }
+    assert.equal(page.holdReferences.length, 3);
+    const wrongItem = await page.ingestHoldResultFromRuntime("pulsestage", { ...asReturned("av", avHold.json, "av-2"), itemId: "clarity-pro" });
+    assert.equal(wrongItem.valid, false);
+    assert.match(wrongItem.reason, /does not match your choice/);
+    const noFacility = await page.ingestHoldResultFromRuntime("harborhall", asReturned("venue", { ...venueHold.json, facility: undefined }, "venue-2"));
+    assert.equal(noFacility.valid, false);
+    page.floorReveals = {};
+    page.holdReferences = [];
   }
 
   // A second answer from the same vendor is ignored: one round only.
