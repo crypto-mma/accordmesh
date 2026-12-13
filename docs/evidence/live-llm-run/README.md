@@ -1,4 +1,4 @@
-# Live LLM run record (2026-12-10 to 2026-12-12)
+# Live LLM run record (2026-12-10 to 2026-12-13)
 
 Real agent conversations on the five live origins, with a real model, not the no-key script.
 The OpenRouter key was created through the site's own **Connect with OpenRouter** sign-in
@@ -224,6 +224,59 @@ $990 (hotbox waiver), PulseStage `PS-270121-3000` at $569 (counter)
 (`fix4-01-three-holds-short-refs.png`, `fix4-02-venue-hold-window.png`). Test values were typed
 in the vendor windows. All three holds on the AI path (run 5) wait for the next free quota.
 
+## Run 5 (2026-12-13): three vendor holds on the AI path, each re-checked by the hub
+
+Same browser key and model (`nvidia/nemotron-3.5-super-vl:free`), at 00:16 UTC after the free
+quota reset, on the sites deployed with the fixes above (`a7307d0`). As in run 4 the three
+sealed quotes came from the keyless **Ask the 3 vendors** button (no model call); every later
+step was the model's.
+
+1. *"The three sealed quotes are already in this workspace. Timber Loft adds $420 at the other
+   vendors. Please try to remove that extra cost first: ask HarborHall for the facility offer in
+   facilityRound.request, then forward its offers to the partners it names."*
+   One visitor message, as in run 4: HarborHall's agent called `offer_facility`, the broker
+   forwarded both prebuilt messages with their offer hash, **HearthTable's server accepted**
+   (the $180 hotbox is dropped for the $72 prep room) and **PulseStage's server declined** the
+   drapes.
+2. *"Yes, run the one counter-offer round now: send counterRound.message, unchanged, once to each
+   of the three vendors, then re-run the arbiter and tell me what changed."*
+   The model sent `counterRound.message` unchanged to all three. **All three vendor agents called
+   `answer_knock_on_cost`** this time: HarborHall countered Timber Loft at $898 (posted $1,020),
+   HearthTable answered with no counter, and PulseStage countered Core PA at $569 (posted $600)
+   and its other two rigs, each with a floor proof. Timber Loft + Essential Bento Boxes + Core PA
+   became the cheapest combination at $2,769 ($41 under the best without the loft).
+3. *"I'll take Timber Loft + Essential Bento Boxes + Core PA + Wireless Mics at $2,769. Lock it,
+   then send each holdMessages message, unchanged, once to the vendor it names."*
+   `website_lock_coalition_bundle` returned in 22 ms; the page asked the visitor to seal the
+   receipt (`run5-01-seal-dialog.png`) and sealed it on the click (root digest `416fb66f...`).
+   The whole turn took 17 seconds, well inside the 90-second deadline (run 4's lock turn ran
+   out of it). The model listed the three hold messages but did not send them in that turn.
+4. *"I sealed the receipt. Now ask the negotiation broker to send each holdMessages message,
+   unchanged, once to the partner it names (harborhall_venue, hearthtable_catering,
+   pulsestage_av), then report each hold and floorProofs."*
+   The broker sent the three messages unchanged (134, 128 and 87 characters; all three cards
+   approved, `run5-02-hold-messages-cards.png`). **Each vendor agent called
+   `place_conditional_hold`** with the 16-character references, each vendor's window opened
+   on its own origin (test name and email typed there, `run5-03-venue-hold-window.png`), and
+   each vendor's server accepted:
+   - HarborHall `HH-270121-1000`: Timber Loft at $898 (counter) plus the prep room at $72.
+   - HearthTable `HT-270121-2000`: Essential Bento Boxes at $990 with the hotbox waiver.
+   - PulseStage `PS-270121-3000`: Core PA at $569 (counter).
+   **The hub re-checked each hold** against its own choice (item, price, facility, waiver) and
+   each floor proof against the chain the vendor published: `floorProofs` shows all three
+   valid, and the three Hold buttons show "Held at ..." (`run5-04-three-holds-verified.png`).
+   Turn time 64 seconds.
+
+Totals (`npm run bench` reads `run5-trace.json.gz`): 44 model calls, all 44 verified real, none
+failed; 254,860 tokens; $0; no HTTP 429. Calls by origin: hub 24, venue 7, catering 6, AV 7.
+Vendor tools called by vendor agents: `offer_facility`, 2 `consider_facility_offer`, 3
+`answer_knock_on_cost` and 3 `place_conditional_hold`. The trace has no key, no
+`Authorization` header, no budget value, no private note and no organizer email.
+
+What still needed help: the model needed one extra visitor message to send the holds after the
+lock (it listed them instead of sending them), and in turn 3 it told the visitor to "seal" a
+receipt that the page had already sealed on the visitor's click.
+
 ## What this shows, and what it does not
 
 - Shown: a real model, on the visitor's key, decided the steps, wrote its own vendor requests
@@ -238,8 +291,11 @@ in the vendor windows. All three holds on the AI path (run 5) wait for the next 
   vendor answers (HarborHall countered $898 with a floor proof, HearthTable answered with no
   counter, PulseStage gave none), the lock, and one vendor hold (PulseStage, $600, with its floor
   proof).
-- Not yet shown on the AI path: the venue and catering holds. Run 4 found that their
-  token-carrying requests did not fit the consent card; that is fixed and deployed, and the
-  three holds with 16-character references ran live on the keyless path, but run 5 on the AI
-  path has not run yet. A free model with no credits fits about 45 to 55 calls
+- Shown on the AI path (run 5): the whole negotiation after the quotes. The facility deal, a
+  counter round answered by all three vendor agents, the lock inside the deadline, and holds at
+  all three vendors from the hub's own `holdMessages`, each re-checked by the hub with its
+  floor proof.
+- Not shown on the AI path in one run: the sealed quotes. Runs 3 and 4 showed them on the AI
+  path, but a free model with no credits gets about 50 calls a day, and quotes plus the rest
+  take more than that, so runs 4 and 5 took the quotes from the keyless button. A free model with no credits fits about 45 to 55 calls
   per daily quota, so run 4 took the quotes from the keyless button to reach the later steps.
