@@ -97,7 +97,7 @@ export function describeCounterRound({ before, after, counters = [], venueItemId
     for (const c of counters) byVendor.set(c.vendorName, [...(byVendor.get(c.vendorName) || []), c]);
     const parts = [...byVendor.entries()].map(([name, list]) => {
       const cuts = list.map((c) => c.concessionUsd);
-      const range = Math.min(...cuts) === Math.max(...cuts) ? usd(cuts[0]) : `${usd(Math.min(...cuts))}–${usd(Math.max(...cuts))}`;
+      const range = Math.min(...cuts) === Math.max(...cuts) ? usd(cuts[0]) : `${usd(Math.min(...cuts))}-${usd(Math.max(...cuts))}`;
       return `${name} −${range}${list.length > 1 ? ` per item` : ""}`;
     });
     sentences.push(`One counter-offer round on what was left: ${parts.join(", ")}, each with a proof that it stays above the vendor's sealed floor.`);

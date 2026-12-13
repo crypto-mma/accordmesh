@@ -12,6 +12,5 @@ scripts/demo-video/record.json
 scripts/demo-video/*.txt
 .vendor-secrets.json
 .playwright-mcp/
-docs/WIN_STRATEGY.md
 .claude/
-docs/UPSTREAM_LISTING_PR.md
+.private/

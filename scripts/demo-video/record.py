@@ -62,9 +62,9 @@ def main():
         ctx = browser.new_context(viewport={"width": VW, "height": VH})
         page = ctx.new_page()
         page.goto(HUB + "/", wait_until="networkidle")
-        # Placeholder BYOK profile (Otari router/model) so §6.2 reflects an active BYOK setup; key stays in a password field.
+        # Dummy BYOK profile (Otari router/model) so §6.2 reflects an active BYOK setup; key stays in a password field.
         page.evaluate("""async () => {const { upsertByokProfile, saveTabByokSetup } = await import('./runtime/byok.js');
-          const cfg={router:'https://api.otari.ai/api/v1',model:'alibaba/qwen3.8-flash',key:'otk_v1_demo_placeholder'};
+          const cfg={router:'https://api.otari.ai/api/v1',model:'alibaba/qwen3.8-flash',key:'otk_v1_demo_dummy'};
           upsertByokProfile({id:'demo',name:'Mozilla Otari',...cfg}); saveTabByokSetup(cfg);}""")
         page.reload(wait_until="networkidle")
         page.wait_for_timeout(1200)
