@@ -314,6 +314,7 @@ export class AccordWorkspace {
       holdArguments: this.holdArgumentsForSelected(),
       holdMessages: this.holdMessagesForSelected(),
       sealPending: Boolean(this.sealPending),
+      receipt: this.receiptStatusForAgent(),
       floorProofs: Object.fromEntries(Object.entries(this.floorReveals).map(([k, v]) => [k, { valid: v.valid, agreedPriceUsd: v.agreedPriceUsd ?? null, reason: v.reason || null }])),
       lockedReceiptDigest: this.lockedReceipt ? this.lockedReceipt.rootDigest : null,
       holdReferences: this.holdReferences,
@@ -520,15 +521,27 @@ export class AccordWorkspace {
         this.sealPending = false;
         this.renderAll();
       });
+    const holdMessages = this.holdMessagesForSelected();
     return {
       ok: true,
-      status: "selected; the visitor is asked on this page to seal the receipt",
+      status: "selected; this page itself asks the visitor to seal the receipt, so do not ask them to",
+      next: Object.keys(holdMessages || {}).length
+        ? "In this same turn, send each holdMessages message, unchanged, once to the partner it names. Do not only list them."
+        : "No hold message is ready yet; report the selected bundle.",
       bundleId: bundle.bundleId,
       label: bundle.label,
       totalCost: bundle.totalCost,
       stateVersion: this.stateVersion,
-      holdMessages: this.holdMessagesForSelected(),
+      holdMessages,
     };
+  }
+
+  // What the assistant may say about the receipt. The page seals it on the visitor's own
+  // click, so the assistant reports it and never asks the visitor to seal it again.
+  receiptStatusForAgent() {
+    if (this.lockedReceipt) return "sealed by the visitor on this page; do not ask them to seal it again";
+    if (this.sealPending) return "this page is asking the visitor to seal it; do not ask them yourself";
+    return "not sealed";
   }
 
   async lockCoalitionBundle(args = {}) {

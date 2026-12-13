@@ -126,6 +126,12 @@ test("accordmesh: all 6 local site actions register, enforce refusals without th
   assert.equal(App.page.selectedBundleId, arb.recommended.bundleId);
   assert.equal(App.page.getWorkspaceState().sealPending, true);
   assert.equal(App.page.lockedReceipt, null, "nothing is sealed before the visitor answers");
+  // Run 5 gaps: the result tells the model the page asks for the seal and that the holds
+  // go out in the same turn, and the state never invites a second seal request.
+  assert.match(declined.result.status, /do not ask them/);
+  assert.match(declined.result.next, /same turn/);
+  assert.deepEqual(declined.result.holdMessages, App.page.holdMessagesForSelected());
+  assert.match(App.page.getWorkspaceState().receipt, /page is asking the visitor/);
   const again = await dispatchToolCall(ctx, lockTool, { bundleId: arb.recommended.bundleId, expectedVersion: App.page.stateVersion }, null, []);
   assert.equal(again.result.ok, false, "one seal question at a time");
   answerSeal(false);
@@ -141,6 +147,7 @@ test("accordmesh: all 6 local site actions register, enforce refusals without th
   answerSeal(true);
   for (let i = 0; i < 50 && !App.page.lockedReceipt; i += 1) await new Promise((r) => setTimeout(r, 20));
   assert.ok(App.page.lockedReceipt?.rootDigest);
+  assert.match(App.page.getWorkspaceState().receipt, /^sealed by the visitor/);
   App.page.askVisitorToSeal = undefined;
 });
 

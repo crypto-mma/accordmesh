@@ -14,6 +14,7 @@ ACCORDMESH_{CALLER,VENUE,CATERING,AV,ROGUE}_ORIGIN). Peer traffic is then audite
 browser side (every request the Chromium context issues) instead of the local servers' logs.
 """
 
+import time
 import json
 import os
 import sys
@@ -111,6 +112,18 @@ def assert_true(cond, message):
         raise AssertionError(message)
 
 
+def wait_until(page, expression, timeout=10000):
+    """Poll a page predicate. Playwright's wait_for_function runs its predicate through eval,
+    which the sites' Content-Security-Policy (script-src 'self') blocks; evaluate does not."""
+    deadline = time.time() + timeout / 1000
+    while True:
+        if page.evaluate(expression):
+            return
+        if time.time() > deadline:
+            raise AssertionError(f"Timed out after {timeout} ms waiting for: {expression.strip()[:120]}")
+        page.wait_for_timeout(100)
+
+
 def main():
     console_errors = []
     page_errors = []
@@ -205,7 +218,7 @@ def main():
             print(f"[E2E] PASS: Consent Card #{idx} verified & approved for {origin} (0 prior requests).")
 
         # 5. Wait for all 3 peer badges to show NANDA ECDSA OK & Pareto frontier to render with ALL 3 VENUES
-        page.wait_for_function(
+        wait_until(page, 
             """() => {
                 const items = [...document.querySelectorAll('#peer-status-list .peer-row')];
                 return items.length === 3 && items.every(el => el.textContent.includes('signer matches pinned key'));
@@ -296,7 +309,7 @@ def main():
         assert_true("mic pack +$240" in counter_text and "hotbox" not in counter_text,
                     f"Counter card should ask only about the cost that is left: {counter_text}")
         counter_card.locator('button[data-consent-decision="allow"]').click()
-        page.wait_for_function(
+        wait_until(page, 
             """() => document.querySelector('#agent-story [data-step="deal"]')?.classList.contains('done')""",
             timeout=20000,
         )
@@ -324,7 +337,7 @@ def main():
         #    an over-budget request and the denied rogue origin, with its own error text.
         page.evaluate("() => { document.getElementById('verify-details').open = true; }")
         page.click("#btn-test-rogue")
-        page.wait_for_function(
+        wait_until(page, 
             """() => (document.querySelector('#xray-log')?.textContent.match(/RUNTIME_REFUSED/g) || []).length >= 4""",
             timeout=10000,
         )
@@ -352,12 +365,12 @@ def main():
         dialog = page.locator("dialog.confirm-dialog")
         dialog.wait_for(state="visible", timeout=5000)
         dialog.locator("button.btn-primary").click()
-        page.wait_for_function(
+        wait_until(page, 
             """() => document.querySelector('#receipt-summary')?.textContent.includes('Sealed ECDSA P-256 Receipt')""",
             timeout=10000,
         )
         page.click("#btn-tamper-receipt")
-        page.wait_for_function(
+        wait_until(page, 
             """() => document.querySelector('#receipt-verify-status')?.textContent.includes('REJECTED')""",
             timeout=10000,
         )
@@ -377,14 +390,14 @@ def main():
         popup.fill('input[name="name"]', "Jordan Patel")
         popup.fill('input[name="email"]', "jordan@workshop.example")
         popup.click('button[type="submit"]')
-        page.wait_for_function(
+        wait_until(page, 
             """() => document.querySelector('#xray-log')?.textContent.includes('VENDOR_HOLD')""",
             timeout=15000,
         )
         xray_text = page.locator("#xray-log").text_content()
         assert_true("HH-" in xray_text, f"Missing HarborHall holdRef in X-Ray: {xray_text}")
         assert_true("jordan@workshop.example" not in xray_text and "Jordan Patel" not in xray_text, "PII leaked into AccordMesh X-Ray!")
-        page.wait_for_function(
+        wait_until(page, 
             """() => document.querySelector('#xray-log')?.textContent.includes('FLOOR_PROVEN')""",
             timeout=10000,
         )

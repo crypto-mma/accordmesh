@@ -20,22 +20,22 @@
   },
   "artifacts_sha256": {
     "agent-manifest.json": "52e486c236979ed043e2268af21a4042e99494d4aa50cfdf7fa08cb77816e484",
-    "accord_steward.network.json": "5d7fbd97e69274337cbc3ad2f239f53f22badafecec7c474697bd396e1c0799e"
+    "accord_steward.network.json": "d3fa5291a6ca80bb3320014c537b75392c16f830f4e56e4df643cf599e21d113"
   },
-  "issued_at": "2026-12-12T00:43:52.506Z",
+  "issued_at": "2026-12-13T00:39:02.368Z",
   "proof": {
     "type": "WebCryptoECDSAP256",
-    "claims_sha256": "2cf86da0752b33e1b15d2374617e256ce01597f6ec163b27c3b4f37650ad04ae",
+    "claims_sha256": "1e27992511b953b5e87af138ea56297438d01130dea402b4a8578ad2f4ae3740",
     "public_key_jwk": {
       "key_ops": [
         "verify"
       ],
       "ext": true,
       "kty": "EC",
-      "x": "y_38_sbnUzN4bQF7NJDBEw7bvftTZMLxKaASX98mBpo",
-      "y": "PsvUnW3Yd5O1r1pnOK4SQziZJuNMBemo6KgpCB377eg",
+      "x": "CFRSl3IYflJ5dko1RsVKXGS7A_nx6iXKGmLl6ayPbIw",
+      "y": "v4QNGlMM-EoKgc00e_iWPLH4FyiKQrDkSdvwTt0olts",
       "crv": "P-256"
     },
-    "signature_base64": "u4UobDFX/PepyqdbNSpHDGgPiGSiVL12oxnGkiOBay4wzS5WfymZdOJxLiQUQkvhfCr/dOgeCzAfgY7nNYaYDA=="
+    "signature_base64": "U9FMpholXSqogkVS3/brRfHVguDE3SW/RxSjmqe7U4bFJKQTWP7/9MpFjWqChTCHDe4b4kzW2sCquzg7LzWdnw=="
   }
 }
