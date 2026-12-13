@@ -1,0 +1,191 @@
+{
+ "segments": [
+  {
+   "id": "ask",
+   "kind": "live",
+   "start": 0,
+   "end": 24
+  },
+  {
+   "id": "catch",
+   "kind": "live",
+   "start": 24,
+   "end": 40
+  },
+  {
+   "id": "negotiate",
+   "kind": "live",
+   "start": 40,
+   "end": 60
+  },
+  {
+   "id": "run5-seal",
+   "kind": "still",
+   "start": 60,
+   "end": 67.5,
+   "image": "docs/evidence/live-llm-run/run5-01-seal-dialog.png",
+   "crop": [
+    380,
+    355,
+    525,
+    530
+   ],
+   "title": "The model locks the pick",
+   "note": "The call returns at once. The page asks the visitor to seal."
+  },
+  {
+   "id": "run5-cards",
+   "kind": "still",
+   "start": 67.5,
+   "end": 75,
+   "image": "docs/evidence/live-llm-run/run5-02-hold-messages-cards.png",
+   "crop": [
+    790,
+    760,
+    375,
+    477
+   ],
+   "title": "Three hold messages",
+   "note": "Each one waits for its own consent card."
+  },
+  {
+   "id": "run5-window",
+   "kind": "still",
+   "start": 75,
+   "end": 82.5,
+   "image": "docs/evidence/live-llm-run/run5-03-venue-hold-window.png",
+   "crop": [
+    0,
+    0,
+    1180,
+    430
+   ],
+   "title": "The hold opens on the vendor's site",
+   "note": "Name and email are typed there, not on the hub."
+  },
+  {
+   "id": "run5-verified",
+   "kind": "still",
+   "start": 82.5,
+   "end": 90,
+   "image": "docs/evidence/live-llm-run/run5-04-three-holds-verified.png",
+   "crop": [
+    20,
+    340,
+    720,
+    420
+   ],
+   "title": "Three holds, re-checked by the hub",
+   "note": "Each floor proof is valid. No floor price was sent."
+  },
+  {
+   "id": "receipt",
+   "kind": "live",
+   "start": 90,
+   "end": 108
+  },
+  {
+   "id": "end",
+   "kind": "card",
+   "start": 108,
+   "end": 113
+  }
+ ],
+ "cues": [
+  [
+   0.0,
+   4.0,
+   "Three small businesses. Three websites. One event."
+  ],
+  [
+   4.0,
+   9.0,
+   "Before any contact, the hub shows a consent card."
+  ],
+  [
+   9.0,
+   14.5,
+   "The message is short. No budget, no notes, no key."
+  ],
+  [
+   14.5,
+   19.5,
+   "Each vendor answers from its own site, with a checked signature."
+  ],
+  [
+   19.5,
+   24.0,
+   "Then the hub adds what each choice costs the others."
+  ],
+  [
+   24.0,
+   30.0,
+   "The cheapest room is not the cheapest event. It adds $420."
+  ],
+  [
+   30.0,
+   35.0,
+   "Code, not the model, ranks every combination."
+  ],
+  [
+   35.0,
+   40.0,
+   "Move a slider, and the best pick changes."
+  ],
+  [
+   40.0,
+   46.0,
+   "Next, the hub asks the vendors to remove that extra cost."
+  ],
+  [
+   46.0,
+   52.0,
+   "The venue lends a room, so the caterer drops its fee. AV says no."
+  ],
+  [
+   52.0,
+   60.0,
+   "One counter-offer round. The total drops from $3,030 to $2,769."
+  ],
+  [
+   60.0,
+   67.5,
+   "A recorded run with a free AI model. It locks the pick; the page asks to seal."
+  ],
+  [
+   67.5,
+   75.0,
+   "The model sends three hold messages, each behind a consent card."
+  ],
+  [
+   75.0,
+   82.5,
+   "Each hold is confirmed on the vendor's own site. Name and email stay there."
+  ],
+  [
+   82.5,
+   90.0,
+   "The hub re-checks all three. Each vendor proves its lowest price fits, without showing it."
+  ],
+  [
+   90.0,
+   96.0,
+   "Back live: the visitor seals a signed receipt."
+  ],
+  [
+   96.0,
+   102.0,
+   "Change one byte in a copy, and the check rejects it."
+  ],
+  [
+   102.0,
+   108.0,
+   "The original still checks as valid."
+  ],
+  [
+   108.0,
+   113.0,
+   "Five independent websites. Open source. Try it live."
+  ]
+ ]
+}

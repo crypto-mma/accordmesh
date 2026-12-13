@@ -1,0 +1,80 @@
+1
+00:00:00,000 --> 00:00:04,000
+Three small businesses. Three websites. One event.
+
+2
+00:00:04,000 --> 00:00:09,000
+Before any contact, the hub shows a consent card.
+
+3
+00:00:09,000 --> 00:00:14,500
+The message is short. No budget, no notes, no key.
+
+4
+00:00:14,500 --> 00:00:19,500
+Each vendor answers from its own site, with a checked signature.
+
+5
+00:00:19,500 --> 00:00:24,000
+Then the hub adds what each choice costs the others.
+
+6
+00:00:24,000 --> 00:00:30,000
+The cheapest room is not the cheapest event. It adds $420.
+
+7
+00:00:30,000 --> 00:00:35,000
+Code, not the model, ranks every combination.
+
+8
+00:00:35,000 --> 00:00:40,000
+Move a slider, and the best pick changes.
+
+9
+00:00:40,000 --> 00:00:46,000
+Next, the hub asks the vendors to remove that extra cost.
+
+10
+00:00:46,000 --> 00:00:52,000
+The venue lends a room, so the caterer drops its fee. AV says
+no.
+
+11
+00:00:52,000 --> 00:01:00,000
+One counter-offer round. The total drops from $3,030 to $2,769.
+
+12
+00:01:00,000 --> 00:01:07,500
+A recorded run with a free AI model. It locks the pick; the page
+asks to seal.
+
+13
+00:01:07,500 --> 00:01:15,000
+The model sends three hold messages, each behind a consent card.
+
+14
+00:01:15,000 --> 00:01:22,500
+Each hold is confirmed on the vendor's own site. Name and email
+stay there.
+
+15
+00:01:22,500 --> 00:01:30,000
+The hub re-checks all three. Each vendor proves its lowest price
+fits, without showing it.
+
+16
+00:01:30,000 --> 00:01:36,000
+Back live: the visitor seals a signed receipt.
+
+17
+00:01:36,000 --> 00:01:42,000
+Change one byte in a copy, and the check rejects it.
+
+18
+00:01:42,000 --> 00:01:48,000
+The original still checks as valid.
+
+19
+00:01:48,000 --> 00:01:53,000
+Five independent websites. Open source. Try it live.
+

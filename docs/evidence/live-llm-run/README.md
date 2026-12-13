@@ -277,6 +277,13 @@ What still needed help: the model needed one extra visitor message to send the h
 lock (it listed them instead of sending them), and in turn 3 it told the visitor to "seal" a
 receipt that the page had already sealed on the visitor's click.
 
+Fixed after run 5 (not yet checked with a model): `website_lock_coalition_bundle` now returns
+`next: "In this same turn, send each holdMessages message, unchanged, once to the partner it
+names. Do not only list them."` and a status saying the page itself asks for the seal; the
+workspace state gains `receipt` ("sealed by the visitor on this page; do not ask them to seal
+it again"). The concierge asks the broker to lock and send the holds in one request. The site
+test checks both fields on the keyless path.
+
 ## What this shows, and what it does not
 
 - Shown: a real model, on the visitor's key, decided the steps, wrote its own vendor requests
