@@ -174,4 +174,5 @@ Each site directory is a separate Vercel project with its own HTTPS origin. The 
 
 ## Demo video
 
-- **English captions:** [docs/media/accordmesh-demo.en.srt](docs/media/accordmesh-demo.en.srt). The cut is screen-recorded on the five live origins: the keyless flow, then the Run 5 AI-path evidence (three vendor holds, the hub's re-check and floor proofs, and a tampered receipt being caught).
+- **Watch on YouTube (1:57, 1080p):** <https://youtu.be/IRXuUAEjMaE>
+- **English captions:** [docs/media/accordmesh-demo.en.srt](docs/media/accordmesh-demo.en.srt). The cut opens with a 4.5 s visual hook, then shows the live five-origin keyless flow and the Run 5 AI-path evidence (three vendor holds, the hub's re-check and floor proofs, and a tampered receipt being caught).
