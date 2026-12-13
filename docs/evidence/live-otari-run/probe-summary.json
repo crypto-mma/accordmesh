@@ -1,0 +1,121 @@
+{
+  "recordedAtUtc": "2026-12-13T15:19:57.997200Z",
+  "provider": "Mozilla Otari",
+  "otariAccountEmail": "jdaiaiaiai@gmail.com",
+  "routerBaseUrl": "https://api.otari.ai/api/v1",
+  "modelsEndpoint": {
+    "httpStatus": 200,
+    "latencyMs": 1443,
+    "totalModels": 370,
+    "toolCapableChatModels": 181,
+    "sampledModels": [
+      {
+        "id": "alibaba/qwen3.8-flash",
+        "type": "chat",
+        "inputPricePerMillionUsd": 0.09,
+        "outputPricePerMillionUsd": 0.28,
+        "supportsTools": true,
+        "reasoning": {
+          "supported_efforts": [
+            "low",
+            "medium",
+            "xhigh"
+          ]
+        }
+      },
+      {
+        "id": "openai/gpt-oss-120b",
+        "type": "chat",
+        "inputPricePerMillionUsd": 0.09,
+        "outputPricePerMillionUsd": 0.47,
+        "supportsTools": true,
+        "reasoning": {
+          "supported_efforts": [
+            "low",
+            "medium",
+            "high"
+          ]
+        }
+      },
+      {
+        "id": "ternary-bonsai-27b",
+        "type": "chat",
+        "inputPricePerMillionUsd": 0.0,
+        "outputPricePerMillionUsd": 0.0,
+        "supportsTools": false,
+        "reasoning": null
+      }
+    ]
+  },
+  "corsPreflight": {
+    "origin": "https://accordmesh-hub.vercel.app",
+    "httpStatus": 200,
+    "headers": {
+      "access-control-allow-origin": "*",
+      "access-control-allow-methods": "GET, POST, OPTIONS",
+      "access-control-max-age": "600",
+      "access-control-allow-headers": "authorization,content-type"
+    }
+  },
+  "initialSmokeCompletion": {
+    "completionId": "chatcmpl-832c16fd52cef76d",
+    "model": "openai/gpt-oss-120b",
+    "totalTokens": 86,
+    "costUsd": 1.4e-05,
+    "observation": "Tight max_tokens was consumed by reasoning tokens, leaving assistant message content null."
+  },
+  "postBalanceCompletionProbes": [
+    {
+      "model": "alibaba/qwen3.8-flash",
+      "httpStatus": 402,
+      "latencyMs": 714,
+      "code": "insufficient_funds",
+      "detail": "Insufficient funds ($0.00) to serve this request. Add funds at https://otari.ai/dashboard/organization/billing?region=us&organization=[REDACTED_ORG]."
+    },
+    {
+      "model": "openai/gpt-oss-120b",
+      "httpStatus": 402,
+      "latencyMs": 649,
+      "code": "insufficient_funds",
+      "detail": "Insufficient funds ($0.00) to serve this request. Add funds at https://otari.ai/dashboard/organization/billing?region=us&organization=[REDACTED_ORG]."
+    },
+    {
+      "model": "ternary-bonsai-27b",
+      "httpStatus": 402,
+      "latencyMs": 640,
+      "code": "insufficient_funds",
+      "detail": "Insufficient funds ($0.00) to serve this request. Add funds at https://otari.ai/dashboard/organization/billing?region=us&organization=[REDACTED_ORG]."
+    }
+  ],
+  "liveBrowserCheck": {
+    "hubOrigin": "https://accordmesh-hub.vercel.app",
+    "otariManageLinkVisibleOnKeyPaste": true,
+    "autoDetectedRouter": "https://api.otari.ai/api/v1",
+    "autoDetectedModel": "alibaba/qwen3.8-flash",
+    "otariBrowserRequests": [
+      {
+        "method": "GET",
+        "url": "https://api.otari.ai/api/v1/models",
+        "hasAuth": true,
+        "httpStatus": 200
+      },
+      {
+        "method": "GET",
+        "url": "https://api.otari.ai/api/v1/models",
+        "hasAuth": true,
+        "httpStatus": 200
+      },
+      {
+        "method": "POST",
+        "url": "https://api.otari.ai/api/v1/chat/completions",
+        "hasAuth": true,
+        "httpStatus": 402
+      }
+    ],
+    "vendorRequestsDuringOtari402": 0,
+    "vendorRequestsWithAuthHeader": 0,
+    "cspErrors": [],
+    "domLeakedKey": false,
+    "lastVisibleChatMessage": "\u26a0\ufe0f The AI provider at api.otari.ai refused the request (HTTP 402). It said: \"Insufficient funds ($0.00) to serve this request.\""
+  }
+}
