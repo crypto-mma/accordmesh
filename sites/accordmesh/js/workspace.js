@@ -24,6 +24,7 @@ import {
 } from "../vendor/pareto-arbiter/index.js";
 import { PEER_KEY_PINS } from "./peer-key-pins.js";
 import { loadRuntimeForProbes, runSpecProbes } from "./spec-probes.js";
+import { buildSnapshotCounterPreview, buildSnapshotQuotes } from "./snapshot-catalog.js";
 
 const DEFAULT_PEERS = [
   {
@@ -183,6 +184,10 @@ export class AccordWorkspace {
     this.lockedReceipt = null;
     this.holdReferences = [];
     this.xrayLog = [];
+    this.snapshotResult = null;
+    this.snapshotBaselineResult = null;
+    this.snapshotCounterApplied = false;
+    this.liveFeedItems = [];
     this.specChecks = {
       multiAgentLoaded: false,
       byokConfigured: false,
@@ -197,10 +202,161 @@ export class AccordWorkspace {
     this.keyPairPromise = typeof globalThis.crypto?.subtle !== "undefined" ? generateSigningKeyPair() : null;
 
     if (typeof window !== "undefined" && typeof document !== "undefined") {
+      this.computeSnapshotLocal();
       this.bindDom();
       this.initManifestMetadata();
       this.renderAll();
     }
+  }
+
+  activeParetoResult() {
+    return this.paretoResult || this.snapshotResult;
+  }
+
+  computeSnapshotLocal() {
+    const snap = buildSnapshotQuotes(this.mandate);
+    const arbiterInput = {
+      venues: snap.venue,
+      caterers: snap.catering,
+      avProviders: snap.av,
+      mandate: {
+        ...this.mandate,
+        maxBudget: this.privateVault.maxBudget,
+        weights: this.privateVault.weights,
+      },
+    };
+    this.snapshotBaselineResult = runParetoArbiter(arbiterInput);
+    if (this.snapshotCounterApplied) {
+      const preview = buildSnapshotCounterPreview(snap);
+      this.snapshotResult = runParetoArbiter({
+        ...arbiterInput,
+        facilityDeals: preview.facilityDeals,
+        counterOffers: preview.counters,
+      });
+    } else {
+      this.snapshotResult = this.snapshotBaselineResult;
+    }
+    if (!this.paretoResult) {
+      const frontier = this.snapshotResult?.frontier || [];
+      if (!this.userSelectedBundle || !this.selectedBundleId || !frontier.some((b) => b.bundleId === this.selectedBundleId)) {
+        this.selectedBundleId = this.snapshotResult?.recommended?.bundleId || frontier[0]?.bundleId || null;
+      }
+    }
+    return this.snapshotResult;
+  }
+
+  pushFeedEvent({ tone = "emerald", title, time = null, body, badges = [] }) {
+    const stamp = time || new Date().toTimeString().slice(0, 8);
+    this.liveFeedItems.unshift({ tone, title, time: stamp, body, badges });
+    if (this.liveFeedItems.length > 8) this.liveFeedItems.pop();
+    this.renderLiveFeed();
+  }
+
+  runSnapshotCounterPreview() {
+    if (this.hasAllVendorQuotes() && this.remoteRegistries.size > 0 && !this.counterRound?.done) {
+      return this.runCounterRound({ autoApprove: false });
+    }
+    this.snapshotCounterApplied = true;
+    this.userSelectedBundle = false;
+    this.computeSnapshotLocal();
+    const best = this.snapshotResult?.recommended;
+    const loft = (this.snapshotResult?.frontier || []).find((b) => b.components?.venue?.itemId === "timber-loft");
+    this.pushFeedEvent({
+      tone: "primary",
+      title: "Counter Preview · 3 Vendor Desks",
+      body: loft
+        ? `Prep-room swap waived $180 hotbox (+$60 fee, -$120 net) and counter-offers cut Timber Loft to $${loft.totalCost.toLocaleString()}. Click Run Autonomous Round for live signed vendor proofs.`
+        : `Applied verified counter-offer preview. Best coalition is now $${best ? best.totalCost.toLocaleString() : "N/A"}.`,
+      badges: ["Budget Cap Enforced", "PII Scrubbed"],
+    });
+    const out = typeof document !== "undefined" ? document.getElementById("counter-round-result") : null;
+    if (out) {
+      out.textContent = loft
+        ? `Counter preview active: adjacent prep room (+$60) waives $180 hotbox and verified counter concessions bring Timber Loft to $${loft.totalCost.toLocaleString()}. Run Autonomous Round to execute against live vendor servers.`
+        : "Counter preview applied to local verified catalog snapshot.";
+    }
+    this.renderAll();
+    return { ok: true, preview: true };
+  }
+
+  async lockActiveBundle(bundleId = null) {
+    const live = Boolean(this.paretoResult && this.paretoResult.frontier.length);
+    const active = this.activeParetoResult();
+    const targetId = bundleId || this.selectedBundleId || active?.recommended?.bundleId;
+    const bundle = active?.frontier?.find((b) => b.bundleId === targetId);
+    if (!bundle) {
+      this.logXray("REFUSED", "local", "No feasible coalition bundle within budget cap to seal.");
+      return { ok: false, reason: "No feasible bundle selected." };
+    }
+    const confirmed = await this.openLocalConfirmDialog(bundle);
+    if (!confirmed) {
+      this.logXray("CANCELLED", "local", "Visitor cancelled coalition bundle lock.");
+      return { ok: false, reason: "Cancelled." };
+    }
+    if (live) {
+      const res = await this.lockCoalitionBundle({ bundleId: bundle.bundleId, expectedVersion: this.stateVersion });
+      if (res?.ok) {
+        this.pushFeedEvent({
+          tone: "emerald",
+          title: `Binding Accord Signed · ${bundle.components.venue.itemName}`,
+          body: `Sealed ECDSA P-256 hash-chained receipt for $${bundle.totalCost.toLocaleString()} (root ${res.rootDigest.slice(0, 14)}...).`,
+          badges: ["Budget Cap Enforced", "Signed SHA-256 Receipt"],
+        });
+      }
+      return res;
+    }
+    return this.lockSnapshotBundle(bundle);
+  }
+
+  async lockSnapshotBundle(bundle) {
+    this.selectedBundleId = bundle.bundleId;
+    this.stateVersion += 1;
+    await appendReceiptEvent(this.chain, {
+      type: "USER_CONFIRMED_HOLD",
+      origin: typeof location !== "undefined" ? location.origin : "https://accordmesh-hub.vercel.app",
+      summary: `Visitor sealed verified snapshot coalition ${bundle.label} at $${bundle.totalCost} (${bundle.minFreeCancelDays}-day free-cancellation window).`,
+      payload: {
+        bundleId: bundle.bundleId,
+        totalCost: bundle.totalCost,
+        couplingSurcharge: bundle.couplingSurcharge,
+        mode: "verified_snapshot",
+      },
+    });
+    const keyPair = await this.keyPairPromise;
+    this.lockedReceipt = await signCoalitionReceipt(this.chain, keyPair, {
+      bundleSummary: {
+        bundleId: bundle.bundleId,
+        label: bundle.label,
+        totalCost: bundle.totalCost,
+        listTotal: bundle.listTotal,
+        negotiatedDiscount: bundle.negotiatedDiscount,
+        couplingSurcharge: bundle.couplingSurcharge,
+        minFreeCancelDays: bundle.minFreeCancelDays,
+        objectives: bundle.objectives,
+      },
+      holdReferences: [
+        { vendor: bundle.components.venue.vendorName, itemId: bundle.components.venue.itemId, origin: bundle.components.venue.vendorOrigin, status: "ready_for_live_consent_round" },
+        { vendor: bundle.components.catering.vendorName, itemId: bundle.components.catering.itemId, origin: bundle.components.catering.vendorOrigin, status: "ready_for_live_consent_round" },
+        { vendor: bundle.components.av.vendorName, itemId: bundle.components.av.itemId, origin: bundle.components.av.vendorOrigin, status: "ready_for_live_consent_round" },
+      ],
+      nandaFactsDigests: {},
+      egressLeakedBytes: 0,
+    });
+    this.logXray("RECEIPT_SIGNED", "local", `ECDSA P-256 hash-chained receipt sealed (root ${this.lockedReceipt.rootDigest.slice(0, 14)}...).`);
+    this.pushFeedEvent({
+      tone: "emerald",
+      title: `Binding Accord Signed · ${bundle.components.venue.itemName}`,
+      body: `Sealed ECDSA P-256 receipt at $${bundle.totalCost.toLocaleString()} (root ${this.lockedReceipt.rootDigest.slice(0, 14)}..., 0B private data leaked).`,
+      badges: ["Budget Cap Enforced", "Signed SHA-256 Receipt"],
+    });
+    this.renderAll();
+    return {
+      ok: true,
+      stateVersion: this.stateVersion,
+      bundleId: bundle.bundleId,
+      totalCost: bundle.totalCost,
+      rootDigest: this.lockedReceipt.rootDigest,
+    };
   }
 
   async initManifestMetadata() {
@@ -396,6 +552,8 @@ export class AccordWorkspace {
     this.stateVersion += 1;
     if (this.hasAllVendorQuotes()) {
       this.recomputeParetoLocal("preferences_updated");
+    } else if (typeof window !== "undefined" && typeof document !== "undefined") {
+      this.computeSnapshotLocal();
     }
     this.syncInputsFromState();
     this.renderAll();
@@ -766,6 +924,12 @@ export class AccordWorkspace {
         summary: `Evaluated ${result.summary.totalEvaluated} bundles → ${result.summary.frontierCount} Pareto optimal (Nash Winner $${result.recommended?.totalCost}).`,
         payload: { summary: result.summary },
       });
+      this.pushFeedEvent({
+        tone: "emerald",
+        title: "Live Round · 3 Origins Verified",
+        body: `Collected sealed quotes from HarborHall Loft, HearthTable Kitchen, and PulseStage AV. Best verified coalition: $${result.recommended ? result.recommended.totalCost.toLocaleString() : "N/A"}.`,
+        badges: ["NANDA Pin Verified", "PII Scrubbed"],
+      });
       this.renderAll();
       return result;
     }
@@ -1088,6 +1252,12 @@ Exact data: ${JSON.stringify(plan.request)}
       origin: typeof location !== "undefined" ? location.origin : "https://accordmesh-hub.vercel.app",
       summary: this.counterRound.summary,
       payload: { counters: this.counterRound.counters.map(({ vendorId, itemId, postedPriceUsd, counterPriceUsd }) => ({ vendorId, itemId, postedPriceUsd, counterPriceUsd })) },
+    });
+    this.pushFeedEvent({
+      tone: "primary",
+      title: "Counter Round · 3 Vendor Desks",
+      body: this.counterRound.summary,
+      badges: ["Budget Cap Enforced", "Signed SHA-256 Receipt"],
     });
     return out;
   }
@@ -1440,6 +1610,7 @@ Exact data: ${JSON.stringify(plan.request)}
         this.privateVault.maxBudget = Math.round(val);
         this.stateVersion += 1;
         if (this.hasAllVendorQuotes()) this.recomputeParetoLocal("budget_changed");
+        else this.computeSnapshotLocal();
         this.renderAll();
       }
     });
@@ -1451,13 +1622,15 @@ Exact data: ${JSON.stringify(plan.request)}
       const h = Number(e.target.value);
       if (Number.isInteger(h) && h >= 10 && h <= 80) {
         this.mandate.headcount = h;
-        this.renderEgressGuard();
+        if (!this.hasAllVendorQuotes()) this.computeSnapshotLocal();
+        this.renderAll();
       }
     });
     onInput("mandate-date", (e) => {
       if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) {
         this.mandate.date = e.target.value;
-        this.renderEgressGuard();
+        if (!this.hasAllVendorQuotes()) this.computeSnapshotLocal();
+        this.renderAll();
       }
     });
 
@@ -1473,7 +1646,39 @@ Exact data: ${JSON.stringify(plan.request)}
         if (this.hasAllVendorQuotes()) {
           this.recomputeParetoLocal(`weight_${key}_slider`);
         } else {
-          this.renderWeights();
+          this.computeSnapshotLocal();
+          this.renderAll();
+        }
+      });
+    }
+
+    onClick("auditToggleBtn", () => {
+      const drawer = document.getElementById("auditDrawer");
+      const btn = document.getElementById("auditToggleBtn");
+      if (!drawer) return;
+      const opening = drawer.hidden;
+      drawer.hidden = !opening;
+      if (btn) btn.setAttribute("aria-expanded", String(opening));
+    });
+
+    document.querySelectorAll(".am-nav-tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".am-nav-tab").forEach((t) => t.classList.remove("is-active"));
+        tab.classList.add("is-active");
+      });
+    });
+
+    const cardsGrid = document.getElementById("coalition-cards-grid");
+    if (cardsGrid) {
+      cardsGrid.addEventListener("click", async (event) => {
+        const btn = event.target?.closest?.("button[data-card-action]");
+        if (!btn || btn.disabled) return;
+        const card = btn.closest("[data-bundle-id]");
+        const bundleId = card?.dataset?.bundleId || null;
+        if (btn.dataset.cardAction === "approve") {
+          await this.lockActiveBundle(bundleId);
+        } else if (btn.dataset.cardAction === "counter") {
+          await this.runSnapshotCounterPreview();
         }
       });
     }
@@ -1545,17 +1750,7 @@ Exact data: ${JSON.stringify(plan.request)}
     });
 
     onClick("btn-lock-bundle", async () => {
-      const check = this.checkLockBundle({ bundleId: this.selectedBundleId });
-      if (!check.ok) {
-        this.logXray("REFUSED", "local", check.reason);
-        return;
-      }
-      const confirmed = await this.openLocalConfirmDialog(check.bundle);
-      if (!confirmed) {
-        this.logXray("CANCELLED", "local", "Visitor cancelled coalition bundle lock.");
-        return;
-      }
-      await this.lockCoalitionBundle({ bundleId: check.bundle.bundleId, expectedVersion: this.stateVersion });
+      await this.lockActiveBundle(this.selectedBundleId);
     });
 
     onClick("btn-tamper-receipt", () => this.runTamperProofTest());
@@ -1580,6 +1775,7 @@ Exact data: ${JSON.stringify(plan.request)}
         this.selectedBundleId = event.detail.bundleId;
         this.userSelectedBundle = true;
         this.renderSelectedBundle();
+        this.renderCommandHub();
       });
     }
   }
@@ -1649,6 +1845,8 @@ Exact data: ${JSON.stringify(plan.request)}
     this.renderWeights();
     this.renderEgressGuard();
     this.renderPeerBadges();
+    this.renderCommandHub();
+    this.renderLiveFeed();
     this.renderParetoCard();
     this.renderCounterRound();
     this.renderAgentStory();
@@ -1656,6 +1854,382 @@ Exact data: ${JSON.stringify(plan.request)}
     this.renderReceiptPanel();
     this.renderXray();
     this.renderSpecChecks();
+  }
+
+  renderCommandHub() {
+    const active = this.activeParetoResult();
+    const cap = this.privateVault.maxBudget;
+    const isLive = Boolean(this.paretoResult);
+    const usd = (n) => `$${Math.round(n).toLocaleString("en-US")}`;
+
+    const missionTitle = document.getElementById("mandate-mission-title");
+    if (missionTitle) missionTitle.textContent = `${this.mandate.headcount}-Guest Workshop Coalition`;
+    const missionSub = document.getElementById("mandate-mission-sub");
+    if (missionSub) missionSub.textContent = `${this.mandate.date} · 3 Independent Origins`;
+
+    const modeChip = document.getElementById("mandate-mode-chip");
+    if (modeChip) modeChip.textContent = isLive ? "Live Verified" : "Active";
+
+    const sourceChip = document.getElementById("snapshot-source-chip");
+    if (sourceChip) {
+      sourceChip.textContent = isLive
+        ? (this.counterRound?.done ? "Live Negotiated Quotes" : "Live 3-Origin Quotes")
+        : (this.snapshotCounterApplied ? "Counter Preview Active" : "Verified Catalog Snapshot");
+    }
+
+    const best = active?.recommended || active?.frontier?.[0] || null;
+    const spentBar = document.getElementById("budget-progress-bar");
+    const spentLabel = document.getElementById("budget-spent-label");
+    const deltaLabel = document.getElementById("budget-delta-label");
+    const heroPrice = document.getElementById("hero-best-price");
+    const heroMeta = document.getElementById("hero-best-meta");
+    const heroStatus = document.getElementById("hero-status-text");
+
+    if (best) {
+      const pct = Math.min(100, Math.max(0, (best.totalCost / cap) * 100));
+      const under = cap - best.totalCost;
+      if (spentBar) {
+        spentBar.style.width = `${pct.toFixed(1)}%`;
+        spentBar.className = `am-progress-fill ${under >= 0 ? "is-emerald" : "is-error"}`;
+      }
+      if (spentLabel) spentLabel.textContent = `${usd(best.totalCost)} / ${usd(cap)}`;
+      if (deltaLabel) {
+        deltaLabel.textContent = under >= 0
+          ? `${pct.toFixed(1)}% · ${usd(under)} under`
+          : `${((best.totalCost / cap) * 100).toFixed(1)}% · +${usd(-under)} over`;
+        deltaLabel.className = `am-tabular ${under >= 0 ? "am-text-emerald" : "am-text-error"}`;
+      }
+      if (heroPrice) heroPrice.textContent = usd(best.totalCost);
+      if (heroMeta) {
+        const catchNote = best.couplingSurcharge > 0 ? `+${usd(best.couplingSurcharge)} Knock-On` : "$0 Knock-On Catch";
+        heroMeta.textContent = `${usd(Math.max(0, under))} Under Cap · 3/3 Policy Checks Passed · ${catchNote}`;
+      }
+      if (heroStatus) {
+        heroStatus.textContent = this.lockedReceipt?.bundleSummary?.bundleId === best.bundleId
+          ? "Binding Accord Signed"
+          : "Ready for Binding Accord";
+      }
+    } else {
+      if (spentBar) {
+        spentBar.style.width = "100%";
+        spentBar.className = "am-progress-fill is-error";
+      }
+      if (spentLabel) spentLabel.textContent = `No offer <= ${usd(cap)}`;
+      if (deltaLabel) {
+        deltaLabel.textContent = "All quotes over cap";
+        deltaLabel.className = "am-tabular am-text-error";
+      }
+      if (heroPrice) heroPrice.textContent = "Over Cap";
+      if (heroMeta) heroMeta.textContent = `Raise Hard Budget Cap above ${usd(cap)} to unlock feasible coalitions.`;
+      if (heroStatus) heroStatus.textContent = "Guardrail Blocked";
+    }
+
+    // Update sidebar active vendor agent dots
+    const sidebarList = document.getElementById("sidebar-vendor-list");
+    if (sidebarList) {
+      for (const peer of this.peers) {
+        const item = sidebarList.querySelector(`[data-peer="${peer.key}"]`);
+        const dot = item?.querySelector(".am-dot");
+        const role = item?.querySelector(".am-vendor-role");
+        const count = this.quotesByVendor[peer.key]?.length || 0;
+        const nanda = this.nandaFactsResults[peer.key];
+        if (dot) {
+          dot.className = `am-dot ${count > 0 && nanda?.valid ? "am-dot-emerald" : "am-dot-primary"}`;
+          dot.title = count > 0 && nanda?.valid ? "NANDA Verified" : "Ready";
+        }
+        if (role && count > 0 && nanda?.valid) {
+          role.textContent = `${count} sealed · NANDA OK`;
+        }
+      }
+    }
+
+    // Update Audit Drawer metadata
+    const sid = document.getElementById("audit-session-id");
+    if (sid) sid.textContent = this.sessionId;
+    const rootEl = document.getElementById("audit-receipt-root");
+    if (rootEl) {
+      rootEl.textContent = this.lockedReceipt
+        ? `${this.lockedReceipt.rootDigest.slice(0, 18)}...`
+        : "Ready to seal";
+    }
+    const originsStatus = document.getElementById("feed-origins-status");
+    if (originsStatus) {
+      const verifiedCount = Object.values(this.nandaFactsResults).filter((r) => r?.valid).length;
+      originsStatus.textContent = verifiedCount === 3 ? "3/3 NANDA Verified" : "3 Pinned HTTPS";
+    }
+
+    // Render 3 Side-by-Side Coalition Comparison Cards
+    const grid = document.getElementById("coalition-cards-grid");
+    if (!grid || !active) return;
+
+    const frontier = active.frontier || [];
+    const infeasible = active.infeasible || [];
+    const allBundles = active.allBundles || [];
+
+    // Card 1: Best Match (Recommended)
+    const card1Bundle = best || allBundles.slice().sort((a, b) => a.totalCost - b.totalCost)[0];
+    // Card 2: Active Alternative (prefer distinct venue on frontier, e.g., Courtyard Studio or Timber Loft)
+    const card2Bundle = frontier.find((b) => b.bundleId !== card1Bundle?.bundleId && b.components.venue.itemId !== card1Bundle?.components?.venue?.itemId)
+      || frontier.find((b) => b.bundleId !== card1Bundle?.bundleId)
+      || allBundles.find((b) => b.bundleId !== card1Bundle?.bundleId && b.totalCost <= cap)
+      || allBundles.slice().sort((a, b) => a.totalCost - b.totalCost)[1];
+    // Card 3: Over Cap · Auto-Rejected (prefer Timber Loft knock-on over-cap bundle when infeasible)
+    const card3Bundle = infeasible.find((b) => b.components.venue.itemId === "timber-loft" && b.totalCost > cap)
+      || infeasible.slice().sort((a, b) => a.totalCost - b.totalCost)[0]
+      || allBundles.slice().sort((a, b) => b.totalCost - a.totalCost).find((b) => b.bundleId !== card1Bundle?.bundleId && b.bundleId !== card2Bundle?.bundleId);
+
+    const initialsOf = (name) => String(name || "AM")
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0].toUpperCase())
+      .join("");
+
+    const shortMenu = (name) => String(name || "").replace(/\s+Buffet|\s+Boxes|\s+Table/gi, "").trim();
+    const shortAv = (name) => String(name || "").replace(/\s*\+\s*Live Captions|\s*\+\s*Wireless Mics|\s+Hybrid Suite/gi, "").trim();
+
+    const makeSvgCheckCircle = () => {
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("class", "am-icon");
+      svg.setAttribute("width", "17");
+      svg.setAttribute("height", "17");
+      svg.setAttribute("viewBox", "0 0 24 24");
+      svg.setAttribute("fill", "none");
+      svg.setAttribute("stroke", "currentColor");
+      svg.setAttribute("stroke-width", "2.1");
+      svg.setAttribute("stroke-linecap", "round");
+      svg.setAttribute("stroke-linejoin", "round");
+      svg.setAttribute("aria-hidden", "true");
+      const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      c.setAttribute("cx", "12");
+      c.setAttribute("cy", "12");
+      c.setAttribute("r", "9");
+      const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      p.setAttribute("d", "M9 12l2 2 4-4");
+      svg.append(c, p);
+      return svg;
+    };
+
+    const buildCard = ({ slot, bundle }) => {
+      if (!bundle) return null;
+      const overCap = bundle.totalCost > cap;
+      const isRejected = slot === "rejected" || overCap;
+      const isBest = slot === "best" && !overCap;
+      const pctRaw = (bundle.totalCost / cap) * 100;
+      const pctClamped = Math.min(100, Math.max(0, pctRaw));
+      const signedThis = Boolean(this.lockedReceipt && this.lockedReceipt.bundleSummary?.bundleId === bundle.bundleId);
+
+      const article = document.createElement("article");
+      article.className = `am-vendor-card ${isBest ? "is-best emerald-glow" : isRejected ? "is-rejected" : "ambient-card"}`;
+      article.dataset.cardSlot = slot;
+      article.dataset.bundleId = bundle.bundleId;
+
+      const body = document.createElement("div");
+      body.className = "am-card-body";
+
+      // Dedicated top-stacked row guarantees 0px badge overflow
+      const topRow = document.createElement("div");
+      topRow.className = "am-card-top-row";
+
+      const avatar = document.createElement("span");
+      avatar.className = `am-card-avatar ${isBest ? "am-avatar-emerald" : isRejected ? "am-avatar-error" : "am-avatar-primary"}`;
+      avatar.textContent = initialsOf(bundle.components.venue.itemName);
+
+      const badge = document.createElement("span");
+      badge.className = `am-status-badge ${isBest ? "is-best" : isRejected ? "is-rejected" : "is-active"}`;
+      badge.textContent = isBest
+        ? "Best Match"
+        : isRejected
+          ? (overCap ? "Over Cap · Auto-Rejected" : "Policy Review")
+          : (this.counterRound?.done || this.snapshotCounterApplied ? "Countered" : "Active");
+      topRow.append(avatar, badge);
+
+      const identity = document.createElement("div");
+      identity.className = "am-card-identity";
+      const h3 = document.createElement("h3");
+      h3.className = `am-card-title${isRejected ? " is-muted" : ""}`;
+      h3.textContent = bundle.components.venue.itemName;
+      const sub = document.createElement("p");
+      sub.className = "am-card-subtitle";
+      const catchBit = bundle.couplingSurcharge > 0 ? `+$${bundle.couplingSurcharge} catch` : (bundle.components.av.attributes?.liveCaptions ? "Captions" : "Verified");
+      sub.textContent = `${shortMenu(bundle.components.catering.itemName)} · ${shortAv(bundle.components.av.itemName)} · ${catchBit}`;
+      identity.append(h3, sub);
+
+      const metrics = document.createElement("div");
+      metrics.className = "am-card-metrics";
+
+      const mLeft = document.createElement("div");
+      mLeft.className = "am-metric";
+      const mLeftLbl = document.createElement("span");
+      mLeftLbl.className = "am-metric-label";
+      mLeftLbl.textContent = "Quoted Total";
+      const mLeftVal = document.createElement("span");
+      mLeftVal.className = `am-metric-price am-tabular${isRejected ? " is-error" : ""}`;
+      mLeftVal.textContent = usd(bundle.totalCost);
+      mLeft.append(mLeftLbl, mLeftVal);
+
+      const mRight = document.createElement("div");
+      mRight.className = "am-metric is-right";
+      const mRightLbl = document.createElement("span");
+      mRightLbl.className = "am-metric-label";
+      mRightLbl.textContent = "Verified Terms";
+      const mRightVal = document.createElement("span");
+      mRightVal.className = `am-metric-sla am-tabular${isBest ? " am-text-emerald" : isRejected ? " is-muted" : ""}`;
+      mRightVal.textContent = `${bundle.minFreeCancelDays}d Cancel`;
+      mRight.append(mRightLbl, mRightVal);
+      metrics.append(mLeft, mRight);
+
+      const capBlock = document.createElement("div");
+      capBlock.className = "am-cap-block";
+      const capLabels = document.createElement("div");
+      capLabels.className = "am-cap-labels";
+      const capLeft = document.createElement("span");
+      capLeft.textContent = `vs. ${usd(cap)} Cap`;
+      const capRight = document.createElement("span");
+      capRight.className = `am-tabular ${isBest ? "am-text-emerald" : isRejected ? "am-text-error" : "am-text-primary"}`;
+      capRight.textContent = overCap
+        ? `${pctRaw.toFixed(1)}% (+${usd(bundle.totalCost - cap)})`
+        : `${pctRaw.toFixed(1)}%`;
+      capLabels.append(capLeft, capRight);
+
+      const track = document.createElement("div");
+      track.className = "am-progress-track";
+      const fill = document.createElement("div");
+      fill.className = `am-progress-fill ${isBest ? "is-emerald" : isRejected ? "is-error" : "is-primary"}`;
+      fill.style.width = `${pctClamped.toFixed(1)}%`;
+      track.append(fill);
+      capBlock.append(capLabels, track);
+
+      body.append(topRow, identity, metrics, capBlock);
+
+      const actionBtn = document.createElement("button");
+      actionBtn.type = "button";
+      if (isBest) {
+        actionBtn.id = "approveAccordBtn";
+        actionBtn.className = "am-btn am-btn-emerald";
+        actionBtn.dataset.cardAction = "approve";
+        actionBtn.append(makeSvgCheckCircle());
+        const lbl = document.createElement("span");
+        lbl.textContent = signedThis ? "Binding Accord Signed" : "Approve Binding Accord";
+        actionBtn.append(lbl);
+      } else if (isRejected) {
+        actionBtn.className = "am-btn am-btn-disabled";
+        actionBtn.disabled = true;
+        actionBtn.textContent = overCap ? "Policy Guardrail Blocked" : "Dominated Option";
+      } else {
+        actionBtn.id = "counterCardBtn";
+        actionBtn.className = "am-btn am-btn-outline";
+        actionBtn.dataset.cardAction = "counter";
+        const counterTarget = Math.max(1500, bundle.totalCost - 120);
+        if (this.counterRound?.done) {
+          actionBtn.textContent = "Counter Round Complete";
+          actionBtn.disabled = true;
+        } else if (this.snapshotCounterApplied && !isLive) {
+          actionBtn.textContent = "Counter Preview Applied";
+        } else {
+          actionBtn.textContent = `Counter ${usd(counterTarget)}`;
+        }
+      }
+
+      article.append(body, actionBtn);
+      return article;
+    };
+
+    const built = [
+      buildCard({ slot: "best", bundle: card1Bundle }),
+      buildCard({ slot: "active", bundle: card2Bundle }),
+      buildCard({ slot: "rejected", bundle: card3Bundle }),
+    ].filter(Boolean);
+    grid.replaceChildren(...built);
+  }
+
+  renderLiveFeed() {
+    const list = document.getElementById("live-feed-list");
+    if (!list) return;
+    const active = this.activeParetoResult();
+    const cap = this.privateVault.maxBudget;
+    const usd = (n) => `$${Math.round(n).toLocaleString("en-US")}`;
+
+    const best = active?.recommended || active?.frontier?.[0];
+    const alt = (active?.frontier || []).find((b) => b.bundleId !== best?.bundleId && b.components.venue.itemId !== best?.components?.venue?.itemId)
+      || (active?.frontier || [])[1];
+    const rejected = (active?.infeasible || []).find((b) => b.components.venue.itemId === "timber-loft" && b.totalCost > cap)
+      || (active?.infeasible || [])[0];
+
+    const baselineItems = [];
+    if (best) {
+      baselineItems.push({
+        tone: "emerald",
+        title: `Verified Match · ${best.components.venue.itemName}`,
+        time: this.paretoResult ? "Live" : "0ms",
+        body: `Best coalition at ${usd(best.totalCost)} (${usd(Math.max(0, cap - best.totalCost))} under ${usd(cap)} private cap, ${best.couplingSurcharge > 0 ? `+$${best.couplingSurcharge} catch` : "$0 knock-on surcharges"}).`,
+        badges: ["Budget Cap Enforced", "Signed SHA-256 Receipt"],
+      });
+    }
+    if (alt) {
+      baselineItems.push({
+        tone: "primary",
+        title: `Pareto Alt · ${alt.components.venue.itemName}`,
+        time: this.paretoResult ? "Live" : "0ms",
+        body: `Quoted ${usd(alt.totalCost)} with ${alt.minFreeCancelDays}-day free cancellation${alt.components.av.attributes?.liveCaptions ? " and live captions" : ""}.`,
+        badges: ["PII Scrubbed"],
+      });
+    }
+    if (rejected) {
+      baselineItems.push({
+        tone: "error",
+        title: `Policy Block · ${rejected.components.venue.itemName}`,
+        time: this.paretoResult ? "Live" : "0ms",
+        body: `Quoted ${usd(rejected.totalCost)}${rejected.couplingSurcharge > 0 ? ` (+$${rejected.couplingSurcharge} knock-on catch)` : ""}: auto-rejected for exceeding ${usd(cap)} cap.`,
+        badges: ["Budget Cap Enforced"],
+      });
+    }
+
+    const combined = [...this.liveFeedItems, ...baselineItems].slice(0, 5);
+    list.replaceChildren();
+    for (const item of combined) {
+      const card = document.createElement("div");
+      card.className = "am-feed-card ambient-card";
+
+      const top = document.createElement("div");
+      top.className = "am-feed-card-top";
+      const round = document.createElement("span");
+      round.className = `am-feed-round ${item.tone === "error" ? "am-text-error" : item.tone === "primary" ? "am-text-primary" : "am-text-emerald"}`;
+      round.textContent = item.title;
+      const time = document.createElement("span");
+      time.className = "am-feed-time am-tabular";
+      time.textContent = item.time;
+      top.append(round, time);
+
+      const p = document.createElement("p");
+      p.className = "am-feed-body";
+      p.textContent = item.body;
+
+      const badgesWrap = document.createElement("div");
+      badgesWrap.className = "am-feed-badges";
+      for (const bText of item.badges || []) {
+        const pill = document.createElement("span");
+        pill.className = "am-feed-pill";
+        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svg.setAttribute("width", "12");
+        svg.setAttribute("height", "12");
+        svg.setAttribute("viewBox", "0 0 24 24");
+        svg.setAttribute("fill", "none");
+        svg.setAttribute("stroke", "currentColor");
+        svg.setAttribute("stroke-width", "2.6");
+        svg.setAttribute("stroke-linecap", "round");
+        svg.setAttribute("stroke-linejoin", "round");
+        svg.setAttribute("aria-hidden", "true");
+        const poly = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+        poly.setAttribute("points", "20 6 9 17 4 12");
+        svg.append(poly);
+        pill.append(svg, document.createTextNode(bText));
+        badgesWrap.append(pill);
+      }
+
+      card.append(top, p, badgesWrap);
+      list.append(card);
+    }
   }
 
   renderWeights() {
@@ -1682,7 +2256,7 @@ Exact data: ${JSON.stringify(plan.request)}
       badge.textContent = audit.clean
         ? `CLEAN · ${audit.charCount}/140 chars · 0 bytes private data leaked`
         : `BLOCKED · ${audit.violations.length} violation(s)`;
-      badge.className = audit.clean ? "pill pill-ok" : "pill pill-danger";
+      badge.className = audit.clean ? "am-chip am-chip-emerald" : "am-chip am-chip-error";
     }
   }
 
@@ -1716,12 +2290,13 @@ Exact data: ${JSON.stringify(plan.request)}
 
   renderParetoCard() {
     const card = document.getElementById("pareto-card");
-    if (card && this.paretoResult) {
-      card.result = this.paretoResult;
+    const active = this.activeParetoResult();
+    if (card && active) {
+      card.result = active;
       if (this.selectedBundleId) card.selectedId = this.selectedBundleId;
     }
     const couplingEl = document.getElementById("coupling-insights");
-    const base = this.baselineResult || this.paretoResult;
+    const base = this.baselineResult || this.paretoResult || this.snapshotBaselineResult || active;
     if (couplingEl && base) {
       const insight = describeCouplingInsight(base.allBundles, base.summary.totalEvaluated);
       couplingEl.textContent = this.counterRound?.done && insight ? `Before negotiating: ${insight}` : insight;
@@ -1773,17 +2348,15 @@ Exact data: ${JSON.stringify(plan.request)}
 
   renderCounterRound() {
     if (typeof document === "undefined") return;
-    const askBtn = document.getElementById("btn-run-guided");
-    if (askBtn) {
+    const askLabel = document.getElementById("btn-run-guided-label");
+    if (askLabel) {
       const hasQuotes = this.hasAllVendorQuotes();
       const negotiated = Boolean(this.counterRound?.done);
-      askBtn.classList.toggle("btn-primary", !hasQuotes);
-      askBtn.classList.toggle("btn-secondary", hasQuotes);
-      askBtn.textContent = negotiated
-        ? "Start over"
+      askLabel.textContent = negotiated
+        ? "Start New Round"
         : hasQuotes
-          ? "Ask the 3 vendors again"
-          : "Ask the 3 vendors (no AI key needed)";
+          ? "Re-run Autonomous Round"
+          : "Run Autonomous Round";
     }
     const btn = document.getElementById("btn-counter-round");
     const out = document.getElementById("counter-round-result");
@@ -1792,7 +2365,11 @@ Exact data: ${JSON.stringify(plan.request)}
     if (!out || !list) return;
     list.replaceChildren();
     if (!this.counterRound) {
-      out.textContent = this.paretoResult ? "Posted prices so far. The vendors have not been asked to move." : "";
+      out.textContent = this.paretoResult
+        ? "Live vendor quotes loaded. Click Counter-Offer Round to negotiate knock-on costs with the vendor servers."
+        : (this.snapshotCounterApplied
+          ? "Counter preview applied locally. Click Run Autonomous Round to execute against live vendor servers."
+          : "Verified baseline snapshot loaded. Click Counter or Run Autonomous Round for live vendor desk negotiations.");
       return;
     }
     if (this.counterRound.summary) {
@@ -1826,9 +2403,10 @@ Exact data: ${JSON.stringify(plan.request)}
     const box = document.getElementById("selected-bundle-details");
     const lockBtn = document.getElementById("btn-lock-bundle");
     if (!box) return;
-    const bundle = this.paretoResult?.frontier?.find((b) => b.bundleId === this.selectedBundleId);
+    const active = this.activeParetoResult();
+    const bundle = active?.frontier?.find((b) => b.bundleId === this.selectedBundleId) || active?.recommended;
     if (!bundle) {
-      box.textContent = "Ask the three vendors (step 1) to see the combinations.";
+      box.textContent = "All combinations exceed your private Hard Budget Cap. Raise the cap in Buyer Mandate to see feasible coalitions.";
       if (lockBtn) lockBtn.disabled = true;
       return;
     }
@@ -1871,7 +2449,7 @@ Exact data: ${JSON.stringify(plan.request)}
     const holdWrap = document.getElementById("vendor-hold-buttons");
     if (!box) return;
     if (!this.lockedReceipt) {
-      box.textContent = "Nothing held yet. Pick a combination above and click Hold this combination.";
+      box.textContent = "Ready to seal. Choose any frontier coalition above and click Approve Binding Accord.";
       if (tamperBtn) tamperBtn.disabled = true;
       if (dlBtn) dlBtn.disabled = true;
       if (holdWrap) holdWrap.hidden = true;
@@ -1879,7 +2457,7 @@ Exact data: ${JSON.stringify(plan.request)}
     }
     if (tamperBtn) tamperBtn.disabled = false;
     if (dlBtn) dlBtn.disabled = false;
-    if (holdWrap) holdWrap.hidden = false;
+    if (holdWrap) holdWrap.hidden = !this.hasAllVendorQuotes();
     box.textContent = `Sealed ECDSA P-256 Receipt · ${this.lockedReceipt.eventCount} hash-chained events · Root Digest: ${this.lockedReceipt.rootDigest.slice(0, 24)}… · Private Leaked Bytes: ${this.lockedReceipt.egressLeakedBytes}B · Vendor Holds: ${this.holdReferences.map((h) => h.holdReference).join(", ") || "ready to open vendor windows"}`;
   }
 

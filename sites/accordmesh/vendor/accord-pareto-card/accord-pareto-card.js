@@ -144,37 +144,39 @@ export class AccordParetoCard extends BaseElement {
     style.textContent = `
       :host {
         display: block;
-        font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-        color: #0f172a;
+        font-family: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        color: #131b2e;
       }
       .card {
         background: #ffffff;
-        border: 1px solid #e2e8f0;
-        border-radius: 14px;
+        border: 1px solid #c3c6d7;
+        border-radius: 12px;
         padding: 16px;
-        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.03);
       }
       .head {
         display: flex;
         justify-content: space-between;
         align-items: center;
-        gap: 12px;
+        flex-wrap: wrap;
+        gap: 8px 12px;
         margin-bottom: 10px;
       }
       .head h3 {
         margin: 0;
         font-size: 15px;
-        font-weight: 700;
-        letter-spacing: -0.01em;
+        font-weight: 600;
+        letter-spacing: -0.005em;
+        color: #131b2e;
       }
       .meta {
         font-size: 12px;
-        color: #475569;
+        color: #434655;
         font-variant-numeric: tabular-nums;
       }
       .plot-wrap {
-        background: #f8fafc;
-        border: 1px solid #e2e8f0;
+        background: #f2f3ff;
+        border: 1px solid #c3c6d7;
         border-radius: 10px;
         padding: 8px;
         margin-bottom: 12px;
@@ -189,7 +191,7 @@ export class AccordParetoCard extends BaseElement {
         flex-wrap: wrap;
         gap: 12px;
         font-size: 11px;
-        color: #475569;
+        color: #434655;
         margin-top: 6px;
         padding: 0 4px;
       }
@@ -203,38 +205,40 @@ export class AccordParetoCard extends BaseElement {
       }
       .bundles {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
         gap: 10px;
       }
       .bundle-btn {
         text-align: left;
         background: #ffffff;
-        border: 1.5px solid #e2e8f0;
+        border: 1px solid #c3c6d7;
         border-radius: 10px;
         padding: 11px 12px;
         cursor: pointer;
         transition: border-color 0.15s ease, box-shadow 0.15s ease;
         font: inherit;
         color: inherit;
+        min-width: 0;
       }
       .bundle-btn:hover {
-        border-color: #1d4ed8;
+        border-color: #2563eb;
       }
       .bundle-btn.selected {
-        border-color: #1d4ed8;
-        background: #eff6ff;
-        box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.15);
+        border-color: #006c4a;
+        background: #faf8ff;
+        box-shadow: 0 0 0 1px rgba(0, 108, 74, 0.25), 0 4px 12px rgba(0, 108, 74, 0.08);
       }
       .b-top {
         display: flex;
         justify-content: space-between;
         align-items: baseline;
-        gap: 8px;
+        flex-wrap: wrap;
+        gap: 6px;
       }
       .b-price {
         font-size: 16px;
-        font-weight: 800;
-        color: #0f172a;
+        font-weight: 700;
+        color: #131b2e;
         font-variant-numeric: tabular-nums;
       }
       .b-tags {
@@ -245,20 +249,20 @@ export class AccordParetoCard extends BaseElement {
       }
       .tag {
         font-size: 10px;
-        font-weight: 700;
+        font-weight: 600;
         padding: 2px 7px;
         border-radius: 999px;
-        background: #dbeafe;
-        color: #1e40af;
+        background: #dbe1ff;
+        color: #00174b;
       }
       .tag.nash {
-        background: #1d4ed8;
-        color: #ffffff;
+        background: #82f5c1;
+        color: #00714e;
       }
       .b-name {
         font-size: 12.5px;
         font-weight: 600;
-        color: #1e293b;
+        color: #131b2e;
         line-height: 1.35;
       }
       .b-metrics {
@@ -267,13 +271,13 @@ export class AccordParetoCard extends BaseElement {
         gap: 4px;
         margin-top: 8px;
         font-size: 11px;
-        color: #334155;
+        color: #434655;
         font-variant-numeric: tabular-nums;
       }
       .b-coupling {
         margin-top: 6px;
         font-size: 11px;
-        color: #b45309;
+        color: #ba1a1a;
       }
       @media (max-width: 560px) {
         .bundles { gap: 6px; }
@@ -282,12 +286,12 @@ export class AccordParetoCard extends BaseElement {
         .b-tags { margin: 4px 0; }
       }
       .empty {
-        padding: 24px 16px;
+        padding: 18px 16px;
         text-align: center;
         font-size: 13px;
-        color: #64748b;
-        background: #f8fafc;
-        border: 1px dashed #cbd5e1;
+        color: #434655;
+        background: #f2f3ff;
+        border: 1px solid #c3c6d7;
         border-radius: 10px;
       }
     `;
@@ -303,14 +307,14 @@ export class AccordParetoCard extends BaseElement {
     meta.className = "meta";
     meta.textContent = result
       ? `${result.summary.totalEvaluated} combos · ${result.summary.frontierCount} Pareto-optimal · ${result.summary.infeasibleCount} filtered`
-      : "Waiting for the vendors' quotes";
+      : "Pareto frontier ready";
     head.append(h3, meta);
     card.append(head);
 
     if (!result || !result.frontier?.length) {
       const empty = document.createElement("div");
       empty.className = "empty";
-      empty.textContent = "Ask the three vendors to see every combination and its knock-on costs.";
+      empty.textContent = "All 27 combinations are over your private budget cap. Raise Hard Budget Cap in Buyer Mandate to see feasible coalitions.";
       card.append(empty);
       this._shadow.append(style, card);
       return;

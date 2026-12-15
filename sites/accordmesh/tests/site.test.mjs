@@ -521,3 +521,45 @@ test("accordmesh: declining facility and counter consent cards sends zero vendor
   assert.match(seenCounterText, /hotbox/);
   assert.match(seenCounterText, /mic pack/);
 });
+
+test("accordmesh: 0ms verified snapshot computes real 27-combo Pareto frontier locally with zero em dashes and Zero-Leak CSP", async () => {
+  const { buildSnapshotQuotes, buildSnapshotCounterPreview } = await import("../js/snapshot-catalog.js");
+  const { runParetoArbiter } = await import("../vendor/pareto-arbiter/index.js");
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  const css = await readFile(new URL("../styles.css", import.meta.url), "utf8");
+
+  assert.equal(html.includes("\u2014"), false, "index.html must contain zero em dashes");
+  assert.equal(css.includes("\u2014"), false, "styles.css must contain zero em dashes");
+  assert.equal(html.includes("Waiting for the vendors' quotes"), false, "no empty waiting placeholder");
+  assert.equal(html.includes("Booting official Open Agentic Web"), false, "no blocking boot placeholder");
+  assert.equal(html.includes("cdn.tailwindcss.com"), false, "Zero-Leak CSP forbids Tailwind CDN");
+  assert.equal(html.includes("fonts.googleapis.com"), false, "Zero-Leak CSP forbids Google Fonts CDN");
+
+  const snap = buildSnapshotQuotes({ date: "2027-01-21", headcount: 40 });
+  const mandate = {
+    headcount: 40,
+    date: "2027-01-21",
+    dietaryRequirements: ["vegan", "halal"],
+    requireWheelchair: true,
+    requireLiveCaptions: true,
+    requireRecording: true,
+    strictAccessibility: false,
+    maxBudget: 3800,
+    weights: { cost: 35, flexibility: 25, fit: 25, eco: 15 },
+  };
+  const base = runParetoArbiter({ venues: snap.venue, caterers: snap.catering, avProviders: snap.av, mandate });
+  assert.equal(base.summary.totalEvaluated, 27);
+  assert.equal(base.recommended.totalCost, 2810);
+  assert.ok(base.infeasible.some((b) => b.components.venue.itemId === "timber-loft" && b.totalCost > 3800));
+
+  const preview = buildSnapshotCounterPreview(snap);
+  const after = runParetoArbiter({
+    venues: snap.venue,
+    caterers: snap.catering,
+    avProviders: snap.av,
+    mandate,
+    facilityDeals: preview.facilityDeals,
+    counterOffers: preview.counters,
+  });
+  assert.ok(after.frontier.some((b) => b.components.venue.itemId === "timber-loft" && b.totalCost < 2810));
+});
