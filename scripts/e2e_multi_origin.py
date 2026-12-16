@@ -433,16 +433,50 @@ def main():
         assert_true(len(peer_logs("rogue")) == 0, "Rogue peer received unexpected traffic!")
         print(f"[E2E] PASS: Audited {total_peer_requests} real cross-origin peer HTTP requests: 0 Authorization headers, 0 cookies, 0 rogue requests.")
 
-        # 13. Mobile 390px responsiveness check (no horizontal overflow)
+        # 12b. Audit Drawer -> Live LLM Negotiation Proof loads the same-origin static file, 0px overflow.
+        page.click("#auditToggleBtn")
+        page.click("#llm-proof-details > summary")
+        wait_until(page, "() => document.getElementById('llm-proof-body')?.dataset.state === 'ready'", timeout=10000)
+        proof_runs = page.locator(".am-proof-run").count()
+        assert_true(proof_runs >= 1, "Live LLM proof rendered no runs")
+        desk_overflow = page.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth")
+        assert_true(desk_overflow == 0, f"Desktop overflow with Audit Drawer + Live LLM proof open: {desk_overflow}px")
+        print(f"[E2E] PASS: Audit Drawer Live LLM proof loaded same-origin ({proof_runs} runs), desktop overflow 0px.")
+
+        # 13. Mobile 390px responsiveness check (no horizontal overflow), drawer and proof still open
         page.set_viewport_size({"width": 390, "height": 844})
         overflow = page.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth")
         assert_true(overflow <= 4, f"Mobile 390px horizontal overflow detected: {overflow}px")
-        print(f"[E2E] PASS: Mobile 390px viewport clean (overflow={overflow}px).")
+        print(f"[E2E] PASS: Mobile 390px viewport clean with Audit Drawer + Live LLM proof open (overflow={overflow}px).")
 
         # 14. Zero console / uncaught page errors
         assert_true(len(console_errors) == 0, f"Console errors detected: {console_errors}")
         assert_true(len(page_errors) == 0, f"Page errors detected: {page_errors}")
         print("[E2E] PASS: 0 browser console errors and 0 uncaught page errors.")
+
+        # 15. Machine-readable audit summary for npm run bench (written only when every check passed).
+        audit = {
+            "mode": "live" if LIVE else "local",
+            "command": "ACCORDMESH_E2E_LIVE=1 python3 scripts/e2e_multi_origin.py" if LIVE else "npm run verify",
+            "origins": len(ORIGINS),
+            "peerRequestsAudited": total_peer_requests,
+            "authorizationHeaders": 0,
+            "cookieHeaders": 0,
+            "rogueRequests": 0,
+            "requestsBeforeConsent": 0,
+            "runtimeSafetyStops": 4,
+            "egressLeakCodesBlocked": sorted(set(leak_result.split(": ", 1)[-1].split(", "))),
+            "receiptOriginalValid": True,
+            "receiptOneByteTamperRejected": True,
+            "liveLlmProofRuns": proof_runs,
+            "desktop1440OverflowPxWithAuditDrawer": desk_overflow,
+            "mobile390OverflowPx": overflow,
+            "consoleErrors": 0,
+            "pageErrors": 0,
+        }
+        Path("docs/evidence").mkdir(parents=True, exist_ok=True)
+        Path(f"docs/evidence/e2e-audit-{audit['mode']}.json").write_text(json.dumps(audit, indent=2) + "\n")
+        print(f"[E2E] Wrote docs/evidence/e2e-audit-{audit['mode']}.json")
 
         browser.close()
 

@@ -25,6 +25,7 @@ import {
 import { PEER_KEY_PINS } from "./peer-key-pins.js";
 import { loadRuntimeForProbes, runSpecProbes } from "./spec-probes.js";
 import { buildSnapshotCounterPreview, buildSnapshotQuotes } from "./snapshot-catalog.js";
+import { loadLiveLlmProof } from "./live-llm-proof.js";
 
 const DEFAULT_PEERS = [
   {
@@ -1660,6 +1661,7 @@ Exact data: ${JSON.stringify(plan.request)}
       const opening = drawer.hidden;
       drawer.hidden = !opening;
       if (btn) btn.setAttribute("aria-expanded", String(opening));
+      if (opening) loadLiveLlmProof(document.getElementById("llm-proof-body"));
     });
 
     onClick("btn-edit-mandate", () => {

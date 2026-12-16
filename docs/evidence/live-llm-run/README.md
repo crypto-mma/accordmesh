@@ -1,4 +1,4 @@
-# Live LLM run record (2026-12-10 to 2026-12-13)
+# Live LLM run record (2026-12-10 to 2026-12-16)
 
 Real agent conversations on the five live origins, with a real model, not the no-key script.
 The OpenRouter key was created through the site's own **Connect with OpenRouter** sign-in
@@ -284,6 +284,74 @@ workspace state gains `receipt` ("sealed by the visitor on this page; do not ask
 it again"). The concierge asks the broker to lock and send the holds in one request. The site
 test checks both fields on the keyless path.
 
+## Run 6 (2026-12-16): lock, seal and three holds in one visitor message
+
+Same browser key and model (`nvidia/nemotron-3.5-super-vl:free`). Before the run, an in-page
+check of the key against OpenRouter's `/api/v1/key` and `/api/v1/credits` returned
+`is_free_tier: true`, `usage: 0` and `total_credits: 0` (no card), so no call could be billed. The
+sites were the ones deployed after run 5, including the lock fix that run 5 could not check. As
+in runs 4 and 5 the three sealed quotes came from the keyless **Run Autonomous Round** button
+(three consent cards, no model call); every later step was the model's.
+
+1. *"The three sealed quotes are already in this workspace. Timber Loft adds $420 at the other
+   vendors. Please try to remove that extra cost first: ask HarborHall for the facility offer in
+   facilityRound.request, then forward its offers to the partners it names."*
+   The model wrote its own request ("Quote for 40 guests on 2027-01-21: timber-loft,
+   NO_KITCHEN_HOTBOX, HIGH_REVERB_ACOUSTIC_PACK. Room price and partner keys."), and HarborHall's
+   agent answered it with `issue_sealed_quote`, not `offer_facility`. The model then said HarborHall
+   named no partners to forward to (`run6-01-quote-instead-of-facility.png`). Cause: the
+   workspace state gives the counter round a prebuilt `message`, but the facility round only raw
+   `request` fields, so the model composed a quote-like request. Runs 4 and 5 did not hit this.
+2. *"Ask HarborHall for a facility offer, not a quote: send it "Facility offer request:
+   timber-loft, 2027-01-21, 40 guests; remove NO_KITCHEN_HOTBOX and HIGH_REVERB_ACOUSTIC_PACK."
+   Then re-read the workspace state and send each facilityRound.forward message, unchanged, to the
+   partner it names."*
+   **HarborHall's agent called `offer_facility`** (prep room $72, drapes $50), and in the same
+   message the broker sent both prebuilt forward messages with their offer hash (`086b6b82...`,
+   `a23cc9a8...`). **HearthTable's server accepted** (the $180 hotbox is waived) and
+   **PulseStage's server declined** the drapes (`run6-02-facility-deal.png`). One slip: the model
+   called Timber Loft at $2,922 the "recommended" bundle; the page's recommendation was still the
+   Atrium combination at $2,810.
+3. *"Yes, run the one counter-offer round now: send counterRound.message, unchanged, once to each
+   of the three vendors, then re-run the arbiter and tell me what changed."*
+   The model sent `counterRound.message` unchanged to all three (three cards approved).
+   **HarborHall's agent called `answer_knock_on_cost` and its server countered Timber Loft at
+   $898** ($122 off). HearthTable's and PulseStage's agents did not call the tool, and the
+   runtime's one-call-per-partner limit refused a second ask ("already consulted for this
+   query"). Timber Loft's cheapest event went from $3,030 to $2,800, as in run 4
+   (`run6-03-counter-round.png`).
+4. *"I'll take the cheapest Timber Loft bundle at $2,800. Lock it, then in this same turn send each
+   holdMessages message, unchanged, once to the vendor it names, and report each hold and
+   floorProofs."*
+   **In this one visitor message** the model called `website_lock_coalition_bundle`, the page
+   asked the visitor to seal (`run6-04-seal-dialog.png`) and sealed on the click (root digest
+   `f686c3fc...`), and the broker sent the three `holdMessages` unchanged (134, 128 and 39
+   characters). Each vendor agent called `place_conditional_hold`, each vendor window opened on its
+   own origin (test name and email typed there, `run6-05-av-hold-window.png`), and each server
+   accepted: HarborHall `HH-270121-1000` ($898 counter plus the $72 prep room), HearthTable
+   `HT-270121-2000` ($990 with the hotbox waiver), PulseStage `PS-270121-3000` ($600). The hub
+   re-checked all three and reported each floor proof valid
+   (`run6-06-lock-and-three-holds-same-turn.png`). This is the step run 5 needed an extra
+   visitor message for, so the post-run-5 lock fix holds on a real model. One slip: the final
+   answer still told the visitor each vendor "will open its own window", after the windows had
+   already been used.
+
+Totals (`npm run bench` reads `run6-trace.json.gz`): 53 model calls, all 53 verified real, none
+failed; 310,103 tokens; $0; no HTTP 429. Calls by origin: hub 32, venue 10, catering 6, AV 5.
+Vendor tools called by vendor agents: `issue_sealed_quote` (turn 1), `offer_facility`, 2
+`consider_facility_offer`, `answer_knock_on_cost` and 3 `place_conditional_hold`. The trace has
+no key, no `Authorization` header, no private note and no organizer name or email. The only
+"3,800" strings in it are four wall-clock timestamps and one bundle total in the model's table,
+not the private limit.
+
+Open gap from this run (not fixed yet): the facility round should get a prebuilt `message`, the
+same way the counter round has one, so the model never composes its own facility request.
+
+The hub's **Audit Drawer → Live LLM Negotiation Proof** shows runs 0 to 6 from
+`sites/accordmesh/evidence/live-llm-proof.json`, which `npm run bench` derives from these traces
+(run IDs, model, calls, tokens, cost, hold references, receipt digest, the trace file's SHA-256,
+and a turn-by-turn transcript for runs 5 and 6).
+
 ## What this shows, and what it does not
 
 - Shown: a real model, on the visitor's key, decided the steps, wrote its own vendor requests
@@ -302,6 +370,9 @@ test checks both fields on the keyless path.
   counter round answered by all three vendor agents, the lock inside the deadline, and holds at
   all three vendors from the hub's own `holdMessages`, each re-checked by the hub with its
   floor proof.
+- Shown on the AI path (run 6): the lock, the visitor's seal and holds at all three vendors in one
+  visitor message, each re-checked by the hub. Still needed: one explicit visitor message to get a
+  facility offer instead of a quote.
 - Not shown on the AI path in one run: the sealed quotes. Runs 3 and 4 showed them on the AI
   path, but a free model with no credits gets about 50 calls a day, and quotes plus the rest
   take more than that, so runs 4 and 5 took the quotes from the keyless button. A free model with no credits fits about 45 to 55 calls

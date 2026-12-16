@@ -563,3 +563,39 @@ test("accordmesh: 0ms verified snapshot computes real 27-combo Pareto frontier l
   });
   assert.ok(after.frontier.some((b) => b.components.venue.itemId === "timber-loft" && b.totalCost < 2810));
 });
+
+test("accordmesh: Audit Drawer Live LLM proof is a clean same-origin static file the drawer fetches once", async () => {
+  const text = await readFile(new URL("../evidence/live-llm-proof.json", import.meta.url), "utf8");
+  // Em dash, local home paths, the builder's account handle, and key-like strings.
+  const forbidden = new RegExp(["\\u2014", ["", "Users", ""].join("/"), ["super", "sw"].join(""), "sk-or-", "Bearer ", "Authorization"].join("|"));
+  assert.equal(forbidden.test(text), false);
+  const proof = JSON.parse(text);
+  const traced = proof.runs.filter((r) => r.traceFile);
+  assert.equal(proof.totals.runsWithTrace, traced.length);
+  assert.equal(proof.totals.verifiedRealModelCalls, traced.reduce((n, r) => n + r.verifiedRealCalls, 0));
+  assert.equal(proof.totals.totalTokens, traced.reduce((n, r) => n + r.totalTokens, 0));
+  assert.equal(proof.totals.costUsd, 0);
+  for (const run of traced) {
+    assert.match(run.traceSha256, /^[0-9a-f]{64}$/);
+    assert.ok(run.model.endsWith(":free"), `${run.runId} used a non-free model`);
+  }
+
+  const { loadLiveLlmProof } = await import("../js/live-llm-proof.js");
+  const calls = [];
+  const body = { dataset: {}, replaceChildren() {} };
+  const fakeFetch = async (url) => {
+    calls.push(url);
+    return { ok: false, status: 404 };
+  };
+  const hadDocument = "document" in globalThis;
+  const previousDocument = globalThis.document;
+  globalThis.document = { createElement: () => ({ append() {}, dataset: {} }) };
+  try {
+    await loadLiveLlmProof(body, fakeFetch);
+  } finally {
+    if (hadDocument) globalThis.document = previousDocument;
+    else delete globalThis.document;
+  }
+  assert.deepEqual(calls, ["./evidence/live-llm-proof.json"]);
+  assert.equal(body.dataset.state, "error");
+});

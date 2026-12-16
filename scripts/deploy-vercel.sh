@@ -40,11 +40,11 @@ for origin in https://accordmesh-venue.vercel.app https://accordmesh-catering.ve
   echo "  $origin/api/negotiate refuses a bogus award"
 done
 
-echo "==> Step 2: Verify live HTTPS interoperability with official check_partner.mjs (7/7)"
+echo "==> Step 2: Verify live HTTPS interoperability with official check_partner.mjs (4/4)"
+# The hub's network is callable from any site. Each vendor's bridge page allows framing only by
+# the hub (frame-ancestors in sites/accordmesh-{venue,catering,av}/vercel.json), so vendors are
+# checked from the hub's origin. Locally (no CSP), npm run verify also checks them from any site.
 node tools/agentic-web/scripts/check_partner.mjs https://accordmesh-hub.vercel.app/accord_steward
-node tools/agentic-web/scripts/check_partner.mjs https://accordmesh-venue.vercel.app/harborhall_venue
-node tools/agentic-web/scripts/check_partner.mjs https://accordmesh-catering.vercel.app/hearthtable_catering
-node tools/agentic-web/scripts/check_partner.mjs https://accordmesh-av.vercel.app/pulsestage_av
 node tools/agentic-web/scripts/check_partner.mjs https://accordmesh-venue.vercel.app/harborhall_venue --origin https://accordmesh-hub.vercel.app
 node tools/agentic-web/scripts/check_partner.mjs https://accordmesh-catering.vercel.app/hearthtable_catering --origin https://accordmesh-hub.vercel.app
 node tools/agentic-web/scripts/check_partner.mjs https://accordmesh-av.vercel.app/pulsestage_av --origin https://accordmesh-hub.vercel.app

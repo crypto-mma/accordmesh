@@ -1,0 +1,24 @@
+{
+  "mode": "local",
+  "command": "npm run verify",
+  "origins": 5,
+  "peerRequestsAudited": 319,
+  "authorizationHeaders": 0,
+  "cookieHeaders": 0,
+  "rogueRequests": 0,
+  "requestsBeforeConsent": 0,
+  "runtimeSafetyStops": 4,
+  "egressLeakCodesBlocked": [
+    "BUDGET_DISCLOSURE",
+    "PII_EMAIL",
+    "PRIVATE_BUDGET_LEAK",
+    "PRIVATE_VIP_NOTE_LEAK"
+  ],
+  "receiptOriginalValid": true,
+  "receiptOneByteTamperRejected": true,
+  "liveLlmProofRuns": 7,
+  "desktop1440OverflowPxWithAuditDrawer": 0,
+  "mobile390OverflowPx": 0,
+  "consoleErrors": 0,
+  "pageErrors": 0
+}

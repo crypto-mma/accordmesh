@@ -867,6 +867,129 @@ body {
   color: var(--on-surface-variant);
 }
 
+/* Live LLM Negotiation Proof (inside the Audit Drawer) */
+.am-proof {
+  margin-top: 8px;
+  border-top: 1px solid var(--outline-variant);
+  padding-top: 8px;
+  min-width: 0;
+}
+
+.am-proof-summary {
+  cursor: pointer;
+  font-size: 12px;
+  line-height: 17px;
+  font-weight: 600;
+  color: var(--primary);
+}
+
+.am-proof-body {
+  margin-top: 8px;
+  max-height: 420px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.am-proof-lede,
+.am-proof-totals,
+.am-proof-source,
+.am-proof-kv,
+.am-proof-sub {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 16px;
+  color: var(--on-surface-variant);
+  overflow-wrap: anywhere;
+}
+
+.am-proof-totals {
+  font-weight: 600;
+  color: var(--on-surface);
+}
+
+.am-proof-k {
+  font-weight: 600;
+  color: var(--on-surface);
+}
+
+.am-proof-sub {
+  margin-top: 4px;
+  font-weight: 600;
+}
+
+.am-proof-run,
+.am-proof-turn {
+  border: 1px solid var(--outline-variant);
+  border-radius: 6px;
+  background: var(--surface-container-lowest, #ffffff);
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.am-proof-turn {
+  margin-top: 4px;
+  background: var(--surface-container-low);
+}
+
+.am-proof-run-sum,
+.am-proof-turn-sum {
+  cursor: pointer;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--on-surface);
+}
+
+.am-proof-turn-meta {
+  color: var(--on-surface-variant);
+  font-size: 11.5px;
+}
+
+.am-proof-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  line-height: 16px;
+  font-weight: 600;
+  background: var(--surface-container);
+  color: var(--on-surface-variant);
+}
+
+.am-proof-badge.is-completed {
+  background: rgba(146, 245, 164, 0.42);
+  color: var(--secondary);
+}
+
+.am-proof-badge.is-rate_limited {
+  background: var(--tertiary-fixed);
+  color: var(--tertiary);
+}
+
+.am-proof-list {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 11.5px;
+  line-height: 16px;
+  color: var(--on-surface-variant);
+}
+
+.am-proof-list li {
+  overflow-wrap: anywhere;
+}
+
+.am-proof-v.am-mono {
+  word-break: break-all;
+}
+
 .am-audit-feed-list {
   list-style: none;
   margin: 0;

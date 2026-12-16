@@ -1,0 +1,317 @@
+{
+  "schema": "accordmesh-bench/v1",
+  "command": "npm run bench",
+  "network": "none (offline, zero API keys)",
+  "mode": "deterministic_demo_catalog_and_recorded_trace",
+  "baselineQuotes": {
+    "totalCombinations": 27,
+    "feasibleCount": 17,
+    "frontierCount": 6,
+    "dominatedCount": 11,
+    "infeasibleCount": 10,
+    "timberLoftRoomUsd": 1020,
+    "atriumRoomUsd": 1220,
+    "roomPriceGapUsd": 200,
+    "timberLoftCouplingSurchargeUsd": 420,
+    "timberLoftCheapestEventUsd": 3030,
+    "atriumCheapestEventUsd": 2810,
+    "wholeEventPenaltyUsd": 220,
+    "timberLoftFreeCancelDays": 3,
+    "atriumFreeCancelDays": 5,
+    "recommendedBundle": "Atrium Main Hall + Essential Bento Boxes + Core PA + Wireless Mics",
+    "recommendedTotalUsd": 2810
+  },
+  "privateCap": {
+    "capUsd": 3800,
+    "bestVerifiedCoalition": "Atrium Main Hall + Essential Bento Boxes + Core PA + Wireless Mics",
+    "bestVerifiedTotalUsd": 2810,
+    "underCapUsd": 990,
+    "capUsedPct": 73.9,
+    "blockedOverCap": 10
+  },
+  "knockOnTrap": {
+    "bundleId": "timber-loft__harvest-bistro__broadcast-suite",
+    "label": "Timber Loft + Harvest Bistro Buffet + Broadcast Hybrid Suite",
+    "quotedBeforeKnockOnUsd": 3450,
+    "knockOnSurchargeUsd": 420,
+    "knockOnParts": [
+      {
+        "code": "NO_KITCHEN_HOTBOX",
+        "usd": 180
+      },
+      {
+        "code": "HIGH_REVERB_ACOUSTIC_PACK",
+        "usd": 240
+      }
+    ],
+    "verifiedTotalUsd": 3870,
+    "overCapUsd": 70,
+    "autoRejected": true
+  },
+  "balancedWeightsFlip": {
+    "sliderWeights": {
+      "cost": 35,
+      "flexibility": 60,
+      "fit": 25,
+      "eco": 15
+    },
+    "recommendedBundle": "Courtyard Studio + Harvest Bistro Buffet + Clarity Pro + Live Captions",
+    "recommendedTotalUsd": 3550
+  },
+  "negotiatedDemo": {
+    "facilityDealsAccepted": 1,
+    "facilityOffersDeclined": 1,
+    "facilityFeeUsd": 72,
+    "facilityWaivedUsd": 180,
+    "facilityNetSavingUsd": 108,
+    "timberLoftPostedUsd": 1020,
+    "timberLoftCounterUsd": 898,
+    "timberLoftFloorBandUsd": [
+      700,
+      898
+    ],
+    "timberLoftEventBeforeUsd": 3030,
+    "timberLoftEventAfterUsd": 2769,
+    "totalReductionUsd": 261,
+    "cheaperThanAtriumByUsd": 41,
+    "recommendedBundleAfter": "Atrium Main Hall + Essential Bento Boxes + Core PA + Wireless Mics",
+    "recommendedTotalAfterUsd": 2810
+  },
+  "egressGuard": {
+    "simulatedLeakBlocked": true,
+    "uniqueViolationCodes": [
+      "PII_EMAIL",
+      "BUDGET_DISCLOSURE",
+      "PRIVATE_BUDGET_LEAK",
+      "PRIVATE_VIP_NOTE_LEAK"
+    ],
+    "uniqueViolationCount": 4,
+    "cleanBriefLeakedBytes": 0,
+    "consentPreviewMaxChars": 140
+  },
+  "receipt": {
+    "signatureAlgorithm": "ECDSA-P256-SHA256",
+    "hashChain": "SHA-256",
+    "chainEvents": 3,
+    "originalValid": true,
+    "oneByteTamperRejected": true
+  },
+  "offlineTests": {
+    "command": "npm test",
+    "packageTests": 21,
+    "siteTests": 17,
+    "total": 38,
+    "failed": 0
+  },
+  "e2eAudit": {
+    "local": {
+      "mode": "local",
+      "command": "npm run verify",
+      "origins": 5,
+      "peerRequestsAudited": 319,
+      "authorizationHeaders": 0,
+      "cookieHeaders": 0,
+      "rogueRequests": 0,
+      "requestsBeforeConsent": 0,
+      "runtimeSafetyStops": 4,
+      "egressLeakCodesBlocked": [
+        "BUDGET_DISCLOSURE",
+        "PII_EMAIL",
+        "PRIVATE_BUDGET_LEAK",
+        "PRIVATE_VIP_NOTE_LEAK"
+      ],
+      "receiptOriginalValid": true,
+      "receiptOneByteTamperRejected": true,
+      "liveLlmProofRuns": 7,
+      "desktop1440OverflowPxWithAuditDrawer": 0,
+      "mobile390OverflowPx": 0,
+      "consoleErrors": 0,
+      "pageErrors": 0
+    },
+    "live": {
+      "mode": "live",
+      "command": "ACCORDMESH_E2E_LIVE=1 python3 scripts/e2e_multi_origin.py",
+      "origins": 5,
+      "peerRequestsAudited": 316,
+      "authorizationHeaders": 0,
+      "cookieHeaders": 0,
+      "rogueRequests": 0,
+      "requestsBeforeConsent": 0,
+      "runtimeSafetyStops": 4,
+      "egressLeakCodesBlocked": [
+        "BUDGET_DISCLOSURE",
+        "PII_EMAIL",
+        "PRIVATE_BUDGET_LEAK",
+        "PRIVATE_VIP_NOTE_LEAK"
+      ],
+      "receiptOriginalValid": true,
+      "receiptOneByteTamperRejected": true,
+      "liveLlmProofRuns": 7,
+      "desktop1440OverflowPxWithAuditDrawer": 0,
+      "mobile390OverflowPx": 0,
+      "consoleErrors": 0,
+      "pageErrors": 0
+    }
+  },
+  "origins": {
+    "count": 5,
+    "urls": [
+      "https://accordmesh-hub.vercel.app",
+      "https://accordmesh-venue.vercel.app",
+      "https://accordmesh-catering.vercel.app",
+      "https://accordmesh-av.vercel.app",
+      "https://accordmesh-rogue.vercel.app"
+    ]
+  },
+  "recordedLiveLlmRun1": {
+    "traceFile": "docs/evidence/live-llm-run/run1-trace.json.gz",
+    "traceSha256": "e1096f512c8d76393aa5a7486a772ad22fa34ecb18ad938ba15f4ca69fb55685",
+    "recordedAtUtc": "2026-12-10T00:25:13.486Z",
+    "traceEvents": 1709,
+    "modelCalls": 27,
+    "failedModelCalls": 0,
+    "verifiedRealCalls": 27,
+    "models": [
+      "nvidia/nemotron-3.5-super-vl:free"
+    ],
+    "totalTokens": 149223,
+    "costUsd": 0,
+    "callsByOrigin": {
+      "accordmesh-hub.vercel.app": 13,
+      "accordmesh-venue.vercel.app": 6,
+      "accordmesh-catering.vercel.app": 5,
+      "accordmesh-av.vercel.app": 3
+    },
+    "vendorToolCalls": [
+      "accordmesh-venue.vercel.app website_issue_sealed_quote ok",
+      "accordmesh-venue.vercel.app website_issue_sealed_quote ok",
+      "accordmesh-venue.vercel.app website_issue_sealed_quote ok",
+      "accordmesh-av.vercel.app website_issue_sealed_quote ok",
+      "accordmesh-av.vercel.app website_issue_sealed_quote ok",
+      "accordmesh-av.vercel.app website_issue_sealed_quote ok"
+    ],
+    "receiptDigest": null
+  },
+  "recordedLiveLlmRun3": {
+    "traceFile": "docs/evidence/live-llm-run/run3-trace.json.gz",
+    "traceSha256": "7ac0e43edca303aea994acb89444446e156b6ec10248b7f35b6312e2d985ddcf",
+    "recordedAtUtc": "2026-12-11T00:30:20.652Z",
+    "traceEvents": 3328,
+    "modelCalls": 58,
+    "failedModelCalls": 5,
+    "verifiedRealCalls": 53,
+    "models": [
+      "nvidia/nemotron-3.5-super-vl:free"
+    ],
+    "totalTokens": 293200,
+    "costUsd": 0,
+    "callsByOrigin": {
+      "accordmesh-hub.vercel.app": 29,
+      "accordmesh-venue.vercel.app": 9,
+      "accordmesh-catering.vercel.app": 10,
+      "accordmesh-av.vercel.app": 10
+    },
+    "vendorToolCalls": [
+      "accordmesh-venue.vercel.app website_issue_sealed_quote ok",
+      "accordmesh-catering.vercel.app website_issue_sealed_quote ok",
+      "accordmesh-av.vercel.app website_issue_sealed_quote ok",
+      "accordmesh-av.vercel.app website_issue_sealed_quote ok",
+      "accordmesh-venue.vercel.app website_offer_facility ok",
+      "accordmesh-catering.vercel.app website_consider_facility_offer ok",
+      "accordmesh-av.vercel.app website_consider_facility_offer ok"
+    ],
+    "receiptDigest": null
+  },
+  "recordedLiveLlmRun4": {
+    "traceFile": "docs/evidence/live-llm-run/run4-trace.json.gz",
+    "traceSha256": "9855ba4cf613a167e90c2daf1707ea4c9a682c9d22bd6763aaa089d4477a765c",
+    "recordedAtUtc": "2026-12-12T00:35:17.413Z",
+    "traceEvents": 1856,
+    "modelCalls": 44,
+    "failedModelCalls": 0,
+    "verifiedRealCalls": 44,
+    "models": [
+      "nvidia/nemotron-3.5-super-vl:free"
+    ],
+    "totalTokens": 270633,
+    "costUsd": 0,
+    "callsByOrigin": {
+      "accordmesh-hub.vercel.app": 28,
+      "accordmesh-venue.vercel.app": 6,
+      "accordmesh-catering.vercel.app": 4,
+      "accordmesh-av.vercel.app": 6
+    },
+    "vendorToolCalls": [
+      "accordmesh-venue.vercel.app website_offer_facility ok",
+      "accordmesh-catering.vercel.app website_consider_facility_offer ok",
+      "accordmesh-av.vercel.app website_consider_facility_offer ok",
+      "accordmesh-venue.vercel.app website_answer_knock_on_cost ok",
+      "accordmesh-catering.vercel.app website_answer_knock_on_cost ok",
+      "accordmesh-av.vercel.app website_place_conditional_hold ok"
+    ],
+    "receiptDigest": "3095dadcda9bc3ada3cd5c7d850791e71fcd2c79a501be4f88cae66c13e49f3e"
+  },
+  "recordedLiveLlmRun5": {
+    "traceFile": "docs/evidence/live-llm-run/run5-trace.json.gz",
+    "traceSha256": "8419566148fe6cca199473bbd1f027a8cbfcb6db8ff8da44de98f8b2cf1062b7",
+    "recordedAtUtc": "2026-12-13T00:25:43.863Z",
+    "traceEvents": 2346,
+    "modelCalls": 44,
+    "failedModelCalls": 0,
+    "verifiedRealCalls": 44,
+    "models": [
+      "nvidia/nemotron-3.5-super-vl:free"
+    ],
+    "totalTokens": 254860,
+    "costUsd": 0,
+    "callsByOrigin": {
+      "accordmesh-hub.vercel.app": 24,
+      "accordmesh-venue.vercel.app": 7,
+      "accordmesh-catering.vercel.app": 6,
+      "accordmesh-av.vercel.app": 7
+    },
+    "vendorToolCalls": [
+      "accordmesh-venue.vercel.app website_offer_facility ok",
+      "accordmesh-catering.vercel.app website_consider_facility_offer ok",
+      "accordmesh-av.vercel.app website_consider_facility_offer ok",
+      "accordmesh-venue.vercel.app website_answer_knock_on_cost ok",
+      "accordmesh-catering.vercel.app website_answer_knock_on_cost ok",
+      "accordmesh-av.vercel.app website_answer_knock_on_cost ok",
+      "accordmesh-catering.vercel.app website_place_conditional_hold ok",
+      "accordmesh-av.vercel.app website_place_conditional_hold ok",
+      "accordmesh-venue.vercel.app website_place_conditional_hold ok"
+    ],
+    "receiptDigest": null
+  },
+  "recordedLiveLlmRun6": {
+    "traceFile": "docs/evidence/live-llm-run/run6-trace.json.gz",
+    "traceSha256": "16330bc58ffbb634bb1b92ac23c8ba14f81fc51c49b653f6f4a37b96f5597223",
+    "recordedAtUtc": "2026-12-16T07:23:32.224Z",
+    "traceEvents": 2397,
+    "modelCalls": 53,
+    "failedModelCalls": 0,
+    "verifiedRealCalls": 53,
+    "models": [
+      "nvidia/nemotron-3.5-super-vl:free"
+    ],
+    "totalTokens": 310103,
+    "costUsd": 0,
+    "callsByOrigin": {
+      "accordmesh-hub.vercel.app": 32,
+      "accordmesh-venue.vercel.app": 10,
+      "accordmesh-catering.vercel.app": 6,
+      "accordmesh-av.vercel.app": 5
+    },
+    "vendorToolCalls": [
+      "accordmesh-venue.vercel.app website_issue_sealed_quote ok",
+      "accordmesh-venue.vercel.app website_offer_facility ok",
+      "accordmesh-catering.vercel.app website_consider_facility_offer ok",
+      "accordmesh-av.vercel.app website_consider_facility_offer ok",
+      "accordmesh-venue.vercel.app website_answer_knock_on_cost ok",
+      "accordmesh-av.vercel.app website_place_conditional_hold ok",
+      "accordmesh-venue.vercel.app website_place_conditional_hold ok",
+      "accordmesh-catering.vercel.app website_place_conditional_hold ok"
+    ],
+    "receiptDigest": "f686c3fc4360e780fa3aeba244b66ae409167940da485a8a28ee0c10d1a0d0b9"
+  }
+}
