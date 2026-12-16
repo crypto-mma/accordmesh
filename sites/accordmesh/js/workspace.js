@@ -926,10 +926,11 @@ export class AccordWorkspace {
       });
       this.pushFeedEvent({
         tone: "emerald",
-        title: "Live Round · 3 Origins Verified",
-        body: `Collected sealed quotes from HarborHall Loft, HearthTable Kitchen, and PulseStage AV. Best verified coalition: $${result.recommended ? result.recommended.totalCost.toLocaleString() : "N/A"}.`,
+        title: `Live Round · 3 Origins Verified (${result.recommended ? `$${result.recommended.totalCost.toLocaleString()}` : "Over Cap"})`,
+        body: "NANDA Pin Verified · 3 Sealed Vendor Catalogs Synced",
         badges: ["NANDA Pin Verified", "PII Scrubbed"],
       });
+      this.setMandateEditorOpen(true);
       this.renderAll();
       return result;
     }
@@ -1661,6 +1662,29 @@ Exact data: ${JSON.stringify(plan.request)}
       if (btn) btn.setAttribute("aria-expanded", String(opening));
     });
 
+    onClick("btn-edit-mandate", () => {
+      const drawer = document.getElementById("mandate-editor-drawer");
+      if (!drawer) return;
+      this.setMandateEditorOpen(drawer.hidden);
+    });
+
+    document.querySelectorAll("[data-open-mandate]").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        const targetId = chip.getAttribute("data-open-mandate");
+        this.setMandateEditorOpen(true);
+        if (targetId) {
+          const target = document.getElementById(targetId);
+          if (target) {
+            target.focus?.();
+          }
+        }
+      });
+    });
+
+    onClick("approveAccordBtn", async () => {
+      await this.lockActiveBundle(this.selectedBundleId);
+    });
+
     document.querySelectorAll(".am-nav-tab").forEach((tab) => {
       tab.addEventListener("click", () => {
         document.querySelectorAll(".am-nav-tab").forEach((t) => t.classList.remove("is-active"));
@@ -1675,7 +1699,14 @@ Exact data: ${JSON.stringify(plan.request)}
         if (!btn || btn.disabled) return;
         const card = btn.closest("[data-bundle-id]");
         const bundleId = card?.dataset?.bundleId || null;
-        if (btn.dataset.cardAction === "approve") {
+        if (btn.dataset.cardAction === "approve" || btn.dataset.cardAction === "select") {
+          if (bundleId) {
+            this.selectedBundleId = bundleId;
+            this.userSelectedBundle = true;
+            this.renderSelectedBundle();
+            const paretoCard = document.getElementById("pareto-card");
+            if (paretoCard) paretoCard.selectedId = bundleId;
+          }
           await this.lockActiveBundle(bundleId);
         } else if (btn.dataset.cardAction === "counter") {
           await this.runSnapshotCounterPreview();
@@ -1856,6 +1887,216 @@ Exact data: ${JSON.stringify(plan.request)}
     this.renderSpecChecks();
   }
 
+  setMandateEditorOpen(open) {
+    if (typeof document === "undefined") return;
+    const drawer = document.getElementById("mandate-editor-drawer");
+    const btn = document.getElementById("btn-edit-mandate");
+    if (!drawer) return;
+    drawer.hidden = !open;
+    if (btn) {
+      btn.setAttribute("aria-expanded", String(Boolean(open)));
+      btn.textContent = open ? "Close Mandate" : "Edit Mandate";
+    }
+  }
+
+  formatMandateDate(isoDate) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(isoDate || ""));
+    if (!match) return String(isoDate || "");
+    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const month = months[Number(match[2]) - 1] || match[2];
+    return `${month} ${Number(match[3])}, ${match[1]}`;
+  }
+
+  renderExecutiveParetoSvg(active, cap, bestBundle, runnerBundle, trapBundle) {
+    const svg = document.getElementById("executive-pareto-svg");
+    if (!svg || !active) return;
+
+    const SVG_NS = "http://www.w3.org/2000/svg";
+    const usd = (n) => `$${Math.round(n).toLocaleString("en-US")}`;
+    const add = (tag, attrs = {}, text = null) => {
+      const el = document.createElementNS(SVG_NS, tag);
+      for (const [k, v] of Object.entries(attrs)) {
+        el.setAttribute(k, String(v));
+      }
+      if (text !== null) el.textContent = text;
+      svg.append(el);
+      return el;
+    };
+
+    svg.replaceChildren();
+
+    const frontier = active.frontier || [];
+    const feasible = (active.allBundles || []).filter((b) => b.totalCost <= cap);
+    const overCap = (active.infeasible || []).filter((b) => b.totalCost > cap);
+
+    // Axes frame
+    add("line", { stroke: "#c3c6d7", "stroke-width": 1, x1: 26, x2: 26, y1: 14, y2: 116 });
+    add("line", { stroke: "#c3c6d7", "stroke-width": 1, x1: 26, x2: 266, y1: 116, y2: 116 });
+
+    // Budget cap line & left-aligned label (guaranteed 0px intersection with all data dots)
+    const yCap = 44;
+    add("line", {
+      opacity: "0.7",
+      stroke: "#93000a",
+      "stroke-dasharray": "4 3",
+      "stroke-width": 1.1,
+      x1: 26,
+      x2: 266,
+      y1: yCap,
+      y2: yCap,
+    });
+
+    const minFeasibleCost = feasible.length
+      ? Math.min(...feasible.map((b) => b.totalCost))
+      : Math.max(1500, cap - 1000);
+    const costFloor = Math.min(minFeasibleCost - 130, cap - 400);
+    const costSpan = Math.max(250, cap - costFloor);
+
+    // Map feasible costs cleanly into x in [48..184], y in [104..56] (strictly below yCap - 10)
+    const projectFeasible = (bundle) => {
+      const ratio = Math.max(0, Math.min(1, (bundle.totalCost - costFloor) / costSpan));
+      const x = Math.round((46 + ratio * 138) * 10) / 10;
+      const y = Math.round((105 - ratio * 49) * 10) / 10;
+      return { x, y };
+    };
+
+    // Map over-cap trap dot strictly in top-right (x >= 210, y in [22..31]) far from left Cap label
+    const maxOverCost = overCap.length ? Math.max(...overCap.map((b) => b.totalCost)) : cap + 500;
+    const overSpan = Math.max(120, maxOverCost - cap);
+    const projectOverCap = (bundle) => {
+      const ratio = Math.max(0, Math.min(1, (bundle.totalCost - cap) / overSpan));
+      const x = Math.round((216 + ratio * 34) * 10) / 10;
+      const y = Math.round((30 - ratio * 6) * 10) / 10;
+      return { x, y };
+    };
+
+    // Place Cap label cleanly on the far left above yCap (x in [32..92], y in [28..39])
+    add("text", {
+      "data-pareto-cap-label": "1",
+      fill: "#93000a",
+      "font-size": 9,
+      "font-weight": 600,
+      "text-anchor": "start",
+      x: 32,
+      y: yCap - 6,
+    }, `Cap ${usd(cap)}`);
+
+    // Plot smooth dashed Pareto frontier curve through sorted frontier bundles
+    const sortedFrontier = [...frontier].sort((a, b) => a.totalCost - b.totalCost);
+    if (sortedFrontier.length >= 2) {
+      const pts = sortedFrontier.map((b) => projectFeasible(b));
+      const d = pts.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${p.y}`).join(" ");
+      add("path", {
+        d,
+        fill: "none",
+        stroke: "#2563eb",
+        "stroke-dasharray": "2.5 2.5",
+        "stroke-width": 1.5,
+      });
+    }
+
+    // Plot secondary frontier points (excluding primary winner and runner-up)
+    const highlightIds = new Set([bestBundle?.bundleId, runnerBundle?.bundleId, trapBundle?.bundleId].filter(Boolean));
+    for (const b of sortedFrontier) {
+      if (highlightIds.has(b.bundleId)) continue;
+      const pt = projectFeasible(b);
+      add("circle", {
+        cx: pt.x,
+        cy: pt.y,
+        r: 3,
+        fill: "#737686",
+        opacity: "0.55",
+      });
+    }
+
+    // Winner dot + label
+    if (bestBundle && bestBundle.totalCost <= cap) {
+      const pt = projectFeasible(bestBundle);
+      const circle = add("circle", {
+        cx: pt.x,
+        cy: pt.y,
+        r: 6,
+        fill: "#006d30",
+        stroke: "#ffffff",
+        "stroke-width": 1.6,
+        style: "cursor: pointer;",
+      });
+      circle.addEventListener("click", () => {
+        this.selectedBundleId = bestBundle.bundleId;
+        this.userSelectedBundle = true;
+        this.renderSelectedBundle();
+        this.renderCommandHub();
+      });
+      add("text", {
+        fill: "#005323",
+        "font-size": 9.5,
+        "font-weight": 700,
+        "text-anchor": "start",
+        x: Math.min(210, pt.x + 11),
+        y: pt.y + 3,
+      }, usd(bestBundle.totalCost));
+    }
+
+    // Runner-Up dot + label
+    if (runnerBundle && runnerBundle.bundleId !== bestBundle?.bundleId && runnerBundle.totalCost <= cap) {
+      const pt = projectFeasible(runnerBundle);
+      const circle = add("circle", {
+        cx: pt.x,
+        cy: pt.y,
+        r: 5,
+        fill: "#2563eb",
+        stroke: "#ffffff",
+        "stroke-width": 1.5,
+        style: "cursor: pointer;",
+      });
+      circle.addEventListener("click", () => {
+        this.selectedBundleId = runnerBundle.bundleId;
+        this.userSelectedBundle = true;
+        this.renderSelectedBundle();
+        this.renderCommandHub();
+      });
+      add("text", {
+        fill: "#181c23",
+        "font-size": 9.5,
+        "font-weight": 600,
+        "text-anchor": "start",
+        x: Math.min(218, pt.x + 10),
+        y: pt.y + 3,
+      }, usd(runnerBundle.totalCost));
+    }
+
+    // Blocked Trap dot + label (always top-right above yCap, far away from left Cap label)
+    if (trapBundle && trapBundle.totalCost > cap) {
+      const pt = projectOverCap(trapBundle);
+      add("circle", {
+        cx: pt.x,
+        cy: pt.y,
+        r: 5.5,
+        fill: "#93000a",
+        stroke: "#ffffff",
+        "stroke-width": 1.5,
+      });
+      add("text", {
+        fill: "#93000a",
+        "font-size": 9.5,
+        "font-weight": 700,
+        "text-anchor": "middle",
+        x: pt.x,
+        y: Math.max(12, pt.y - 11),
+      }, usd(trapBundle.totalCost));
+    }
+
+    // X-axis caption
+    add("text", {
+      fill: "#434655",
+      "font-size": 8.5,
+      "font-weight": 500,
+      "text-anchor": "middle",
+      x: 146,
+      y: 134,
+    }, "Total Verified Cost");
+  }
+
   renderCommandHub() {
     const active = this.activeParetoResult();
     const cap = this.privateVault.maxBudget;
@@ -1863,9 +2104,17 @@ Exact data: ${JSON.stringify(plan.request)}
     const usd = (n) => `$${Math.round(n).toLocaleString("en-US")}`;
 
     const missionTitle = document.getElementById("mandate-mission-title");
-    if (missionTitle) missionTitle.textContent = `${this.mandate.headcount}-Guest Workshop Coalition`;
-    const missionSub = document.getElementById("mandate-mission-sub");
-    if (missionSub) missionSub.textContent = `${this.mandate.date} · 3 Independent Origins`;
+    if (missionTitle) {
+      missionTitle.textContent = `${this.mandate.headcount}-Guest Workshop Coalition · ${this.formatMandateDate(this.mandate.date)}`;
+    }
+    const chipBudget = document.getElementById("chip-budget-cap");
+    if (chipBudget) chipBudget.textContent = `Budget Cap ${usd(cap)}`;
+
+    const verifiedCount = Object.values(this.nandaFactsResults).filter((r) => r?.valid).length;
+    const chipVendors = document.getElementById("chip-vendor-count");
+    if (chipVendors) {
+      chipVendors.textContent = verifiedCount === 3 ? "3/3 NANDA Verified" : "3 Independent Vendors";
+    }
 
     const modeChip = document.getElementById("mandate-mode-chip");
     if (modeChip) modeChip.textContent = isLive ? "Live Verified" : "Active";
@@ -1877,17 +2126,23 @@ Exact data: ${JSON.stringify(plan.request)}
         : (this.snapshotCounterApplied ? "Counter Preview Active" : "Verified Catalog Snapshot");
     }
 
+    const summaryPill = document.getElementById("pareto-summary-pill");
+    if (summaryPill && active?.summary) {
+      summaryPill.textContent = `${active.summary.totalEvaluated} combinations · ${active.summary.frontierCount} Pareto-optimal · ${active.summary.infeasibleCount} blocked`;
+    }
+
     const best = active?.recommended || active?.frontier?.[0] || null;
     const spentBar = document.getElementById("budget-progress-bar");
     const spentLabel = document.getElementById("budget-spent-label");
     const deltaLabel = document.getElementById("budget-delta-label");
     const heroPrice = document.getElementById("hero-best-price");
     const heroMeta = document.getElementById("hero-best-meta");
-    const heroStatus = document.getElementById("hero-status-text");
+    const approveBtn = document.getElementById("approveAccordBtn");
 
     if (best) {
       const pct = Math.min(100, Math.max(0, (best.totalCost / cap) * 100));
       const under = cap - best.totalCost;
+      const signedBest = Boolean(this.lockedReceipt?.bundleSummary?.bundleId === best.bundleId);
       if (spentBar) {
         spentBar.style.width = `${pct.toFixed(1)}%`;
         spentBar.className = `am-progress-fill ${under >= 0 ? "is-emerald" : "is-error"}`;
@@ -1901,13 +2156,12 @@ Exact data: ${JSON.stringify(plan.request)}
       }
       if (heroPrice) heroPrice.textContent = usd(best.totalCost);
       if (heroMeta) {
-        const catchNote = best.couplingSurcharge > 0 ? `+${usd(best.couplingSurcharge)} Knock-On` : "$0 Knock-On Catch";
-        heroMeta.textContent = `${usd(Math.max(0, under))} Under Cap · 3/3 Policy Checks Passed · ${catchNote}`;
+        const catchNote = best.couplingSurcharge > 0 ? `+${usd(best.couplingSurcharge)} Knock-On Fee` : "$0 Hidden Knock-On Fees";
+        heroMeta.textContent = `${usd(Math.max(0, under))} Under ${usd(cap)} Cap · 3/3 Policy Checks Passed · ${catchNote}`;
       }
-      if (heroStatus) {
-        heroStatus.textContent = this.lockedReceipt?.bundleSummary?.bundleId === best.bundleId
-          ? "Binding Accord Signed"
-          : "Ready for Binding Accord";
+      if (approveBtn) {
+        approveBtn.textContent = signedBest ? "Binding Accord Signed" : "Approve Binding Accord";
+        approveBtn.disabled = false;
       }
     } else {
       if (spentBar) {
@@ -1921,10 +2175,13 @@ Exact data: ${JSON.stringify(plan.request)}
       }
       if (heroPrice) heroPrice.textContent = "Over Cap";
       if (heroMeta) heroMeta.textContent = `Raise Hard Budget Cap above ${usd(cap)} to unlock feasible coalitions.`;
-      if (heroStatus) heroStatus.textContent = "Guardrail Blocked";
+      if (approveBtn) {
+        approveBtn.textContent = "Guardrail Blocked";
+        approveBtn.disabled = true;
+      }
     }
 
-    // Update sidebar active vendor agent dots
+    // Update active vendor agent dots in Mandate Editor
     const sidebarList = document.getElementById("sidebar-vendor-list");
     if (sidebarList) {
       for (const peer of this.peers) {
@@ -1954,11 +2211,10 @@ Exact data: ${JSON.stringify(plan.request)}
     }
     const originsStatus = document.getElementById("feed-origins-status");
     if (originsStatus) {
-      const verifiedCount = Object.values(this.nandaFactsResults).filter((r) => r?.valid).length;
-      originsStatus.textContent = verifiedCount === 3 ? "3/3 NANDA Verified" : "3 Pinned HTTPS";
+      originsStatus.textContent = verifiedCount === 3 ? "3/3 NANDA Verified Origins" : "3 Pinned HTTPS Origins";
     }
 
-    // Render 3 Side-by-Side Coalition Comparison Cards
+    // Render 3-Option Side-by-Side Comparison Cards
     const grid = document.getElementById("coalition-cards-grid");
     if (!grid || !active) return;
 
@@ -1968,164 +2224,160 @@ Exact data: ${JSON.stringify(plan.request)}
 
     // Card 1: Best Match (Recommended)
     const card1Bundle = best || allBundles.slice().sort((a, b) => a.totalCost - b.totalCost)[0];
-    // Card 2: Active Alternative (prefer distinct venue on frontier, e.g., Courtyard Studio or Timber Loft)
+    // Card 2: Runner-Up (distinct venue on frontier, e.g., Courtyard Studio $3,550)
     const card2Bundle = frontier.find((b) => b.bundleId !== card1Bundle?.bundleId && b.components.venue.itemId !== card1Bundle?.components?.venue?.itemId)
       || frontier.find((b) => b.bundleId !== card1Bundle?.bundleId)
       || allBundles.find((b) => b.bundleId !== card1Bundle?.bundleId && b.totalCost <= cap)
       || allBundles.slice().sort((a, b) => a.totalCost - b.totalCost)[1];
-    // Card 3: Over Cap · Auto-Rejected (prefer Timber Loft knock-on over-cap bundle when infeasible)
-    const card3Bundle = infeasible.find((b) => b.components.venue.itemId === "timber-loft" && b.totalCost > cap)
+    // Card 3: Trap Caught (Timber Loft bundle pushed over budget cap by +$420 knock-on surcharge)
+    const card3Bundle = infeasible.find((b) => b.components.venue.itemId === "timber-loft" && b.couplingSurcharge > 0 && (b.totalCost - b.couplingSurcharge) <= cap && b.totalCost > cap)
+      || infeasible.find((b) => b.components.venue.itemId === "timber-loft" && b.totalCost > cap)
       || infeasible.slice().sort((a, b) => a.totalCost - b.totalCost)[0]
+      || allBundles.find((b) => b.components.venue.itemId === "timber-loft" && b.couplingSurcharge > 0)
       || allBundles.slice().sort((a, b) => b.totalCost - a.totalCost).find((b) => b.bundleId !== card1Bundle?.bundleId && b.bundleId !== card2Bundle?.bundleId);
 
-    const initialsOf = (name) => String(name || "AM")
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((w) => w[0].toUpperCase())
-      .join("");
+    this.renderExecutiveParetoSvg(active, cap, card1Bundle, card2Bundle, card3Bundle);
 
     const shortMenu = (name) => String(name || "").replace(/\s+Buffet|\s+Boxes|\s+Table/gi, "").trim();
     const shortAv = (name) => String(name || "").replace(/\s*\+\s*Live Captions|\s*\+\s*Wireless Mics|\s+Hybrid Suite/gi, "").trim();
 
-    const makeSvgCheckCircle = () => {
-      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-      svg.setAttribute("class", "am-icon");
-      svg.setAttribute("width", "17");
-      svg.setAttribute("height", "17");
+    const SVG_NS = "http://www.w3.org/2000/svg";
+    const makeCardIcon = (kind) => {
+      const svg = document.createElementNS(SVG_NS, "svg");
+      svg.setAttribute("class", `am-icon ${kind === "best" ? "am-icon-emerald" : kind === "trap" ? "am-icon-error" : "am-icon-muted"}`);
+      svg.setAttribute("width", "18");
+      svg.setAttribute("height", "18");
       svg.setAttribute("viewBox", "0 0 24 24");
       svg.setAttribute("fill", "none");
       svg.setAttribute("stroke", "currentColor");
-      svg.setAttribute("stroke-width", "2.1");
+      svg.setAttribute("stroke-width", "2");
       svg.setAttribute("stroke-linecap", "round");
       svg.setAttribute("stroke-linejoin", "round");
       svg.setAttribute("aria-hidden", "true");
-      const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-      c.setAttribute("cx", "12");
-      c.setAttribute("cy", "12");
-      c.setAttribute("r", "9");
-      const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
-      p.setAttribute("d", "M9 12l2 2 4-4");
-      svg.append(c, p);
+      if (kind === "best") {
+        const c = document.createElementNS(SVG_NS, "circle");
+        c.setAttribute("cx", "12");
+        c.setAttribute("cy", "12");
+        c.setAttribute("r", "9");
+        const p = document.createElementNS(SVG_NS, "path");
+        p.setAttribute("d", "m9 12 2 2 4-4");
+        svg.append(c, p);
+      } else if (kind === "trap") {
+        const s = document.createElementNS(SVG_NS, "path");
+        s.setAttribute("d", "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10");
+        const x1 = document.createElementNS(SVG_NS, "path");
+        x1.setAttribute("d", "m14.5 9.5-5 5");
+        const x2 = document.createElementNS(SVG_NS, "path");
+        x2.setAttribute("d", "m9.5 9.5 5 5");
+        svg.append(s, x1, x2);
+      } else {
+        for (const d of [
+          "m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z",
+          "m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z",
+          "M7 21h10",
+          "M12 3v18",
+          "M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2",
+        ]) {
+          const path = document.createElementNS(SVG_NS, "path");
+          path.setAttribute("d", d);
+          svg.append(path);
+        }
+      }
       return svg;
     };
 
     const buildCard = ({ slot, bundle }) => {
       if (!bundle) return null;
       const overCap = bundle.totalCost > cap;
-      const isRejected = slot === "rejected" || overCap;
+      const isTrap = slot === "rejected" || overCap;
       const isBest = slot === "best" && !overCap;
       const pctRaw = (bundle.totalCost / cap) * 100;
-      const pctClamped = Math.min(100, Math.max(0, pctRaw));
       const signedThis = Boolean(this.lockedReceipt && this.lockedReceipt.bundleSummary?.bundleId === bundle.bundleId);
 
       const article = document.createElement("article");
-      article.className = `am-vendor-card ${isBest ? "is-best emerald-glow" : isRejected ? "is-rejected" : "ambient-card"}`;
+      article.className = `am-compare-card${isBest ? " is-best" : isTrap ? " is-trap" : ""}`;
       article.dataset.cardSlot = slot;
       article.dataset.bundleId = bundle.bundleId;
 
       const body = document.createElement("div");
-      body.className = "am-card-body";
+      body.className = "am-compare-body";
 
-      // Dedicated top-stacked row guarantees 0px badge overflow
       const topRow = document.createElement("div");
-      topRow.className = "am-card-top-row";
-
-      const avatar = document.createElement("span");
-      avatar.className = `am-card-avatar ${isBest ? "am-avatar-emerald" : isRejected ? "am-avatar-error" : "am-avatar-primary"}`;
-      avatar.textContent = initialsOf(bundle.components.venue.itemName);
-
+      topRow.className = "am-compare-top";
       const badge = document.createElement("span");
-      badge.className = `am-status-badge ${isBest ? "is-best" : isRejected ? "is-rejected" : "is-active"}`;
+      badge.className = `am-pill-badge ${isBest ? "is-best" : isTrap ? "is-trap" : "is-runner"}`;
       badge.textContent = isBest
         ? "Best Match"
-        : isRejected
-          ? (overCap ? "Over Cap · Auto-Rejected" : "Policy Review")
-          : (this.counterRound?.done || this.snapshotCounterApplied ? "Countered" : "Active");
-      topRow.append(avatar, badge);
+        : isTrap
+          ? "Trap Caught"
+          : (this.counterRound?.done || this.snapshotCounterApplied ? "Countered" : "Runner-Up");
+      topRow.append(badge, makeCardIcon(isBest ? "best" : isTrap ? "trap" : "runner"));
 
       const identity = document.createElement("div");
-      identity.className = "am-card-identity";
+      identity.className = "am-compare-identity";
       const h3 = document.createElement("h3");
-      h3.className = `am-card-title${isRejected ? " is-muted" : ""}`;
+      h3.className = "am-compare-title";
       h3.textContent = bundle.components.venue.itemName;
       const sub = document.createElement("p");
-      sub.className = "am-card-subtitle";
-      const catchBit = bundle.couplingSurcharge > 0 ? `+$${bundle.couplingSurcharge} catch` : (bundle.components.av.attributes?.liveCaptions ? "Captions" : "Verified");
-      sub.textContent = `${shortMenu(bundle.components.catering.itemName)} · ${shortAv(bundle.components.av.itemName)} · ${catchBit}`;
+      sub.className = `am-compare-sub${isTrap ? " is-trap-text" : ""}`;
+      if (isTrap) {
+        sub.textContent = overCap ? "Over Cap · Auto-Rejected" : `Dominated · +${usd(bundle.couplingSurcharge)} Catch`;
+      } else if (isBest) {
+        sub.textContent = `${shortMenu(bundle.components.catering.itemName)} · ${shortAv(bundle.components.av.itemName)} · Verified`;
+      } else {
+        sub.textContent = `${shortMenu(bundle.components.catering.itemName)} · ${shortAv(bundle.components.av.itemName)}`;
+      }
       identity.append(h3, sub);
 
-      const metrics = document.createElement("div");
-      metrics.className = "am-card-metrics";
+      const priceBlock = document.createElement("div");
+      priceBlock.className = `am-compare-price-block${isTrap ? " is-trap-divider" : ""}`;
+      if (isTrap) {
+        const p = document.createElement("p");
+        p.className = "am-trap-detail am-tabular";
+        const preCatch = Math.max(0, bundle.totalCost - (bundle.couplingSurcharge || 0));
+        const strike = document.createElement("span");
+        strike.className = "am-strike";
+        strike.textContent = usd(preCatch);
+        const verified = document.createElement("strong");
+        verified.className = "is-trap-text";
+        verified.textContent = usd(bundle.totalCost);
+        const catchText = bundle.couplingSurcharge > 0
+          ? ` (+${usd(bundle.couplingSurcharge)} hidden hotbox & acoustic knock-on fee caught)`
+          : ` (+${usd(Math.max(0, bundle.totalCost - cap))} over private cap)`;
+        p.append("Quoted ", strike, " \u2192 Verified ", verified, catchText);
+        priceBlock.append(p);
+      } else {
+        const price = document.createElement("div");
+        price.className = "am-compare-price am-tabular";
+        price.textContent = usd(bundle.totalCost);
+        const meta = document.createElement("p");
+        meta.className = "am-compare-meta am-tabular";
+        meta.textContent = `${pctRaw.toFixed(1)}% of Cap · ${bundle.minFreeCancelDays}d Free Cancel`;
+        priceBlock.append(price, meta);
+      }
 
-      const mLeft = document.createElement("div");
-      mLeft.className = "am-metric";
-      const mLeftLbl = document.createElement("span");
-      mLeftLbl.className = "am-metric-label";
-      mLeftLbl.textContent = "Quoted Total";
-      const mLeftVal = document.createElement("span");
-      mLeftVal.className = `am-metric-price am-tabular${isRejected ? " is-error" : ""}`;
-      mLeftVal.textContent = usd(bundle.totalCost);
-      mLeft.append(mLeftLbl, mLeftVal);
-
-      const mRight = document.createElement("div");
-      mRight.className = "am-metric is-right";
-      const mRightLbl = document.createElement("span");
-      mRightLbl.className = "am-metric-label";
-      mRightLbl.textContent = "Verified Terms";
-      const mRightVal = document.createElement("span");
-      mRightVal.className = `am-metric-sla am-tabular${isBest ? " am-text-emerald" : isRejected ? " is-muted" : ""}`;
-      mRightVal.textContent = `${bundle.minFreeCancelDays}d Cancel`;
-      mRight.append(mRightLbl, mRightVal);
-      metrics.append(mLeft, mRight);
-
-      const capBlock = document.createElement("div");
-      capBlock.className = "am-cap-block";
-      const capLabels = document.createElement("div");
-      capLabels.className = "am-cap-labels";
-      const capLeft = document.createElement("span");
-      capLeft.textContent = `vs. ${usd(cap)} Cap`;
-      const capRight = document.createElement("span");
-      capRight.className = `am-tabular ${isBest ? "am-text-emerald" : isRejected ? "am-text-error" : "am-text-primary"}`;
-      capRight.textContent = overCap
-        ? `${pctRaw.toFixed(1)}% (+${usd(bundle.totalCost - cap)})`
-        : `${pctRaw.toFixed(1)}%`;
-      capLabels.append(capLeft, capRight);
-
-      const track = document.createElement("div");
-      track.className = "am-progress-track";
-      const fill = document.createElement("div");
-      fill.className = `am-progress-fill ${isBest ? "is-emerald" : isRejected ? "is-error" : "is-primary"}`;
-      fill.style.width = `${pctClamped.toFixed(1)}%`;
-      track.append(fill);
-      capBlock.append(capLabels, track);
-
-      body.append(topRow, identity, metrics, capBlock);
+      body.append(topRow, identity, priceBlock);
 
       const actionBtn = document.createElement("button");
       actionBtn.type = "button";
       if (isBest) {
-        actionBtn.id = "approveAccordBtn";
-        actionBtn.className = "am-btn am-btn-emerald";
-        actionBtn.dataset.cardAction = "approve";
-        actionBtn.append(makeSvgCheckCircle());
-        const lbl = document.createElement("span");
-        lbl.textContent = signedThis ? "Binding Accord Signed" : "Approve Binding Accord";
-        actionBtn.append(lbl);
-      } else if (isRejected) {
-        actionBtn.className = "am-btn am-btn-disabled";
+        actionBtn.className = "am-card-btn is-selected-best";
+        actionBtn.dataset.cardAction = "select";
+        actionBtn.textContent = signedThis ? "Binding Accord Signed" : "Selected Best Match";
+      } else if (isTrap) {
+        actionBtn.className = "am-card-btn is-blocked";
         actionBtn.disabled = true;
         actionBtn.textContent = overCap ? "Policy Guardrail Blocked" : "Dominated Option";
       } else {
         actionBtn.id = "counterCardBtn";
-        actionBtn.className = "am-btn am-btn-outline";
+        actionBtn.className = "am-card-btn is-counter am-tabular";
         actionBtn.dataset.cardAction = "counter";
         const counterTarget = Math.max(1500, bundle.totalCost - 120);
         if (this.counterRound?.done) {
           actionBtn.textContent = "Counter Round Complete";
           actionBtn.disabled = true;
         } else if (this.snapshotCounterApplied && !isLive) {
-          actionBtn.textContent = "Counter Preview Applied";
+          actionBtn.textContent = `Counter Sent (${usd(counterTarget)})`;
         } else {
           actionBtn.textContent = `Counter ${usd(counterTarget)}`;
         }
@@ -2153,82 +2405,83 @@ Exact data: ${JSON.stringify(plan.request)}
     const best = active?.recommended || active?.frontier?.[0];
     const alt = (active?.frontier || []).find((b) => b.bundleId !== best?.bundleId && b.components.venue.itemId !== best?.components?.venue?.itemId)
       || (active?.frontier || [])[1];
-    const rejected = (active?.infeasible || []).find((b) => b.components.venue.itemId === "timber-loft" && b.totalCost > cap)
+    const rejected = (active?.infeasible || []).find((b) => b.components.venue.itemId === "timber-loft" && b.couplingSurcharge > 0 && (b.totalCost - b.couplingSurcharge) <= cap && b.totalCost > cap)
+      || (active?.infeasible || []).find((b) => b.components.venue.itemId === "timber-loft" && b.totalCost > cap)
       || (active?.infeasible || [])[0];
 
     const baselineItems = [];
     if (best) {
       baselineItems.push({
         tone: "emerald",
-        title: `Verified Match · ${best.components.venue.itemName}`,
-        time: this.paretoResult ? "Live" : "0ms",
-        body: `Best coalition at ${usd(best.totalCost)} (${usd(Math.max(0, cap - best.totalCost))} under ${usd(cap)} private cap, ${best.couplingSurcharge > 0 ? `+$${best.couplingSurcharge} catch` : "$0 knock-on surcharges"}).`,
-        badges: ["Budget Cap Enforced", "Signed SHA-256 Receipt"],
+        title: `Verified Match · ${best.components.venue.itemName} (${usd(best.totalCost)})`,
+        body: "Budget Cap Enforced · Signed SHA-256 Receipt",
       });
     }
     if (alt) {
       baselineItems.push({
-        tone: "primary",
-        title: `Pareto Alt · ${alt.components.venue.itemName}`,
-        time: this.paretoResult ? "Live" : "0ms",
-        body: `Quoted ${usd(alt.totalCost)} with ${alt.minFreeCancelDays}-day free cancellation${alt.components.av.attributes?.liveCaptions ? " and live captions" : ""}.`,
-        badges: ["PII Scrubbed"],
+        tone: "emerald",
+        title: `PII Scrubbed · ${alt.components.venue.itemName} (${usd(alt.totalCost)})`,
+        body: "Zero-Leak Vault Verified",
       });
     }
     if (rejected) {
       baselineItems.push({
         tone: "error",
-        title: `Policy Block · ${rejected.components.venue.itemName}`,
-        time: this.paretoResult ? "Live" : "0ms",
-        body: `Quoted ${usd(rejected.totalCost)}${rejected.couplingSurcharge > 0 ? ` (+$${rejected.couplingSurcharge} knock-on catch)` : ""}: auto-rejected for exceeding ${usd(cap)} cap.`,
-        badges: ["Budget Cap Enforced"],
+        title: `Policy Block · ${rejected.components.venue.itemName} (${usd(rejected.totalCost)})`,
+        body: rejected.couplingSurcharge > 0
+          ? `Auto-rejected +${usd(rejected.couplingSurcharge)} knock-on surcharge`
+          : `Auto-rejected over ${usd(cap)} budget cap`,
       });
     }
 
     const combined = [...this.liveFeedItems, ...baselineItems].slice(0, 5);
+    const SVG_NS = "http://www.w3.org/2000/svg";
     list.replaceChildren();
     for (const item of combined) {
-      const card = document.createElement("div");
-      card.className = "am-feed-card ambient-card";
+      const li = document.createElement("li");
+      li.className = "am-audit-feed-item";
 
-      const top = document.createElement("div");
-      top.className = "am-feed-card-top";
-      const round = document.createElement("span");
-      round.className = `am-feed-round ${item.tone === "error" ? "am-text-error" : item.tone === "primary" ? "am-text-primary" : "am-text-emerald"}`;
-      round.textContent = item.title;
-      const time = document.createElement("span");
-      time.className = "am-feed-time am-tabular";
-      time.textContent = item.time;
-      top.append(round, time);
-
-      const p = document.createElement("p");
-      p.className = "am-feed-body";
-      p.textContent = item.body;
-
-      const badgesWrap = document.createElement("div");
-      badgesWrap.className = "am-feed-badges";
-      for (const bText of item.badges || []) {
-        const pill = document.createElement("span");
-        pill.className = "am-feed-pill";
-        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-        svg.setAttribute("width", "12");
-        svg.setAttribute("height", "12");
-        svg.setAttribute("viewBox", "0 0 24 24");
-        svg.setAttribute("fill", "none");
-        svg.setAttribute("stroke", "currentColor");
-        svg.setAttribute("stroke-width", "2.6");
-        svg.setAttribute("stroke-linecap", "round");
-        svg.setAttribute("stroke-linejoin", "round");
-        svg.setAttribute("aria-hidden", "true");
-        const poly = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
-        poly.setAttribute("points", "20 6 9 17 4 12");
-        svg.append(poly);
-        pill.append(svg, document.createTextNode(bText));
-        badgesWrap.append(pill);
+      const isErr = item.tone === "error";
+      const svg = document.createElementNS(SVG_NS, "svg");
+      svg.setAttribute("class", `am-icon am-feed-icon ${isErr ? "am-icon-error" : "am-icon-emerald"}`);
+      svg.setAttribute("width", "18");
+      svg.setAttribute("height", "18");
+      svg.setAttribute("viewBox", "0 0 24 24");
+      svg.setAttribute("fill", "none");
+      svg.setAttribute("stroke", "currentColor");
+      svg.setAttribute("stroke-width", "2.1");
+      svg.setAttribute("stroke-linecap", "round");
+      svg.setAttribute("stroke-linejoin", "round");
+      svg.setAttribute("aria-hidden", "true");
+      const circle = document.createElementNS(SVG_NS, "circle");
+      circle.setAttribute("cx", "12");
+      circle.setAttribute("cy", "12");
+      circle.setAttribute("r", "9");
+      svg.append(circle);
+      if (isErr) {
+        const l1 = document.createElementNS(SVG_NS, "path");
+        l1.setAttribute("d", "m15 9-6 6");
+        const l2 = document.createElementNS(SVG_NS, "path");
+        l2.setAttribute("d", "m9 9 6 6");
+        svg.append(l1, l2);
+      } else {
+        const chk = document.createElementNS(SVG_NS, "path");
+        chk.setAttribute("d", "m9 12 2 2 4-4");
+        svg.append(chk);
       }
 
-      card.append(top, p, badgesWrap);
-      list.append(card);
+      const copy = document.createElement("div");
+      copy.className = "am-audit-feed-copy";
+      const titleEl = document.createElement("p");
+      titleEl.className = "am-audit-feed-title am-tabular";
+      titleEl.textContent = item.title;
+      const subEl = document.createElement("p");
+      subEl.className = `am-audit-feed-sub${isErr ? " is-trap-text" : ""}`;
+      subEl.textContent = item.body;
+      copy.append(titleEl, subEl);
+
+      li.append(svg, copy);
+      list.append(li);
     }
   }
 

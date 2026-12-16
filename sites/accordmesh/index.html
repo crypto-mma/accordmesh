@@ -3,9 +3,9 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>AccordMesh: Autonomous Multi-Vendor Procurement &amp; Negotiation Hub</title>
+    <title>AccordMesh: Executive AI Negotiation Command Center</title>
     <meta name="description" content="Coordinate independent venue, catering, and AV vendor agents across HTTPS origins. Compute cross-vendor coupling costs and Pareto-optimal coalitions while keeping your budget cap sealed in browser-local sly_data.">
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect x='2' y='2' width='24' height='24' rx='6' fill='%232563eb'/%3E%3Cpath d='M9 19L14 8L19 19' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3Cpath d='M10.8 15.5H17.2' stroke='white' stroke-width='2' stroke-linecap='round'/%3E%3Ccircle cx='14' cy='8' r='1.5' fill='white'/%3E%3Ccircle cx='9' cy='19' r='1.5' fill='white'/%3E%3Ccircle cx='19' cy='19' r='1.5' fill='white'/%3E%3C/svg%3E">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect x='2' y='2' width='24' height='24' rx='6' fill='%232563eb'/%3E%3Cpath d='M14 5.5L21 9.5V18.5L14 22.5L7 18.5V9.5L14 5.5Z' stroke='white' stroke-width='1.8' stroke-linejoin='round' fill='none'/%3E%3Ccircle cx='14' cy='14' r='2.4' fill='white'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="./styles.css">
     <script type="module" src="./vendor/accord-pareto-card/accord-pareto-card.js"></script>
     <script type="module" src="./js/workspace.js"></script>
@@ -15,330 +15,441 @@
     <!-- Top Navigation Bar -->
     <header class="am-header">
       <div class="am-header-inner">
-        <!-- Left: AccordMesh Logo + Wordmark -->
+        <!-- Brand -->
         <a class="am-brand" href="#live-negotiation" aria-label="AccordMesh home">
-          <svg class="am-logo-mark" width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-            <rect x="2" y="2" width="24" height="24" rx="6" fill="#2563eb"></rect>
-            <path d="M9 19L14 8L19 19" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
-            <path d="M10.8 15.5H17.2" stroke="#ffffff" stroke-width="2" stroke-linecap="round"></path>
-            <circle cx="14" cy="8" r="1.5" fill="#ffffff"></circle>
-            <circle cx="9" cy="19" r="1.5" fill="#ffffff"></circle>
-            <circle cx="19" cy="19" r="1.5" fill="#ffffff"></circle>
-          </svg>
+          <span class="am-logo-box" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M8 1.5L14 5V11L8 14.5L2 11V5L8 1.5Z" stroke="#ffffff" stroke-linejoin="round" stroke-width="1.5"></path>
+              <circle cx="8" cy="8" fill="#ffffff" r="2"></circle>
+            </svg>
+          </span>
           <span class="am-wordmark">AccordMesh</span>
         </a>
 
-        <!-- Center: 3 Navigation Tabs -->
-        <nav class="am-nav" aria-label="Primary workspace navigation">
+        <!-- Navigation Tabs -->
+        <nav class="am-nav" aria-label="Primary Navigation">
           <a class="am-nav-tab is-active" href="#live-negotiation" data-nav-tab="live">Live Negotiation</a>
           <a class="am-nav-tab" href="#signed-accords" data-nav-tab="accords">Signed Accords</a>
           <a class="am-nav-tab" href="#policy-guardrails" data-nav-tab="guardrails">Policy Guardrails</a>
         </nav>
 
-        <!-- Right: Status Pill -->
+        <!-- Status Pill -->
         <div class="am-header-right">
-          <div class="am-status-pill" id="header-runtime-pill">
-            <span class="am-pulse-wrap" aria-hidden="true">
-              <span class="am-pulse-ring"></span>
-              <span class="am-pulse-dot"></span>
-            </span>
-            <span class="am-status-pill-full">Mozilla Otari · Open Agentic Web · Zero-Leak CSP</span>
+          <span class="am-status-pill" id="header-runtime-pill">
+            <span class="am-status-dot" aria-hidden="true"></span>
+            <span class="am-status-pill-full">Mozilla Otari · Zero-Leak CSP</span>
             <span class="am-status-pill-short">Otari · Zero-Leak CSP</span>
-          </div>
+          </span>
         </div>
       </div>
     </header>
 
-    <!-- Main 3-Column Command Layout -->
-    <main class="am-shell">
-      <!-- 1. Left Sidebar (276px) : Buyer Mandate -->
-      <aside class="am-sidebar" aria-labelledby="mandate-heading">
-        <div class="am-sidebar-top">
-          <div class="am-section-head">
-            <h2 id="mandate-heading" class="am-kicker">Buyer Mandate</h2>
-            <span class="am-chip am-chip-primary" id="mandate-mode-chip">Active</span>
+    <!-- Main Executive Workspace -->
+    <main class="am-main" id="live-negotiation">
+      <!-- Top Executive Mandate Ribbon + Expandable Mandate Editor -->
+      <section class="am-mandate-card" aria-label="Mandate Summary">
+        <div class="am-mandate-bar">
+          <div class="am-mandate-left">
+            <div class="am-mandate-heading-wrap">
+              <svg class="am-icon am-icon-primary" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m14 13-7.5 7.5c-.83.83-2.17.83-3 0 0 0 0 0 0 0a2.12 2.12 0 0 1 0-3L11 10"></path>
+                <path d="m16 16 6-6"></path>
+                <path d="m8 8 6-6"></path>
+                <path d="m9 7 8 8"></path>
+                <path d="m21 11-8-8"></path>
+              </svg>
+              <h1 class="am-mandate-title am-tabular" id="mandate-mission-title">40-Guest Workshop Coalition · Jan 21, 2027</h1>
+            </div>
+            <span class="am-vdivider" aria-hidden="true"></span>
+            <div class="am-mandate-chips">
+              <button type="button" class="am-mandate-chip" data-open-mandate="vault-budget">
+                <span id="chip-budget-cap" class="am-tabular">Budget Cap $3,800</span>
+                <svg class="am-chip-edit-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 20h9"></path>
+                  <path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"></path>
+                </svg>
+              </button>
+              <button type="button" class="am-mandate-chip" data-open-mandate="mandate-guests">
+                <span id="chip-sla-terms">Vegan + Captions</span>
+                <svg class="am-chip-edit-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 20h9"></path>
+                  <path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"></path>
+                </svg>
+              </button>
+              <button type="button" class="am-mandate-chip" data-open-mandate="sidebar-vendor-list">
+                <span id="chip-vendor-count">3 Independent Vendors</span>
+                <svg class="am-chip-edit-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 20h9"></path>
+                  <path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"></path>
+                </svg>
+              </button>
+            </div>
           </div>
 
-          <!-- Mission Title -->
-          <div class="am-mission-block">
-            <p class="am-field-caption">Mission</p>
-            <h1 class="am-mission-title" id="mandate-mission-title">40-Guest Workshop Coalition</h1>
-            <p class="am-mission-sub" id="mandate-mission-sub">2027-01-21 · 3 Independent Origins</p>
+          <div class="am-mandate-actions">
+            <button type="button" id="btn-edit-mandate" class="am-btn am-btn-outline am-btn-inline" aria-expanded="false" aria-controls="mandate-editor-drawer">
+              Edit Mandate
+            </button>
+            <button type="button" id="btn-run-guided" class="am-btn am-btn-primary am-btn-inline">
+              <svg class="am-icon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <polygon points="6 4 20 12 6 20 6 4"></polygon>
+              </svg>
+              <span id="btn-run-guided-label">Run Autonomous Round</span>
+            </button>
           </div>
+        </div>
 
-          <!-- Hard Budget Cap (browser-local sly_data) -->
-          <div class="am-budget-box">
-            <div class="am-budget-head">
-              <label for="vault-budget" class="am-field-caption">Hard Budget Cap</label>
-              <div class="am-budget-input-wrap" title="Stays strictly in browser-local sly_data; 0 bytes sent to vendors">
-                <span class="am-currency-prefix" aria-hidden="true">$</span>
-                <input id="vault-budget" class="am-budget-input" type="number" min="1500" max="25000" step="50" value="3800" aria-label="Hard Budget Cap in USD (private)">
+        <!-- Expandable Buyer Mandate Editor Drawer -->
+        <div id="mandate-editor-drawer" class="am-mandate-drawer" hidden>
+          <div class="am-mandate-drawer-grid">
+            <!-- Col 1: Hard Budget Cap + Event Constraints -->
+            <div class="am-drawer-col">
+              <div class="am-section-head">
+                <span class="am-kicker">Private Mandate (Browser-Local)</span>
+                <span class="am-chip am-chip-primary" id="mandate-mode-chip">Active</span>
+              </div>
+              <div class="am-budget-box">
+                <div class="am-budget-head">
+                  <label for="vault-budget" class="am-field-caption">Hard Budget Cap</label>
+                  <div class="am-budget-input-wrap" title="Stays strictly in browser-local sly_data; 0 bytes sent to vendors">
+                    <span class="am-currency-prefix" aria-hidden="true">$</span>
+                    <input id="vault-budget" class="am-budget-input" type="number" min="1500" max="25000" step="50" value="3800" aria-label="Hard Budget Cap in USD (private)">
+                  </div>
+                </div>
+                <div class="am-progress-track" aria-hidden="true">
+                  <div class="am-progress-fill is-emerald" id="budget-progress-bar" style="width: 73.9%;"></div>
+                </div>
+                <div class="am-budget-meta">
+                  <span class="am-tabular am-text-strong" id="budget-spent-label">$2,810 / $3,800</span>
+                  <span class="am-tabular am-text-emerald" id="budget-delta-label">73.9% · $990 under</span>
+                </div>
+              </div>
+              <div class="am-inline-inputs">
+                <label class="am-mini-field">
+                  <span>Guests</span>
+                  <input id="mandate-guests" type="number" min="10" max="80" value="40">
+                </label>
+                <label class="am-mini-field">
+                  <span>Event Date</span>
+                  <input id="mandate-date" type="date" value="2027-01-21">
+                </label>
               </div>
             </div>
-            <div class="am-progress-track" aria-hidden="true">
-              <div class="am-progress-fill is-emerald" id="budget-progress-bar" style="width: 73.9%;"></div>
+
+            <!-- Col 2: Active Vendor Agents -->
+            <div class="am-drawer-col">
+              <div class="am-section-head">
+                <span class="am-kicker">Active Vendor Agents</span>
+                <span class="am-micro-note">3 Pinned HTTPS Origins</span>
+              </div>
+              <ul class="am-vendor-list" id="sidebar-vendor-list" tabindex="-1">
+                <li class="am-vendor-item" data-peer="venue">
+                  <div class="am-vendor-id">
+                    <span class="am-avatar am-avatar-emerald">HH</span>
+                    <div class="am-vendor-meta">
+                      <span class="am-vendor-name">HarborHall Loft</span>
+                      <span class="am-vendor-role">Venue · 3 rooms</span>
+                    </div>
+                  </div>
+                  <span class="am-dot am-dot-emerald" title="Ready"></span>
+                </li>
+                <li class="am-vendor-item" data-peer="catering">
+                  <div class="am-vendor-id">
+                    <span class="am-avatar am-avatar-primary">HT</span>
+                    <div class="am-vendor-meta">
+                      <span class="am-vendor-name">HearthTable Kitchen</span>
+                      <span class="am-vendor-role">Catering · 3 menus</span>
+                    </div>
+                  </div>
+                  <span class="am-dot am-dot-primary" title="Ready"></span>
+                </li>
+                <li class="am-vendor-item" data-peer="av">
+                  <div class="am-vendor-id">
+                    <span class="am-avatar am-avatar-teal">PS</span>
+                    <div class="am-vendor-meta">
+                      <span class="am-vendor-name">PulseStage AV</span>
+                      <span class="am-vendor-role">Production · 3 rigs</span>
+                    </div>
+                  </div>
+                  <span class="am-dot am-dot-emerald" title="Ready"></span>
+                </li>
+              </ul>
             </div>
-            <div class="am-budget-meta">
-              <span class="am-tabular am-text-strong" id="budget-spent-label">$2,810 / $3,800</span>
-              <span class="am-tabular am-text-emerald" id="budget-delta-label">73.9% · $990 under</span>
+
+            <!-- Col 3: Priority Guardrails + Counter-Offer Round -->
+            <div class="am-drawer-col">
+              <div class="am-weights-card" aria-label="Local priority weights">
+                <div class="am-weights-title">
+                  <span class="am-kicker">Priority Guardrails</span>
+                  <span class="am-micro-note">Local only</span>
+                </div>
+                <div class="am-slider-group">
+                  <div class="am-slider-row">
+                    <div class="am-slider-head"><label for="w-cost">Low cost</label><span id="w-cost-val" class="am-tabular">35%</span></div>
+                    <input id="w-cost" type="range" min="0" max="100" value="35">
+                  </div>
+                  <div class="am-slider-row">
+                    <div class="am-slider-head"><label for="w-flex">Flex cancel</label><span id="w-flex-val" class="am-tabular">25%</span></div>
+                    <input id="w-flex" type="range" min="0" max="100" value="25">
+                  </div>
+                  <div class="am-slider-row">
+                    <div class="am-slider-head"><label for="w-fit">Diet &amp; fit</label><span id="w-fit-val" class="am-tabular">25%</span></div>
+                    <input id="w-fit" type="range" min="0" max="100" value="25">
+                  </div>
+                  <div class="am-slider-row">
+                    <div class="am-slider-head"><label for="w-eco">Local &amp; eco</label><span id="w-eco-val" class="am-tabular">15%</span></div>
+                    <input id="w-eco" type="range" min="0" max="100" value="15">
+                  </div>
+                </div>
+              </div>
+              <button id="btn-counter-round" type="button" class="am-btn am-btn-outline" disabled>
+                <svg class="am-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M17 1l4 4-4 4"></path>
+                  <path d="M3 11V9a4 4 0 0 1 4-4h14"></path>
+                  <path d="M7 23l-4-4 4-4"></path>
+                  <path d="M21 13v2a4 4 0 0 1-4 4H3"></path>
+                </svg>
+                <span>Counter-Offer Round</span>
+              </button>
             </div>
           </div>
+        </div>
+      </section>
 
-          <!-- Mandatory Terms + Compact Date/Guests -->
-          <div class="am-sla-strip">
-            <div class="am-sla-row">
-              <span class="am-field-caption">Mandatory SLA</span>
-              <span class="am-sla-value">Vegan · Captions</span>
-            </div>
-            <div class="am-inline-inputs">
-              <label class="am-mini-field">
-                <span>Guests</span>
-                <input id="mandate-guests" type="number" min="10" max="80" value="40">
-              </label>
-              <label class="am-mini-field">
-                <span>Date</span>
-                <input id="mandate-date" type="date" value="2027-01-21">
-              </label>
-            </div>
-          </div>
+      <!-- Cross-Origin Consent Card Mounts (rendered dynamically on live round) -->
+      <div id="protocol-consent-mount"></div>
+      <div id="counter-consent-mount"></div>
 
-          <!-- Active Vendor Agents -->
-          <div class="am-vendors-block">
-            <p class="am-kicker">Active Vendor Agents</p>
-            <ul class="am-vendor-list" id="sidebar-vendor-list">
-              <li class="am-vendor-item" data-peer="venue">
-                <div class="am-vendor-id">
-                  <span class="am-avatar am-avatar-emerald">HH</span>
-                  <div class="am-vendor-meta">
-                    <span class="am-vendor-name">HarborHall Loft</span>
-                    <span class="am-vendor-role">Venue · 3 rooms</span>
-                  </div>
+      <!-- Hero Decision Stage: Asymmetric 2-Column Workspace (8 / 4 cols) -->
+      <div class="am-hero-grid">
+        <!-- LEFT COLUMN (67% / 8 cols) -->
+        <div class="am-left-stage">
+          <!-- 1. Executive Single Conclusion Banner -->
+          <section class="am-winner-banner" id="best-offer-banner" aria-label="Best Verified Coalition">
+            <div class="am-winner-copy">
+              <div class="am-winner-title-row">
+                <svg class="am-icon am-icon-emerald" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"></path>
+                  <path d="m9 12 2 2 4-4"></path>
+                </svg>
+                <h2 class="am-winner-title am-tabular">Best Verified Coalition: <span id="hero-best-price">$2,810</span></h2>
+              </div>
+              <p class="am-winner-sub am-tabular" id="hero-best-meta">
+                $990 Under $3,800 Cap · 3/3 Policy Checks Passed · $0 Hidden Knock-On Fees
+              </p>
+            </div>
+            <button id="approveAccordBtn" type="button" class="am-btn am-btn-emerald am-btn-inline am-winner-cta">
+              Approve Binding Accord
+            </button>
+          </section>
+
+          <!-- 2. 3-Option Side-by-Side Coalition Comparison Cards -->
+          <section class="am-cards-grid" id="coalition-cards-grid" aria-label="Coalition Comparison">
+            <!-- Card 1: Best Match -->
+            <article class="am-compare-card is-best" data-card-slot="best" data-bundle-id="atrium-main__essential-boxes__core-pa">
+              <div class="am-compare-body">
+                <div class="am-compare-top">
+                  <span class="am-pill-badge is-best">Best Match</span>
+                  <svg class="am-icon am-icon-emerald" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9"></circle>
+                    <path d="m9 12 2 2 4-4"></path>
+                  </svg>
                 </div>
-                <span class="am-dot am-dot-emerald" title="Ready"></span>
+                <div class="am-compare-identity">
+                  <h3 class="am-compare-title">Atrium Main Hall</h3>
+                  <p class="am-compare-sub">Essential Bento · Core PA · Verified</p>
+                </div>
+                <div class="am-compare-price-block">
+                  <div class="am-compare-price am-tabular">$2,810</div>
+                  <p class="am-compare-meta am-tabular">73.9% of Cap · 5d Free Cancel</p>
+                </div>
+              </div>
+              <button type="button" class="am-card-btn is-selected-best" data-card-action="select">
+                Selected Best Match
+              </button>
+            </article>
+
+            <!-- Card 2: Runner-Up -->
+            <article class="am-compare-card" data-card-slot="active" data-bundle-id="courtyard-studio__harvest-bistro__clarity-pro">
+              <div class="am-compare-body">
+                <div class="am-compare-top">
+                  <span class="am-pill-badge is-runner">Runner-Up</span>
+                  <svg class="am-icon am-icon-muted" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"></path>
+                    <path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"></path>
+                    <path d="M7 21h10"></path>
+                    <path d="M12 3v18"></path>
+                    <path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"></path>
+                  </svg>
+                </div>
+                <div class="am-compare-identity">
+                  <h3 class="am-compare-title">Courtyard Studio</h3>
+                  <p class="am-compare-sub">Harvest Bistro · Clarity Pro</p>
+                </div>
+                <div class="am-compare-price-block">
+                  <div class="am-compare-price am-tabular">$3,550</div>
+                  <p class="am-compare-meta am-tabular">93.4% of Cap · 10d Free Cancel</p>
+                </div>
+              </div>
+              <button type="button" class="am-card-btn is-counter" id="counterCardBtn" data-card-action="counter">
+                Counter $3,430
+              </button>
+            </article>
+
+            <!-- Card 3: Trap Caught -->
+            <article class="am-compare-card is-trap" data-card-slot="rejected" data-bundle-id="timber-loft__harvest-bistro__broadcast-suite">
+              <div class="am-compare-body">
+                <div class="am-compare-top">
+                  <span class="am-pill-badge is-trap">Trap Caught</span>
+                  <svg class="am-icon am-icon-error" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"></path>
+                    <path d="m14.5 9.5-5 5"></path>
+                    <path d="m9.5 9.5 5 5"></path>
+                  </svg>
+                </div>
+                <div class="am-compare-identity">
+                  <h3 class="am-compare-title">Timber Loft</h3>
+                  <p class="am-compare-sub is-trap-text">Over Cap · Auto-Rejected</p>
+                </div>
+                <div class="am-compare-price-block is-trap-divider">
+                  <p class="am-trap-detail am-tabular">
+                    Quoted <span class="am-strike">$3,450</span> &rarr; Verified <strong class="is-trap-text">$3,870</strong> (+$420 hidden hotbox &amp; acoustic knock-on fee caught)
+                  </p>
+                </div>
+              </div>
+              <button type="button" class="am-card-btn is-blocked" disabled>
+                Policy Guardrail Blocked
+              </button>
+            </article>
+          </section>
+
+          <!-- 3. Pareto Frontier & Knock-On Fee Analysis Card -->
+          <section class="am-pareto-summary-card" aria-labelledby="pareto-heading">
+            <div class="am-pareto-copy">
+              <div class="am-pareto-title-row">
+                <svg class="am-icon am-icon-primary" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+                  <path d="M8 17v-5"></path>
+                  <path d="M12 17V7"></path>
+                  <path d="M16 17v-3"></path>
+                </svg>
+                <h2 id="pareto-heading" class="am-panel-title">Pareto Frontier &amp; Knock-On Fee Analysis</h2>
+              </div>
+              <p id="coupling-insights" class="am-pareto-desc">
+                Timber Loft is the cheapest room ($1,020, $200 less than Atrium Main Hall). But the other vendors add $420 for it, so its cheapest event costs $3,030: $220 more than Atrium Main Hall's $2,810, with a shorter free-cancellation window (3 vs 5 days). No single vendor's site could show you this.
+              </p>
+              <div class="am-pareto-meta-row">
+                <span class="am-stats-pill am-tabular" id="pareto-summary-pill">27 combinations · 6 Pareto-optimal · 10 blocked</span>
+                <span class="am-chip am-chip-emerald" id="snapshot-source-chip">Verified Catalog Snapshot</span>
+              </div>
+            </div>
+
+            <!-- Interactive Executive Pareto Scatter Plot (Cap $3,800 positioned cleanly left with 0px dot overlap) -->
+            <div class="am-pareto-plot-box">
+              <svg id="executive-pareto-svg" class="am-pareto-svg" role="img" aria-label="Pareto frontier scatter plot" viewBox="0 0 280 144" xmlns="http://www.w3.org/2000/svg">
+                <line stroke="#c3c6d7" stroke-width="1" x1="26" x2="26" y1="14" y2="116"></line>
+                <line stroke="#c3c6d7" stroke-width="1" x1="26" x2="266" y1="116" y2="116"></line>
+                <line opacity="0.7" stroke="#93000a" stroke-dasharray="4 3" stroke-width="1.1" x1="26" x2="266" y1="44" y2="44"></line>
+                <text data-pareto-cap-label="1" fill="#93000a" font-size="9" font-weight="600" text-anchor="start" x="32" y="38">Cap $3,800</text>
+                <path d="M 52 101 Q 112 80, 171 58" fill="none" stroke="#2563eb" stroke-dasharray="2.5 2.5" stroke-width="1.5"></path>
+                <circle cx="84" cy="91" fill="#737686" opacity="0.5" r="3"></circle>
+                <circle cx="94" cy="87" fill="#737686" opacity="0.5" r="3"></circle>
+                <circle cx="123" cy="76" fill="#737686" opacity="0.5" r="3"></circle>
+                <circle cx="140" cy="69" fill="#737686" opacity="0.5" r="3"></circle>
+                <circle cx="52" cy="101" fill="#006d30" r="6" stroke="#ffffff" stroke-width="1.6"></circle>
+                <text fill="#005323" font-size="9.5" font-weight="700" text-anchor="start" x="63" y="104">$2,810</text>
+                <circle cx="171" cy="58" fill="#2563eb" r="5" stroke="#ffffff" stroke-width="1.5"></circle>
+                <text fill="#181c23" font-size="9.5" font-weight="600" text-anchor="start" x="181" y="61">$3,550</text>
+                <circle cx="224" cy="28" fill="#93000a" r="5.5" stroke="#ffffff" stroke-width="1.5"></circle>
+                <text fill="#93000a" font-size="9.5" font-weight="700" text-anchor="middle" x="224" y="17">$3,870</text>
+                <text fill="#434655" font-size="8.5" font-weight="500" text-anchor="middle" x="146" y="134">Total Verified Cost</text>
+              </svg>
+            </div>
+          </section>
+        </div>
+
+        <!-- RIGHT COLUMN (33% / 4 cols): Live Verifiable Audit Feed -->
+        <aside class="am-feed-card-shell" aria-labelledby="feed-heading">
+          <div class="am-feed-top-body">
+            <div class="am-feed-header">
+              <div class="am-feed-title-group">
+                <h2 id="feed-heading" class="am-panel-title">Live Verifiable Audit Feed</h2>
+                <span class="am-live-pill">Live</span>
+              </div>
+              <button id="auditToggleBtn" type="button" class="am-btn-drawer" aria-expanded="false" aria-controls="auditDrawer">
+                Audit Drawer
+              </button>
+            </div>
+
+            <!-- Collapsible Audit Drawer (hidden by default) -->
+            <div id="auditDrawer" class="am-audit-drawer" hidden>
+              <p class="am-audit-title">Cryptographic Audit Trail</p>
+              <p class="am-audit-row">Session ID: <span class="am-mono" id="audit-session-id">am_snapshot</span></p>
+              <p class="am-audit-row">Zero-Leak CSP: <span class="am-text-emerald am-text-strong">Verified</span></p>
+              <p class="am-audit-row">Private Egress: <span class="am-text-emerald am-text-strong" id="audit-egress-bytes">0 bytes leaked</span></p>
+              <p class="am-audit-row">Receipt Root: <span class="am-mono" id="audit-receipt-root">Ready to seal</span></p>
+            </div>
+
+            <!-- Clean Divider-Separated Feed Entries -->
+            <ul class="am-audit-feed-list" id="live-feed-list" aria-live="polite">
+              <li class="am-audit-feed-item">
+                <svg class="am-icon am-icon-emerald am-feed-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9"></circle>
+                  <path d="m9 12 2 2 4-4"></path>
+                </svg>
+                <div class="am-audit-feed-copy">
+                  <p class="am-audit-feed-title am-tabular">Verified Match · Atrium Main Hall ($2,810)</p>
+                  <p class="am-audit-feed-sub">Budget Cap Enforced · Signed SHA-256 Receipt</p>
+                </div>
               </li>
-              <li class="am-vendor-item" data-peer="catering">
-                <div class="am-vendor-id">
-                  <span class="am-avatar am-avatar-primary">HT</span>
-                  <div class="am-vendor-meta">
-                    <span class="am-vendor-name">HearthTable Kitchen</span>
-                    <span class="am-vendor-role">Catering · 3 menus</span>
-                  </div>
+              <li class="am-audit-feed-item">
+                <svg class="am-icon am-icon-emerald am-feed-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9"></circle>
+                  <path d="m9 12 2 2 4-4"></path>
+                </svg>
+                <div class="am-audit-feed-copy">
+                  <p class="am-audit-feed-title am-tabular">PII Scrubbed · Courtyard Studio ($3,550)</p>
+                  <p class="am-audit-feed-sub">Zero-Leak Vault Verified</p>
                 </div>
-                <span class="am-dot am-dot-primary" title="Ready"></span>
               </li>
-              <li class="am-vendor-item" data-peer="av">
-                <div class="am-vendor-id">
-                  <span class="am-avatar am-avatar-teal">PS</span>
-                  <div class="am-vendor-meta">
-                    <span class="am-vendor-name">PulseStage AV</span>
-                    <span class="am-vendor-role">Production · 3 rigs</span>
-                  </div>
+              <li class="am-audit-feed-item">
+                <svg class="am-icon am-icon-error am-feed-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9"></circle>
+                  <path d="m15 9-6 6"></path>
+                  <path d="m9 9 6 6"></path>
+                </svg>
+                <div class="am-audit-feed-copy">
+                  <p class="am-audit-feed-title am-tabular">Policy Block · Timber Loft ($3,870)</p>
+                  <p class="am-audit-feed-sub is-trap-text">Auto-rejected +$420 knock-on surcharge</p>
                 </div>
-                <span class="am-dot am-dot-emerald" title="Ready"></span>
               </li>
             </ul>
           </div>
 
-          <!-- Priority Sliders (live local re-ranking) -->
-          <div class="am-weights-card" aria-label="Local priority weights">
-            <div class="am-weights-title">
-              <span class="am-kicker">Priority Guardrails</span>
-              <span class="am-micro-note">Local only</span>
-            </div>
-            <div class="am-slider-group">
-              <div class="am-slider-row">
-                <div class="am-slider-head"><label for="w-cost">Low cost</label><span id="w-cost-val" class="am-tabular">35%</span></div>
-                <input id="w-cost" type="range" min="0" max="100" value="35">
-              </div>
-              <div class="am-slider-row">
-                <div class="am-slider-head"><label for="w-flex">Flex cancel</label><span id="w-flex-val" class="am-tabular">25%</span></div>
-                <input id="w-flex" type="range" min="0" max="100" value="25">
-              </div>
-              <div class="am-slider-row">
-                <div class="am-slider-head"><label for="w-fit">Diet &amp; fit</label><span id="w-fit-val" class="am-tabular">25%</span></div>
-                <input id="w-fit" type="range" min="0" max="100" value="25">
-              </div>
-              <div class="am-slider-row">
-                <div class="am-slider-head"><label for="w-eco">Local &amp; eco</label><span id="w-eco-val" class="am-tabular">15%</span></div>
-                <input id="w-eco" type="range" min="0" max="100" value="15">
-              </div>
-            </div>
+          <!-- Compact Protocol Guardrails Footer Block -->
+          <div class="am-feed-footer">
+            <span class="am-footer-inline">
+              <span class="am-status-dot" aria-hidden="true"></span>
+              <span>Zero-Leak CSP: Enforced</span>
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>Private Vault: Browser-Local</span>
+            <span aria-hidden="true">·</span>
+            <span id="feed-origins-status">3 Pinned HTTPS Origins</span>
           </div>
-        </div>
+        </aside>
+      </div>
 
-        <!-- Primary Action Controls -->
-        <div class="am-sidebar-actions">
-          <button id="btn-run-guided" type="button" class="am-btn am-btn-primary">
-            <svg class="am-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-            </svg>
-            <span id="btn-run-guided-label">Run Autonomous Round</span>
-          </button>
-          <button id="btn-counter-round" type="button" class="am-btn am-btn-outline" disabled>
-            <svg class="am-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M17 1l4 4-4 4"></path>
-              <path d="M3 11V9a4 4 0 0 1 4-4h14"></path>
-              <path d="M7 23l-4-4 4-4"></path>
-              <path d="M21 13v2a4 4 0 0 1-4 4H3"></path>
-            </svg>
-            <span>Counter-Offer Round</span>
-          </button>
-        </div>
-      </aside>
-
-      <!-- 2. Center Main Stage (flexible width) -->
-      <section class="am-stage" id="live-negotiation" aria-label="Coalition comparison command stage">
-        <!-- Hero Comparison Banner -->
-        <div class="am-hero-banner ambient-card" id="best-offer-banner">
-          <div class="am-hero-left">
-            <div class="am-hero-badge-icon" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 2l2.4 2.4 3.4-.3.9 3.3 2.9 1.7-1.1 3.2 1.1 3.2-2.9 1.7-.9 3.3-3.4-.3L12 22l-2.4-2.4-3.4.3-.9-3.3-2.9-1.7 1.1-3.2-1.1-3.2 2.9-1.7.9-3.3 3.4.3L12 2z"></path>
-                <path d="M9 12l2 2 4-4"></path>
-              </svg>
-            </div>
-            <div class="am-hero-copy">
-              <p class="am-hero-title">
-                Best Verified Offer: <span class="am-tabular am-text-emerald" id="hero-best-price">$2,810</span>
-              </p>
-              <p class="am-hero-sub" id="hero-best-meta">
-                $990 Under Cap · 3/3 Policy Checks Passed · $0 Knock-On Catch
-              </p>
-            </div>
-          </div>
-          <span class="am-ready-pill" id="hero-status-pill">
-            <span class="am-ready-dot" aria-hidden="true"></span>
-            <span id="hero-status-text">Ready for Binding Accord</span>
-          </span>
-        </div>
-
-        <!-- Cross-Origin Consent Card Mounts (rendered dynamically on live round) -->
-        <div id="protocol-consent-mount"></div>
-        <div id="counter-consent-mount"></div>
-
-        <!-- 3 Side-by-Side Vendor Coalition Cards (Dedicated Top-Stacked Badge Row = 0px Overflow) -->
-        <div class="am-cards-grid" id="coalition-cards-grid">
-          <!-- Card 1: Best Match (Emerald Glow) -->
-          <article class="am-vendor-card is-best emerald-glow" data-card-slot="best" data-bundle-id="atrium-main__essential-boxes__core-pa">
-            <div class="am-card-body">
-              <div class="am-card-top-row">
-                <span class="am-card-avatar am-avatar-emerald">AM</span>
-                <span class="am-status-badge is-best">Best Match</span>
-              </div>
-              <div class="am-card-identity">
-                <h3 class="am-card-title">Atrium Main Hall</h3>
-                <p class="am-card-subtitle">Essential Bento · Core PA · Verified</p>
-              </div>
-              <div class="am-card-metrics">
-                <div class="am-metric">
-                  <span class="am-metric-label">Quoted Total</span>
-                  <span class="am-metric-price am-tabular">$2,810</span>
-                </div>
-                <div class="am-metric is-right">
-                  <span class="am-metric-label">Verified Terms</span>
-                  <span class="am-metric-sla am-text-emerald am-tabular">5d Cancel</span>
-                </div>
-              </div>
-              <div class="am-cap-block">
-                <div class="am-cap-labels">
-                  <span>vs. $3,800 Cap</span>
-                  <span class="am-text-emerald am-tabular">73.9%</span>
-                </div>
-                <div class="am-progress-track">
-                  <div class="am-progress-fill is-emerald" style="width: 73.9%;"></div>
-                </div>
-              </div>
-            </div>
-            <button type="button" class="am-btn am-btn-emerald" id="approveAccordBtn" data-card-action="approve">
-              <svg class="am-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="12" cy="12" r="9"></circle>
-                <path d="M9 12l2 2 4-4"></path>
-              </svg>
-              <span>Approve Binding Accord</span>
-            </button>
-          </article>
-
-          <!-- Card 2: Active Alternative -->
-          <article class="am-vendor-card ambient-card" data-card-slot="active" data-bundle-id="courtyard-studio__harvest-bistro__clarity-pro">
-            <div class="am-card-body">
-              <div class="am-card-top-row">
-                <span class="am-card-avatar am-avatar-primary">CS</span>
-                <span class="am-status-badge is-active">Active</span>
-              </div>
-              <div class="am-card-identity">
-                <h3 class="am-card-title">Courtyard Studio</h3>
-                <p class="am-card-subtitle">Harvest Bistro · Clarity Pro · Captions</p>
-              </div>
-              <div class="am-card-metrics">
-                <div class="am-metric">
-                  <span class="am-metric-label">Quoted Total</span>
-                  <span class="am-metric-price am-tabular">$3,550</span>
-                </div>
-                <div class="am-metric is-right">
-                  <span class="am-metric-label">Verified Terms</span>
-                  <span class="am-metric-sla am-tabular">10d Cancel</span>
-                </div>
-              </div>
-              <div class="am-cap-block">
-                <div class="am-cap-labels">
-                  <span>vs. $3,800 Cap</span>
-                  <span class="am-text-primary am-tabular">93.4%</span>
-                </div>
-                <div class="am-progress-track">
-                  <div class="am-progress-fill is-primary" style="width: 93.4%;"></div>
-                </div>
-              </div>
-            </div>
-            <button type="button" class="am-btn am-btn-outline" id="counterCardBtn" data-card-action="counter">
-              Counter $3,430
-            </button>
-          </article>
-
-          <!-- Card 3: Over Cap · Auto-Rejected -->
-          <article class="am-vendor-card is-rejected" data-card-slot="rejected" data-bundle-id="timber-loft__harvest-bistro__broadcast-suite">
-            <div class="am-card-body">
-              <div class="am-card-top-row">
-                <span class="am-card-avatar am-avatar-error">TL</span>
-                <span class="am-status-badge is-rejected">Over Cap · Auto-Rejected</span>
-              </div>
-              <div class="am-card-identity">
-                <h3 class="am-card-title is-muted">Timber Loft</h3>
-                <p class="am-card-subtitle">Harvest Bistro · Broadcast · +$420 catch</p>
-              </div>
-              <div class="am-card-metrics">
-                <div class="am-metric">
-                  <span class="am-metric-label">Quoted Total</span>
-                  <span class="am-metric-price is-error am-tabular">$3,870</span>
-                </div>
-                <div class="am-metric is-right">
-                  <span class="am-metric-label">Verified Terms</span>
-                  <span class="am-metric-sla is-muted am-tabular">3d Cancel</span>
-                </div>
-              </div>
-              <div class="am-cap-block">
-                <div class="am-cap-labels">
-                  <span>vs. $3,800 Cap</span>
-                  <span class="am-text-error am-tabular">101.8% (+$70)</span>
-                </div>
-                <div class="am-progress-track">
-                  <div class="am-progress-fill is-error" style="width: 100%;"></div>
-                </div>
-              </div>
-            </div>
-            <button type="button" class="am-btn am-btn-disabled" disabled>
-              Policy Guardrail Blocked
-            </button>
-          </article>
-        </div>
-
-        <!-- Compact Cross-Vendor Coupling & Pareto Frontier Stage -->
-        <section class="am-panel ambient-card" id="pareto-section" aria-labelledby="pareto-heading">
+      <!-- Below-the-Fold Interactive Protocol Workbench -->
+      <div class="am-workbench-stack">
+        <!-- Interactive 27-Coalition Pareto Explorer & Negotiation Log -->
+        <section class="am-panel" id="pareto-explorer" aria-labelledby="pareto-explorer-heading">
           <div class="am-panel-head">
             <div>
-              <h2 id="pareto-heading" class="am-panel-title">Cross-Vendor Pareto Frontier (27 Coalitions)</h2>
-              <p id="coupling-insights" class="am-panel-sub">Timber Loft is the cheapest room ($1,020, $200 less than Atrium Main Hall). But the other vendors add $420 for it, so its cheapest event costs $3,030: $220 more than Atrium Main Hall's $2,810, with a shorter free-cancellation window (3 vs 5 days). No single vendor's site could show you this.</p>
+              <h2 id="pareto-explorer-heading" class="am-panel-title">Interactive 27-Coalition Pareto Explorer</h2>
+              <p class="am-panel-sub">Inspect every Pareto-optimal coalition, compare cost vs cancellation flexibility, and review verified facility swaps or vendor counter-offers.</p>
             </div>
-            <span class="am-chip am-chip-emerald" id="snapshot-source-chip">Verified Catalog Snapshot</span>
+            <a class="am-source-link" href="https://github.com/crypto-mma/accordmesh" rel="noopener">Open Source (MIT) · GitHub</a>
           </div>
 
           <ol id="agent-story" class="am-story-strip" aria-live="polite">
@@ -364,7 +475,7 @@
         </section>
 
         <!-- Signed Accords & Vendor Conditional Holds -->
-        <section class="am-panel ambient-card" id="signed-accords" aria-labelledby="lock-heading">
+        <section class="am-panel" id="signed-accords" aria-labelledby="lock-heading">
           <div class="am-panel-head">
             <div>
               <h2 id="lock-heading" class="am-panel-title">Signed Accords &amp; Conditional Vendor Holds</h2>
@@ -404,8 +515,8 @@
           </div>
         </section>
 
-        <!-- Policy Guardrails, Zero-Leak Egress Proof & Open Agentic Web Assistant -->
-        <section class="am-panel ambient-card" id="policy-guardrails" aria-labelledby="guardrails-heading">
+        <!-- Policy Guardrails, Zero-Leak Egress Proof & Open Agentic Web Runtime -->
+        <section class="am-panel" id="policy-guardrails" aria-labelledby="guardrails-heading">
           <div class="am-panel-head">
             <div>
               <h2 id="guardrails-heading" class="am-panel-title">Policy Guardrails &amp; Open Agentic Web Runtime</h2>
@@ -434,7 +545,7 @@
               <h3 id="assistant-heading">Open Agentic Web Planning Assistant</h3>
               <span class="am-chip am-chip-primary">3 Agents · BYOK Otari / OpenRouter</span>
             </div>
-            <p id="assistant-status" class="am-panel-sub" role="status">Local Pareto engine ready. Connect Mozilla Otari or OpenRouter below to plan in natural language, or use Run Autonomous Round in the left sidebar.</p>
+            <p id="assistant-status" class="am-panel-sub" role="status">Local Pareto engine ready. Connect Mozilla Otari or OpenRouter below to plan in natural language, or use Run Autonomous Round in the top Mandate Bar.</p>
             <details id="assistant-details" class="am-details-clean" open>
               <summary>Talk to the multi-agent network in your own words</summary>
               <div id="agent-app">
@@ -463,101 +574,7 @@
 &lt;accord-pareto-card data-title="Pareto Frontier"&gt;&lt;/accord-pareto-card&gt;</pre>
           </details>
         </section>
-      </section>
-
-      <!-- 3. Right Panel (332px) : Live Agent Negotiation Feed -->
-      <aside class="am-feed-panel" aria-labelledby="feed-heading">
-        <div class="am-feed-header">
-          <h2 id="feed-heading" class="am-panel-title">Live Agent Negotiation Feed</h2>
-          <button id="auditToggleBtn" type="button" class="am-btn-drawer" aria-expanded="false" aria-controls="auditDrawer">
-            Audit Drawer
-          </button>
-        </div>
-
-        <!-- Collapsible Audit Drawer (hidden by default) -->
-        <div id="auditDrawer" class="am-audit-drawer" hidden>
-          <p class="am-audit-title">Cryptographic Audit Trail</p>
-          <p class="am-audit-row">Session ID: <span class="am-mono" id="audit-session-id">am_snapshot</span></p>
-          <p class="am-audit-row">Zero-Leak CSP: <span class="am-text-emerald am-text-strong">Verified</span></p>
-          <p class="am-audit-row">Private Egress: <span class="am-text-emerald am-text-strong" id="audit-egress-bytes">0 bytes leaked</span></p>
-          <p class="am-audit-row">Receipt Root: <span class="am-mono" id="audit-receipt-root">Ready to seal</span></p>
-        </div>
-
-        <!-- Structured Feed Cards (0ms Snapshot -> Live Dynamic Protocol Updates) -->
-        <div class="am-feed-list" id="live-feed-list" aria-live="polite">
-          <div class="am-feed-card ambient-card">
-            <div class="am-feed-card-top">
-              <span class="am-feed-round am-text-emerald">Verified Match · Atrium Main Hall</span>
-              <span class="am-feed-time am-tabular">0ms</span>
-            </div>
-            <p class="am-feed-body">
-              Best coalition at <strong class="am-tabular">$2,810</strong> ($990 under $3,800 private cap, $0 knock-on surcharges).
-            </p>
-            <div class="am-feed-badges">
-              <span class="am-feed-pill">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                Budget Cap Enforced
-              </span>
-              <span class="am-feed-pill">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                Signed SHA-256 Receipt
-              </span>
-            </div>
-          </div>
-
-          <div class="am-feed-card ambient-card">
-            <div class="am-feed-card-top">
-              <span class="am-feed-round am-text-primary">Pareto Alt · Courtyard Studio</span>
-              <span class="am-feed-time am-tabular">0ms</span>
-            </div>
-            <p class="am-feed-body">
-              Quoted <strong class="am-tabular">$3,550</strong> with <span class="am-tabular">10-day</span> free cancellation and live accessibility captions.
-            </p>
-            <div class="am-feed-badges">
-              <span class="am-feed-pill">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                PII Scrubbed
-              </span>
-            </div>
-          </div>
-
-          <div class="am-feed-card ambient-card">
-            <div class="am-feed-card-top">
-              <span class="am-feed-round am-text-error">Policy Block · Timber Loft</span>
-              <span class="am-feed-time am-tabular">0ms</span>
-            </div>
-            <p class="am-feed-body">
-              Quoted <strong class="am-tabular">$3,870</strong> (+$420 hotbox &amp; acoustic catch): auto-rejected for exceeding <span class="am-tabular">$3,800</span> cap.
-            </p>
-            <div class="am-feed-badges">
-              <span class="am-feed-pill">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                Budget Cap Enforced
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Bottom Protocol Invariants Summary -->
-        <div class="am-invariants-card">
-          <p class="am-kicker">Protocol Guardrails</p>
-          <div class="am-invariants-list">
-            <div class="am-invariant-row">
-              <span>Zero-Leak CSP</span>
-              <span class="am-text-emerald am-text-strong">Enforced</span>
-            </div>
-            <div class="am-invariant-row">
-              <span>Private Vault (sly_data)</span>
-              <span class="am-text-emerald am-text-strong">Browser-Local</span>
-            </div>
-            <div class="am-invariant-row">
-              <span>Vendor Origins</span>
-              <span class="am-text-strong am-tabular" id="feed-origins-status">3 Pinned HTTPS</span>
-            </div>
-          </div>
-          <a class="am-source-link" href="https://github.com/crypto-mma/accordmesh" rel="noopener">Open Source (MIT) · GitHub</a>
-        </div>
-      </aside>
+      </div>
     </main>
   </body>
 </html>

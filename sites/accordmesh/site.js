@@ -82,7 +82,7 @@ export class AssistantMount {
 
       if (status) {
         status.textContent = !hasKey
-          ? "To plan in your own words, connect a model below: OpenRouter (free models available), Mozilla Otari, or any OpenAI-compatible key. No key? Use \"Run Autonomous Round\" in the left sidebar."
+          ? "To plan in your own words, connect a model below: OpenRouter (free models available), Mozilla Otari, or any OpenAI-compatible key. No key? Use \"Run Autonomous Round\" in the top Mandate Bar."
           : "Assistant ready on your own model. Your key is sent only to the provider you chose.";
       }
       if (hasKey) {
@@ -91,7 +91,7 @@ export class AssistantMount {
       return booted.engine;
     } catch (error) {
       if (status) {
-        status.textContent = "The assistant could not load. You can still ask the three vendors and compare combinations on the left.";
+        status.textContent = "The assistant could not load. You can still ask the three vendors and compare combinations above.";
       }
       console.error("AccordMesh runtime boot failed", error);
       return null;
