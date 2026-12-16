@@ -2033,7 +2033,7 @@ Exact data: ${JSON.stringify(plan.request)}
         "font-weight": 700,
         "text-anchor": "start",
         x: Math.min(210, pt.x + 11),
-        y: pt.y + 3,
+        y: Math.min(112, pt.y + 8),
       }, usd(bestBundle.totalCost));
     }
 

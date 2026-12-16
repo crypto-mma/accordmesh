@@ -142,8 +142,15 @@ export class AccordParetoCard extends BaseElement {
     this._shadow.replaceChildren();
     const style = document.createElement("style");
     style.textContent = `
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
       :host {
         display: block;
+        max-width: 100%;
+        min-width: 0;
         font-family: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         color: #131b2e;
       }
@@ -152,6 +159,8 @@ export class AccordParetoCard extends BaseElement {
         border: 1px solid #c3c6d7;
         border-radius: 12px;
         padding: 16px;
+        max-width: 100%;
+        min-width: 0;
         box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.03);
       }
       .head {
@@ -180,6 +189,14 @@ export class AccordParetoCard extends BaseElement {
         border-radius: 10px;
         padding: 8px;
         margin-bottom: 12px;
+        max-width: 100%;
+        min-width: 0;
+      }
+      .plot-scroll {
+        width: 100%;
+        max-width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
       }
       svg {
         width: 100%;
@@ -205,8 +222,8 @@ export class AccordParetoCard extends BaseElement {
       }
       .bundles {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-        gap: 10px;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
       }
       .bundle-btn {
         text-align: left;
@@ -267,21 +284,35 @@ export class AccordParetoCard extends BaseElement {
       }
       .b-metrics {
         display: grid;
-        grid-template-columns: repeat(4, 1fr);
-        gap: 4px;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 6px;
         margin-top: 8px;
         font-size: 11px;
         color: #434655;
         font-variant-numeric: tabular-nums;
+      }
+      .b-metrics span {
+        white-space: nowrap;
       }
       .b-coupling {
         margin-top: 6px;
         font-size: 11px;
         color: #ba1a1a;
       }
+      @media (max-width: 900px) {
+        .bundles {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
       @media (max-width: 560px) {
-        .bundles { gap: 6px; }
-        .bundle-btn { padding: 8px 10px; }
+        .plot-scroll svg {
+          min-width: 540px;
+        }
+        .bundles {
+          grid-template-columns: 1fr;
+          gap: 8px;
+        }
+        .bundle-btn { padding: 10px 12px; }
         .b-metrics { display: none; }
         .b-tags { margin: 4px 0; }
       }
@@ -346,9 +377,9 @@ export class AccordParetoCard extends BaseElement {
     addEl("line", { x1: geom.pad, y1: geom.height - geom.pad * 1.15, x2: geom.width - geom.pad, y2: geom.height - geom.pad * 1.15, stroke: "#94a3b8", "stroke-width": 1.2 });
     addEl("line", { x1: geom.pad, y1: geom.pad * 0.7, x2: geom.pad, y2: geom.height - geom.pad * 1.15, stroke: "#94a3b8", "stroke-width": 1.2 });
 
-    const xLabel = addEl("text", { x: geom.width / 2, y: geom.height - 8, "text-anchor": "middle", fill: "#475569", "font-size": 11 });
+    const xLabel = addEl("text", { x: geom.width / 2, y: geom.height - 8, "text-anchor": "middle", fill: "#475569", "font-size": 12 });
     xLabel.textContent = `Total Coalition Cost USD ($${geom.minCost.toLocaleString()} → $${geom.maxCost.toLocaleString()}, lower is left)`;
-    const yLabel = addEl("text", { x: 14, y: geom.height / 2, "text-anchor": "middle", fill: "#475569", "font-size": 11, transform: `rotate(-90 14 ${geom.height / 2})` });
+    const yLabel = addEl("text", { x: 15, y: geom.height / 2, "text-anchor": "middle", fill: "#475569", "font-size": 12, transform: `rotate(-90 15 ${geom.height / 2})` });
     yLabel.textContent = "Flexibility";
 
     // Infeasible & dominated background dots
@@ -395,7 +426,7 @@ export class AccordParetoCard extends BaseElement {
       return score(b) - score(a);
     });
     const placedBoxes = [];
-    const collides = (lx, ly, w = 44, h = 13) => {
+    const collides = (lx, ly, w = 48, h = 14) => {
       if (lx - w / 2 < geom.pad - 4 || lx + w / 2 > geom.width - 8 || ly - h < 6 || ly > geom.height - geom.pad + 4) {
         return true;
       }
@@ -418,13 +449,13 @@ export class AccordParetoCard extends BaseElement {
       const isImportant = isNash || isSelected || pt.tags.length > 0 || geom.skylinePoints.includes(pt);
       const candidates = [
         [pt.x, pt.y - pt.r - 6],
-        [pt.x, pt.y + pt.r + 14],
-        [pt.x + 30, pt.y - pt.r - 3],
-        [pt.x - 30, pt.y - pt.r - 3],
-        [pt.x + 30, pt.y + pt.r + 13],
-        [pt.x - 30, pt.y + pt.r + 13],
+        [pt.x, pt.y + pt.r + 15],
+        [pt.x + 32, pt.y - pt.r - 3],
+        [pt.x - 32, pt.y - pt.r - 3],
+        [pt.x + 32, pt.y + pt.r + 14],
+        [pt.x - 32, pt.y + pt.r + 14],
         [pt.x, pt.y - pt.r - 20],
-        [pt.x, pt.y + pt.r + 27],
+        [pt.x, pt.y + pt.r + 28],
       ];
       let chosen = null;
       for (const [cx, cy] of candidates) {
@@ -439,13 +470,13 @@ export class AccordParetoCard extends BaseElement {
       if (!chosen) {
         continue;
       }
-      placedBoxes.push({ x: chosen[0], y: chosen[1], w: 44, h: 13 });
+      placedBoxes.push({ x: chosen[0], y: chosen[1], w: 48, h: 14 });
       const lbl = addEl("text", {
         x: Math.round(chosen[0] * 10) / 10,
         y: Math.round(chosen[1] * 10) / 10,
         "text-anchor": "middle",
         fill: isSelected || isNash ? "#0f172a" : "#1e3a8a",
-        "font-size": isNash ? 11 : 10,
+        "font-size": isNash ? 12 : 11,
         "font-weight": isNash || isSelected ? "800" : "600",
         "paint-order": "stroke",
         stroke: "#f8fafc",
@@ -471,7 +502,10 @@ export class AccordParetoCard extends BaseElement {
       span.append(dot, document.createTextNode(item.label));
       legend.append(span);
     }
-    plotWrap.append(svg, legend);
+    const plotScroll = document.createElement("div");
+    plotScroll.className = "plot-scroll";
+    plotScroll.append(svg);
+    plotWrap.append(plotScroll, legend);
     card.append(plotWrap);
 
     const bundlesGrid = document.createElement("div");
