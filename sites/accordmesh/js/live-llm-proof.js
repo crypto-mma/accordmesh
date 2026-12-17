@@ -4,15 +4,21 @@
 // no key, and every value is written with textContent.
 
 const PROOF_URL = "./evidence/live-llm-proof.json";
+const SVG_NS = "http://www.w3.org/2000/svg";
 
 const STATUS_LABELS = {
   completed: "Completed",
   partial: "Partial",
-  rate_limited: "Rate-limited (HTTP 429)",
+  rate_limited: "Rate-limited",
 };
 
 const fmt = (n) => Number(n).toLocaleString("en-US");
 const host = (origin) => String(origin || "").replace(/^https?:\/\//, "").replace(/\.vercel\.app$/, "");
+const shortHash = (hex) => {
+  const s = String(hex || "");
+  return s.length > 14 ? `${s.slice(0, 8)}...${s.slice(-4)}` : s;
+};
+const fileBasename = (p) => String(p || "").split("/").pop() || String(p || "");
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -21,38 +27,164 @@ function el(tag, className, text) {
   return node;
 }
 
-function kv(label, value, mono = false) {
-  const row = el("p", "am-proof-kv");
-  row.append(el("span", "am-proof-k", `${label}: `), el("span", mono ? "am-mono am-proof-v" : "am-proof-v", value));
-  return row;
+function makeSvg(size, paths, className = "am-icon") {
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("class", className);
+  svg.setAttribute("width", String(size));
+  svg.setAttribute("height", String(size));
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "1.8");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  svg.setAttribute("aria-hidden", "true");
+  for (const spec of paths) {
+    const child = document.createElementNS(SVG_NS, spec.tag || "path");
+    for (const [k, v] of Object.entries(spec)) {
+      if (k !== "tag") child.setAttribute(k, String(v));
+    }
+    svg.append(child);
+  }
+  return svg;
+}
+
+const chevronIcon = (size = 18) => makeSvg(size, [{ d: "m9 6 6 6-6 6" }], "am-proof-chevron");
+const checkCircleIcon = () => makeSvg(16, [
+  { tag: "circle", cx: 12, cy: 12, r: 9 },
+  { d: "m9 12 2 2 4-4" },
+]);
+const copyIcon = () => makeSvg(15, [
+  { tag: "rect", x: 9, y: 9, width: 11, height: 11, rx: 2 },
+  { d: "M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" },
+]);
+const copiedIcon = () => makeSvg(15, [{ d: "M5 12.5L9.5 17L19 7.5" }]);
+
+// Insert <wbr> only after "/" and "-" so model IDs wrap cleanly at segment boundaries, never mid-word.
+function appendModelId(container, modelId) {
+  const text = String(modelId || "n/a");
+  const parts = text.split(/([/-])/);
+  for (const part of parts) {
+    if (!part) continue;
+    container.append(document.createTextNode(part));
+    if (part === "/" || part === "-") {
+      container.append(document.createElement("wbr"));
+    }
+  }
+}
+
+async function copyText(fullValue) {
+  if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(fullValue);
+      return true;
+    } catch {
+      // Fallback below when clipboard API is unavailable in headless contexts.
+    }
+  }
+  if (typeof document !== "undefined") {
+    const ta = document.createElement("textarea");
+    ta.value = fullValue;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.append(ta);
+    ta.select();
+    let ok = false;
+    try {
+      ok = document.execCommand("copy");
+    } catch {
+      ok = false;
+    }
+    ta.remove();
+    return ok;
+  }
+  return false;
+}
+
+function makeHashValue(fullHash, label) {
+  const wrap = el("span", "am-hash-row");
+  const code = el("span", "am-hash-short", shortHash(fullHash));
+  code.title = fullHash;
+  const btn = el("button", "am-copy-btn");
+  btn.type = "button";
+  btn.dataset.copy = fullHash;
+  btn.setAttribute("aria-label", `Copy full ${label}`);
+  btn.title = `Copy full ${label}`;
+  btn.append(copyIcon());
+  let timer = null;
+  btn.addEventListener("click", async () => {
+    await copyText(fullHash);
+    btn.classList.add("is-copied");
+    btn.replaceChildren(copiedIcon(), el("span", null, "Copied"));
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => {
+      btn.classList.remove("is-copied");
+      btn.replaceChildren(copyIcon());
+    }, 1600);
+  });
+  wrap.append(code, btn);
+  return wrap;
+}
+
+function appendDlRow(dl, term, contentNode) {
+  dl.append(el("dt", null, term));
+  const dd = el("dd");
+  if (typeof contentNode === "string") {
+    dd.textContent = contentNode;
+  } else {
+    dd.append(contentNode);
+  }
+  dl.append(dd);
 }
 
 function renderTurn(turn, index) {
   const det = el("details", "am-proof-turn");
-  const sum = el("summary", "am-proof-turn-sum");
-  sum.append(el("strong", null, `Turn ${index + 1}`), el("span", "am-proof-turn-meta", ` · ${turn.modelCalls} model calls · ${fmt(turn.tokens)} tokens`));
+  const sum = el("summary", "am-proof-turn-sum am-tnum");
+  const holdSuffix = turn.holdRefs?.length ? `, ${turn.holdRefs.length} holds` : "";
+  const callsLabel = turn.holdRefs?.length ? `${turn.modelCalls} calls` : `${turn.modelCalls} model calls`;
+  sum.append(
+    chevronIcon(16),
+    el("span", null, `Turn ${index + 1}`),
+    el("span", "am-proof-turn-meta", `${callsLabel}, ${fmt(turn.tokens)} tokens${holdSuffix}`),
+  );
   det.append(sum);
-  det.append(kv("Visitor", turn.visitor));
-  if (turn.vendorRequests.length) {
-    det.append(el("p", "am-proof-sub", "Requests the model wrote (each behind a consent card)"));
+
+  const body = el("div", "am-proof-turn-body");
+  if (turn.visitor) {
+    const p = el("p");
+    p.append(el("span", "am-proof-turn-k", "Visitor: "), document.createTextNode(turn.visitor));
+    body.append(p);
+  }
+  if (turn.vendorRequests?.length) {
+    body.append(el("p", "am-proof-turn-k", "Requests behind consent cards"));
     const list = el("ul", "am-proof-list");
     for (const r of turn.vendorRequests) list.append(el("li", null, `${host(r.to)}: "${r.text}"`));
-    det.append(list);
+    body.append(list);
   }
-  if (turn.vendorToolCalls.length) {
-    det.append(el("p", "am-proof-sub", "Vendor agent tool calls"));
+  if (turn.vendorToolCalls?.length) {
+    body.append(el("p", "am-proof-turn-k", "Vendor tool calls"));
     const list = el("ul", "am-proof-list");
     for (const c of turn.vendorToolCalls) list.append(el("li", "am-mono", `${host(c.origin)} ${c.tool} ${c.status}`));
-    det.append(list);
+    body.append(list);
   }
-  if (turn.holdRefs.length) det.append(kv("Hold references", turn.holdRefs.join(", "), true));
-  if (turn.limits.length) {
-    det.append(el("p", "am-proof-sub", "Runtime limits applied"));
+  if (turn.holdRefs?.length) {
+    const p = el("p");
+    p.append(el("span", "am-proof-turn-k", "Holds: "), el("span", "am-mono", turn.holdRefs.join(", ")));
+    body.append(p);
+  }
+  if (turn.limits?.length) {
+    body.append(el("p", "am-proof-turn-k", "Runtime limits"));
     const list = el("ul", "am-proof-list");
     for (const l of turn.limits) list.append(el("li", null, l));
-    det.append(list);
+    body.append(list);
   }
-  if (turn.answer) det.append(kv("Model answer (excerpt)", turn.answer));
+  if (turn.answer) {
+    const p = el("p");
+    p.append(el("span", "am-proof-turn-k", "Model answer: "), document.createTextNode(turn.answer));
+    body.append(p);
+  }
+  det.append(body);
   return det;
 }
 
@@ -60,38 +192,104 @@ function renderRun(run, open) {
   const det = el("details", "am-proof-run");
   det.open = open;
   det.dataset.runId = run.runId;
+
   const sum = el("summary", "am-proof-run-sum");
-  const label = `Run ${run.runId.replace(/^run/, "")} · ${run.date}`;
-  const badge = el("span", `am-proof-badge is-${run.status}`, STATUS_LABELS[run.status] || run.status);
-  sum.append(el("strong", null, label), badge);
-  det.append(sum);
-  det.append(kv("Model", run.model || "n/a", true));
-  if (run.traceFile) {
-    det.append(kv("Calls", `${run.verifiedRealCalls} of ${run.modelCalls} verified real, ${run.failedModelCalls} failed · ${fmt(run.totalTokens)} tokens · $${run.costUsd}`));
-  }
-  det.append(kv("Outcome", run.outcome));
-  if (run.holdRefs?.length) det.append(kv("Holds", run.holdRefs.join(", "), true));
-  if (run.receiptDigest) det.append(kv("Receipt digest", run.receiptDigest, true));
-  if (run.traceFile) {
-    det.append(kv("Trace", `${run.traceFile} (${fmt(run.traceEvents)} events)`, true));
-    det.append(kv("Trace SHA-256", run.traceSha256, true));
+  const left = el("span", "am-proof-run-left");
+  const runNum = run.runId.replace(/^run/, "");
+  left.append(chevronIcon(18), el("span", "am-proof-run-title am-tnum", `Run ${runNum}, ${run.date}`));
+
+  const statusText = STATUS_LABELS[run.status] || run.status;
+  const status = el("span", `am-proof-status is-${run.status}`);
+  if (run.status === "completed") {
+    status.append(checkCircleIcon(), el("span", null, statusText));
   } else {
-    det.append(kv("Trace", "none exported (stopped before any vendor answered)"));
+    status.textContent = statusText;
   }
-  (run.turns || []).forEach((turn, i) => det.append(renderTurn(turn, i)));
+
+  sum.append(left, status);
+  det.append(sum);
+
+  const content = el("div", "am-proof-run-content");
+  if (run.outcome) {
+    content.append(el("p", "am-proof-outcome", run.outcome));
+  }
+
+  const dl = el("dl", "am-proof-dl");
+  const modelSpan = el("span", "am-proof-model");
+  appendModelId(modelSpan, run.model || "n/a");
+  appendDlRow(dl, "Model", modelSpan);
+
+  if (run.traceFile) {
+    const calls = el("span", "am-tnum", `${run.verifiedRealCalls} of ${run.modelCalls} verified real, ${run.failedModelCalls} failed`);
+    appendDlRow(dl, "Calls", calls);
+    const tokens = el("span", "am-tnum", `${fmt(run.totalTokens)} tokens, $${run.costUsd}`);
+    appendDlRow(dl, "Tokens, cost", tokens);
+  }
+
+  if (run.holdRefs?.length) {
+    const holds = el("div", "am-proof-holds");
+    for (const ref of run.holdRefs) holds.append(el("div", null, ref));
+    appendDlRow(dl, "Holds", holds);
+  }
+
+  if (run.receiptDigest) {
+    appendDlRow(dl, "Receipt digest", makeHashValue(run.receiptDigest, "receipt digest"));
+  }
+
+  if (run.traceFile) {
+    const traceSpan = el("span");
+    traceSpan.append(
+      el("span", "am-mono", fileBasename(run.traceFile)),
+      el("span", "am-muted am-tnum", `, ${fmt(run.traceEvents)} events`),
+    );
+    appendDlRow(dl, "Trace", traceSpan);
+    if (run.traceSha256) {
+      appendDlRow(dl, "Trace SHA-256", makeHashValue(run.traceSha256, "trace SHA-256"));
+    }
+  } else {
+    appendDlRow(dl, "Trace", "None exported (stopped before vendor answer)");
+  }
+
+  content.append(dl);
+
+  if (run.turns?.length) {
+    const turnsWrap = el("div", "am-proof-turns");
+    run.turns.forEach((turn, i) => turnsWrap.append(renderTurn(turn, i)));
+    content.append(turnsWrap);
+  }
+
+  det.append(content);
   return det;
 }
 
 export function renderLiveLlmProof(body, proof) {
   body.replaceChildren();
   const t = proof.totals;
-  body.append(el("p", "am-proof-lede",
-    `Real model, visitor's own key, the five live origins. ${proof.provider}.`));
-  body.append(el("p", "am-proof-totals am-tabular",
-    `${t.runsAttempted} runs · ${t.runsWithTrace} traces · ${fmt(t.verifiedRealModelCalls)} verified real model calls · ${fmt(t.totalTokens)} tokens · $${t.costUsd}`));
+
+  const summaryBox = el("div", "am-proof-summary-box");
+  summaryBox.append(
+    el("p", "am-proof-totals am-tnum", `${t.runsAttempted} runs, ${t.runsWithTrace} traces, ${fmt(t.verifiedRealModelCalls)} verified real model calls`),
+    el("p", "am-proof-lede am-tnum", `${fmt(t.totalTokens)} tokens, $${t.costUsd}. OpenRouter free tier, visitor's own key, five live origins.`),
+  );
+  body.append(summaryBox);
+
   const runs = [...proof.runs].reverse();
-  runs.forEach((run, i) => body.append(renderRun(run, i === 0)));
-  body.append(el("p", "am-proof-source", `Source: ${proof.source}`));
+  const runsWrap = el("div", "am-proof-runs");
+  const primaryRuns = runs.slice(0, 3);
+  const earlierRuns = runs.slice(3);
+
+  primaryRuns.forEach((run, i) => runsWrap.append(renderRun(run, i === 0)));
+
+  if (earlierRuns.length) {
+    const earlier = el("details", "am-proof-earlier");
+    const sum = el("summary", "am-proof-earlier-sum");
+    sum.append(chevronIcon(18), el("span", null, `Show ${earlierRuns.length} earlier runs`));
+    earlier.append(sum);
+    earlierRuns.forEach((run) => earlier.append(renderRun(run, false)));
+    runsWrap.append(earlier);
+  }
+
+  body.append(runsWrap);
 }
 
 let loading = null;

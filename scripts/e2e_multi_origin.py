@@ -144,7 +144,9 @@ def main():
 
         # 1a. Initial load WITHOUT a BYOK key -> §6.2 must honestly show PENDING while §6.3 shows PASS!
         page.goto(CALLER_URL, wait_until="networkidle")
-        page.wait_for_selector("#agent-app")
+        page.wait_for_selector("#agent-app", state="attached")
+        page.evaluate("() => { const d = document.getElementById('assistant-details'); if (d) d.open = true; }")
+        page.wait_for_selector("#agent-app", state="visible")
         page.wait_for_selector("#spec-checklist li", state="attached")
         initial_specs = page.locator("#spec-checklist li").all_text_contents()
         assert_true(initial_specs[1].startswith("NOT YET"), f"§6.2 should be NOT YET without a BYOK key, got: {initial_specs[1]}")
@@ -246,6 +248,7 @@ def main():
             f"Expected default Nash Winner on Atrium Main Hall, got {frontier_info['winner']}",
         )
         assert_true(frontier_info["selected"] == frontier_info["winner"], "Default selected bundle should track Nash Winner")
+        page.evaluate("() => { const d = document.getElementById('pareto-explorer-details'); if (d) d.open = true; }")
         coupling_text = page.locator("#coupling-insights").inner_text()
         assert_true("Timber Loft is the cheapest room" in coupling_text and "$420" in coupling_text, f"Missing coupling insight: {coupling_text}")
         print(f"[E2E] PASS: Cheapest room (Timber Loft) correctly loses after +$420 knock-on costs; frontier ({frontier_info['count']} bundles), default Nash Winner = {frontier_info['winner']}.")
@@ -435,7 +438,8 @@ def main():
 
         # 12b. Audit Drawer -> Live LLM Negotiation Proof loads the same-origin static file, 0px overflow.
         page.click("#auditToggleBtn")
-        page.click("#llm-proof-details > summary")
+        if not page.evaluate("() => Boolean(document.getElementById('llm-proof-details')?.open)"):
+            page.click("#llm-proof-details > summary")
         wait_until(page, "() => document.getElementById('llm-proof-body')?.dataset.state === 'ready'", timeout=10000)
         proof_runs = page.locator(".am-proof-run").count()
         assert_true(proof_runs >= 1, "Live LLM proof rendered no runs")

@@ -82,7 +82,7 @@ export class AssistantMount {
 
       if (status) {
         status.textContent = !hasKey
-          ? "To plan in your own words, connect a model below: OpenRouter (free models available), Mozilla Otari, or any OpenAI-compatible key. No key? Use \"Run Autonomous Round\" in the top Mandate Bar."
+          ? "To plan in your own words, connect a model below: OpenRouter (free models available), Mozilla Otari, or any OpenAI-compatible key. No key? Use \"Run autonomous round\" above."
           : "Assistant ready on your own model. Your key is sent only to the provider you chose.";
       }
       if (hasKey) {
