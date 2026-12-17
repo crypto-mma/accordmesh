@@ -3,6 +3,7 @@
 > Open agentic website for the Open Agentic Web Challenge (Cognizant AI Lab, Mozilla, MIT NANDA, AWS). Conforms to the Open Agentic Web minimum viable specification, MVP Profile 0.3. MIT licensed.
 >
 > **Live, no login, no key: <https://accordmesh-hub.vercel.app>**
+> **Demo video (1:49, silent 1080p with burned-in English captions, zero AI voice): <https://youtu.be/ZAzCwJYua3U>**
 
 AccordMesh asks three independent vendor agents (a venue, a caterer and an AV crew), each on its own HTTPS origin and each behind a consent card. Deterministic code then adds up the costs their terms impose on each other. In the demo data the cheapest room, Timber Loft ($1,020, $200 less than Atrium Main Hall), triggers a $420 knock-on surcharge at the other two vendors. Its cheapest event therefore costs $3,030, and its "Trap Caught" combination goes from $3,450 quoted to $3,870 verified, +$70 over the private $3,800 cap, so it is auto-rejected. Of 27 combinations, 6 are Pareto-optimal and 10 are blocked over the cap. The Best Verified Coalition is $2,810, $990 under the cap. The vendors then negotiate a facility swap and one sealed-floor counter-offer round, and a signed receipt records the result. Your budget and private notes never leave the browser.
 
@@ -197,5 +198,6 @@ Each site directory is a separate Vercel project with its own HTTPS origin. The 
 
 ## Demo video
 
-- **Watch on YouTube (1:57, 1080p):** <https://youtu.be/IRXuUAEjMaE>
-- **English captions:** [docs/media/accordmesh-demo.en.srt](docs/media/accordmesh-demo.en.srt). The cut opens with a 4.5 s visual hook, then shows the live five-origin keyless flow and the Run 5 AI-path evidence (three vendor holds, the hub's re-check and floor proofs, and a tampered receipt being caught).
+- **Watch on YouTube (1:49 / 109.1s, 1080p 30fps):** <https://youtu.be/ZAzCwJYua3U>
+- **Format and content:** Silent (0 audio streams, zero AI voice) with high-contrast 1-line burned-in English captions. Recorded on the live v4 Decision-first UI (`https://accordmesh-hub.vercel.app`), covering the five-origin keyless flow, mobile 390px layout, and the Audit Drawer with Run 6 (53/53 verified real LLM calls), ECDSA receipt tamper check, and runtime safety stops.
+- **Earlier screencast captions archive:** [docs/media/accordmesh-demo.en.srt](docs/media/accordmesh-demo.en.srt) (from the earlier Run 5 pipeline in `scripts/demo-video/`).
